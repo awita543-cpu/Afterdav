@@ -33,6 +33,7 @@ constexpr int DYNAMIC_CALM_MAX = 2400;
 constexpr int DYNAMIC_PIN_FRAMES = 300;
 constexpr int DYNAMIC_HOLD_FRAMES = 1800;
 constexpr float EXTRAP_MAX_SHIFT = 0.35f;
+constexpr float PLAYER_PATCH = 36.f;
 constexpr int MSAA_SAMPLES = 4;
 constexpr GLuint DEPTH_STENCIL_FORMAT = 0x88F0;
 constexpr double RESUME_GAP_SECONDS = 0.25;
@@ -114,6 +115,8 @@ struct State {
     int extrapRun = 0;
     bool camKnown = false;
     CCPoint camAtFrame = CCPoint(0.f, 0.f);
+    CCPoint playerAt[2] = { CCPoint(0.f, 0.f), CCPoint(0.f, 0.f) };
+    bool playerValid[2] = { false, false };
     unsigned sceneKids = 0;
     float share = 0.f;
 
@@ -526,6 +529,80 @@ bool cameraOrigin(CCPoint& out) {
     return std::isfinite(out.x) && std::isfinite(out.y);
 }
 
+bool playerPoint(int slot, CCPoint& out) {
+    auto* layer = PlayLayer::get();
+    if (!layer) {
+        return false;
+    }
+    PlayerObject* const player = slot == 0 ? layer->m_player1 : layer->m_player2;
+    if (!player || !player->getParent() || !player->isVisible()) {
+        return false;
+    }
+    out = player->getParent()->convertToWorldSpace(player->getPosition());
+    return std::isfinite(out.x) && std::isfinite(out.y);
+}
+
+float snapShift(float shift, float pixels) {
+    if (pixels < 1.f) {
+        return shift;
+    }
+    return std::round(shift * pixels) / pixels;
+}
+
+void drawFiltered(float shiftU, float shiftV) {
+    bool const full = g.percent >= RESOLUTION_MAX && g.viewRatio >= 1.f;
+    switch (full ? Filter::Pixelated : g.filter) {
+        case Filter::Pixelated:
+            drawTarget(1.f, false, shiftU, shiftV);
+            break;
+        case Filter::Mixed:
+            drawTarget(1.f, false, shiftU, shiftV);
+            drawTarget(0.5f, true, shiftU, shiftV);
+            break;
+        default:
+            drawTarget(1.f, true, shiftU, shiftV);
+            break;
+    }
+}
+
+void drawPlayerPatches(CCSize const& win, CCPoint const& camMove, GLint const* viewport) {
+    float const scaleX = static_cast<float>(viewport[2]) / win.width;
+    float const scaleY = static_cast<float>(viewport[3]) / win.height;
+    GLboolean const scissorWas = glIsEnabled(GL_SCISSOR_TEST);
+    GLint previousBox[4] = { 0, 0, 0, 0 };
+    glGetIntegerv(GL_SCISSOR_BOX, previousBox);
+    glEnable(GL_SCISSOR_TEST);
+    for (int slot = 0; slot < 2; ++slot) {
+        CCPoint now = CCPointZero;
+        if (!g.playerValid[slot] || !playerPoint(slot, now)) {
+            continue;
+        }
+        CCPoint const at = g.playerAt[slot];
+        CCPoint const ghost = CCPoint(at.x + camMove.x, at.y + camMove.y);
+        float const minX = std::min(std::min(now.x, ghost.x), at.x) - PLAYER_PATCH;
+        float const maxX = std::max(std::max(now.x, ghost.x), at.x) + PLAYER_PATCH;
+        float const minY = std::min(std::min(now.y, ghost.y), at.y) - PLAYER_PATCH;
+        float const maxY = std::max(std::max(now.y, ghost.y), at.y) + PLAYER_PATCH;
+        int const x0 = std::max(viewport[0], viewport[0] + static_cast<int>(std::floor(minX * scaleX)));
+        int const y0 = std::max(viewport[1], viewport[1] + static_cast<int>(std::floor(minY * scaleY)));
+        int const x1 = std::min(viewport[0] + viewport[2], viewport[0] + static_cast<int>(std::ceil(maxX * scaleX)));
+        int const y1 = std::min(viewport[1] + viewport[3], viewport[1] + static_cast<int>(std::ceil(maxY * scaleY)));
+        if (x1 <= x0 || y1 <= y0) {
+            continue;
+        }
+        glScissor(x0, y0, x1 - x0, y1 - y0);
+        float const shiftU = snapShift(-(now.x - at.x) / win.width, static_cast<float>(viewport[2]));
+        float const shiftV = snapShift(-(now.y - at.y) / win.height, static_cast<float>(viewport[3]));
+        drawFiltered(shiftU, shiftV);
+    }
+    if (scissorWas) {
+        glScissor(previousBox[0], previousBox[1], previousBox[2], previousBox[3]);
+    }
+    else {
+        glDisable(GL_SCISSOR_TEST);
+    }
+}
+
 void updateDynamic() {
     int const base = g.percent;
     if (!g.dynWanted) {
@@ -771,25 +848,21 @@ bool extrapolate(CCNode* scene) {
     if (win.width < 1.f || win.height < 1.f) {
         return false;
     }
-    float const shiftU = -(current.x - g.camAtFrame.x) / win.width;
-    float const shiftV = -(current.y - g.camAtFrame.y) / win.height;
-    if (std::abs(shiftU) > EXTRAP_MAX_SHIFT || std::abs(shiftV) > EXTRAP_MAX_SHIFT) {
+    GLint viewport[4] = { 0, 0, 0, 0 };
+    glGetIntegerv(GL_VIEWPORT, viewport);
+    if (viewport[2] <= 0 || viewport[3] <= 0) {
         return false;
     }
-
-    bool const full = g.percent >= RESOLUTION_MAX && g.viewRatio >= 1.f;
-    switch (full ? Filter::Pixelated : g.filter) {
-        case Filter::Pixelated:
-            drawTarget(1.f, false, shiftU, shiftV);
-            break;
-        case Filter::Mixed:
-            drawTarget(1.f, false, shiftU, shiftV);
-            drawTarget(0.5f, true, shiftU, shiftV);
-            break;
-        default:
-            drawTarget(1.f, true, shiftU, shiftV);
-            break;
+    float const rawU = -(current.x - g.camAtFrame.x) / win.width;
+    float const rawV = -(current.y - g.camAtFrame.y) / win.height;
+    if (std::abs(rawU) > EXTRAP_MAX_SHIFT || std::abs(rawV) > EXTRAP_MAX_SHIFT) {
+        return false;
     }
+    float const shiftU = snapShift(rawU, static_cast<float>(viewport[2]));
+    float const shiftV = snapShift(rawV, static_cast<float>(viewport[3]));
+
+    drawFiltered(shiftU, shiftV);
+    drawPlayerPatches(win, CCPoint(current.x - g.camAtFrame.x, current.y - g.camAtFrame.y), viewport);
     if (auto* overlay = scene->getChildByTag(OVERLAY_TAG)) {
         if (overlay->isVisible()) {
             overlay->visit();
@@ -951,6 +1024,9 @@ bool begin(CCNode* scene) {
     }
     g.extrapRun = 0;
     g.camKnown = cameraOrigin(g.camAtFrame);
+    for (int slot = 0; slot < 2; ++slot) {
+        g.playerValid[slot] = playerPoint(slot, g.playerAt[slot]);
+    }
     g.sceneKids = scene->getChildrenCount();
     g.drawing = true;
     g.drawStart = now;

@@ -7,6 +7,7 @@
 #include "fps/fps.hpp"
 #include "simple/simple.hpp"
 #include "turbo/turbo.hpp"
+#include "turbo/extra.hpp"
 #include <Geode/utils/general.hpp>
 #include <Geode/utils/async.hpp>
 #include <Geode/utils/cocos.hpp>
@@ -4882,7 +4883,7 @@ finally {
         auto cell = fpsResRect();
         return CCRect(plus ? cell.getMaxX() - 34.f : cell.getMinX() + 4.f, cell.getMinY() + 3.f, 30.f, FPS_RES_H - 6.f);
     }
-    constexpr int FPS_PAGE_COUNT = 3;
+    constexpr int FPS_PAGE_COUNT = 4;
     constexpr int BOOST_TILE_COUNT = 11;
     constexpr float BOOST_ROW_Y[4] = { 284.f, 242.f, 208.f, 174.f };
     constexpr float BOOST_ROW_H = 30.f;
@@ -4891,6 +4892,68 @@ finally {
     constexpr int BOOST_SPAN[BOOST_TILE_COUNT] = { 2, 1, 1, 2, 1, 1, 2, 1, 1, 2, 2 };
     constexpr bool BOOST_INFO[BOOST_TILE_COUNT] = { false, false, false, false, false, true, false, false, true, false, true };
     constexpr int BOOST_LIMITS[6] = { 4, 8, 16, 32, 64, 128 };
+    constexpr int EXTRA_ROW_COUNT = 5;
+    constexpr int EXTRA_TILE_COUNT = EXTRA_ROW_COUNT * 2;
+    constexpr float EXTRA_ROW_Y[EXTRA_ROW_COUNT] = { 284.f, 248.f, 212.f, 176.f, 140.f };
+    constexpr float EXTRA_ROW_H = 30.f;
+    constexpr int EXTRA_MIN[EXTRA_ROW_COUNT] = { extra::THIN_MIN, extra::FREEZE_MIN, extra::CLEAN_MIN, fps::DYNAMIC_FLOOR_MIN, turbo::BUDGET_MIN };
+    constexpr int EXTRA_MAX[EXTRA_ROW_COUNT] = { extra::THIN_MAX, extra::FREEZE_MAX, extra::CLEAN_MAX, fps::DYNAMIC_FLOOR_MAX, turbo::BUDGET_MAX };
+    constexpr int EXTRA_STEP[EXTRA_ROW_COUNT] = { extra::THIN_STEP, extra::FREEZE_STEP, extra::CLEAN_STEP, fps::DYNAMIC_FLOOR_STEP, 2 };
+    constexpr float EXTRA_TRACK_PAD = 12.f;
+
+    CCRect extraTileRect(int index) {
+        int const row = index / 2;
+        bool const slider = (index % 2) == 1;
+        float const width = SPAM_COL_W * 2.f + SPAM_COL_GAP;
+        return CCRect(spamColX(slider ? 2 : 0), EXTRA_ROW_Y[row], width, EXTRA_ROW_H);
+    }
+
+    int extraSliderStep(int row, int value, bool up) {
+        int const step = EXTRA_STEP[row];
+        int next = value + (up ? step : -step);
+        return std::clamp(next, EXTRA_MIN[row], EXTRA_MAX[row]);
+    }
+
+    bool extraRowOn(int row) {
+        switch (row) {
+            case 0: return extra::thinOn();
+            case 1: return extra::freezeOn();
+            case 2: return extra::cleanOn();
+            case 3: return fps::dynamicResolution();
+            default: return turbo::budgetOn();
+        }
+    }
+
+    void extraRowToggle(int row) {
+        switch (row) {
+            case 0: extra::setThin(!extra::thinOn()); break;
+            case 1: extra::setFreeze(!extra::freezeOn()); break;
+            case 2: extra::setClean(!extra::cleanOn()); break;
+            case 3: fps::setDynamicResolution(!fps::dynamicResolution()); break;
+            default: turbo::setBudget(!turbo::budgetOn()); break;
+        }
+    }
+
+    int extraRowValue(int row) {
+        switch (row) {
+            case 0: return extra::thinPercent();
+            case 1: return extra::freezeMargin();
+            case 2: return extra::cleanDelay();
+            case 3: return fps::dynamicFloor();
+            default: return turbo::budgetLimit();
+        }
+    }
+
+    void extraRowSet(int row, int value) {
+        value = std::clamp(value, EXTRA_MIN[row], EXTRA_MAX[row]);
+        switch (row) {
+            case 0: extra::setThinPercent(value); break;
+            case 1: extra::setFreezeMargin(value); break;
+            case 2: extra::setCleanDelay(value); break;
+            case 3: fps::setDynamicFloor(value); break;
+            default: turbo::setBudgetLimit(value); break;
+        }
+    }
 
     CCRect fpsSwitchRect(int index) {
         float const total = SPAM_COL_W * 4.f + SPAM_COL_GAP * 3.f;
@@ -5871,6 +5934,8 @@ finally {
         void refreshFpsSwitch();
         void refreshSimple();
         void refreshBoost();
+        void refreshExtra();
+        void setExtraFromX(float x);
         void rebuildDeck();
         void rebuildLauncher();
         void openPanel();
@@ -5930,6 +5995,8 @@ finally {
             SimpleBulk,
             SimpleOpt,
             BoostTile,
+            ExtraToggle,
+            ExtraSlider,
             ReplayTutorial,
             Credits,
             FloatToggle,
@@ -6068,6 +6135,13 @@ finally {
         CCDrawNode* m_fpsSwitchBar = nullptr;
         CCLabelBMFont* m_fpsSwitchLabels[FPS_PAGE_COUNT] = {};
         CCNode* m_boostPane = nullptr;
+        CCNode* m_extraPane = nullptr;
+        CCDrawNode* m_extraBar = nullptr;
+        CCLabelBMFont* m_extraLabels[EXTRA_TILE_COUNT] = {};
+        CCLabelBMFont* m_extraInfoLabel = nullptr;
+        std::string m_extraSignature;
+        bool m_draggingExtra = false;
+        int m_extraRow = -1;
         std::string m_boostSignature;
         CCDrawNode* m_boostBar = nullptr;
         CCLabelBMFont* m_boostLabels[BOOST_TILE_COUNT] = {};
@@ -7544,6 +7618,13 @@ finally {
         m_fpsSwitchSignature.clear();
         m_fpsSwitchBar = nullptr;
         for (int index = 0; index < FPS_PAGE_COUNT; ++index) { m_fpsSwitchLabels[index] = nullptr; }
+        m_extraPane = nullptr;
+        m_extraBar = nullptr;
+        m_extraInfoLabel = nullptr;
+        m_extraSignature.clear();
+        m_draggingExtra = false;
+        m_extraRow = -1;
+        for (int index = 0; index < EXTRA_TILE_COUNT; ++index) { m_extraLabels[index] = nullptr; }
         m_boostPane = nullptr;
         m_boostSignature.clear();
         m_boostBar = nullptr;
@@ -8329,6 +8410,26 @@ finally {
                 m_simplePane->addChild(label, 2);
                 m_simpleInfoLabels[index] = label;
             }
+        }
+        m_extraPane = CCNode::create();
+        m_extraPane->setPosition(CCPoint(0.f, 0.f));
+        m_extraPane->setVisible(false);
+        m_fpsPane->addChild(m_extraPane, 1);
+        m_extraBar = makeDrawNode();
+        m_extraPane->addChild(m_extraBar, 1);
+        for (int index = 0; index < EXTRA_TILE_COUNT; ++index) {
+            auto rect = extraTileRect(index);
+            if (auto* label = makeLabel("-", false, 0.52f, softTextColor())) {
+                label->setPosition(CCPoint(rect.getMidX(), rect.getMidY()));
+                m_extraPane->addChild(label, 2);
+                m_extraLabels[index] = label;
+            }
+        }
+        if (auto* label = makeLabel("-", false, 0.44f, faintTextColor())) {
+            label->setAnchorPoint(CCPoint(0.f, 0.5f));
+            label->setPosition(CCPoint(SPAM_INNER_X + 2.f, 122.f));
+            m_extraPane->addChild(label, 2);
+            m_extraInfoLabel = label;
         }
         m_boostPane = CCNode::create();
         m_boostPane->setPosition(CCPoint(0.f, 0.f));
@@ -9932,7 +10033,8 @@ finally {
         refreshFpsSwitch();
         bool const simplePage = m_fpsPage == 1;
         bool const boostPage = m_fpsPage == 2;
-        bool const mainShown = !simplePage && !boostPage;
+        bool const extraPage = m_fpsPage == 3;
+        bool const mainShown = !simplePage && !boostPage && !extraPage;
         if (m_fpsBar->isVisible() != mainShown) { m_fpsBar->setVisible(mainShown); }
         if (m_fpsStatusLabel && m_fpsStatusLabel->isVisible() != true) { m_fpsStatusLabel->setVisible(true); }
         if (m_fpsDescLabel) { m_fpsDescLabel->setVisible(mainShown); }
@@ -9944,6 +10046,11 @@ finally {
         for (int index = 0; index < FPS_PRESET_COUNT; ++index) { if (m_fpsPresetLabels[index]) { m_fpsPresetLabels[index]->setVisible(mainShown); } }
         if (m_simplePane && m_simplePane->isVisible() != simplePage) { m_simplePane->setVisible(simplePage); }
         if (m_boostPane && m_boostPane->isVisible() != boostPage) { m_boostPane->setVisible(boostPage); }
+        if (m_extraPane && m_extraPane->isVisible() != extraPage) { m_extraPane->setVisible(extraPage); }
+        if (extraPage) {
+            refreshExtra();
+            return;
+        }
         if (simplePage) {
             refreshSimple();
             return;
@@ -10051,7 +10158,8 @@ finally {
         bool const master = simple::masterOn();
         int const boostCount = (fps::extrapolation() ? 1 : 0) + (fps::dynamicResolution() ? 1 : 0)
             + (turbo::budgetOn() ? 1 : 0) + (turbo::liteOn() ? 1 : 0);
-        std::string const signature = fmt::format("{}|{}|{}|{}", m_fpsPage, master, es, boostCount);
+        int const extraCount = (extra::thinOn() ? 1 : 0) + (extra::freezeOn() ? 1 : 0) + (extra::cleanOn() ? 1 : 0);
+        std::string const signature = fmt::format("{}|{}|{}|{}|{}", m_fpsPage, master, es, boostCount, extraCount);
         bool const redraw = signature != m_fpsSwitchSignature;
         if (redraw) {
             m_fpsSwitchSignature = signature;
@@ -10072,6 +10180,7 @@ finally {
             : (master ? "simple mode: on" : "simple mode: off");
         spamSetText(m_fpsSwitchLabels[1], simpleText, 0.54f, switchWidth);
         spamSetText(m_fpsSwitchLabels[2], fmt::format("boost: {}/4", boostCount), 0.54f, switchWidth);
+        spamSetText(m_fpsSwitchLabels[3], fmt::format("extra: {}/3", extraCount), 0.54f, switchWidth);
     }
 
     void AfterflowOverlay::refreshSimple() {
@@ -10162,6 +10271,112 @@ finally {
             if (current.r != color.r || current.g != color.g || current.b != color.b) {
                 m_fpsStatusLabel->setColor(color);
             }
+        }
+    }
+
+    void AfterflowOverlay::refreshExtra() {
+        if (!m_extraBar || !m_extraPane) {
+            return;
+        }
+        bool const es = uiSpanish();
+        bool on[EXTRA_ROW_COUNT];
+        int value[EXTRA_ROW_COUNT];
+        std::string signature = fmt::format("{}|{}", es, m_extraRow);
+        for (int row = 0; row < EXTRA_ROW_COUNT; ++row) {
+            on[row] = extraRowOn(row);
+            value[row] = extraRowValue(row);
+            signature += fmt::format("|{}:{}", on[row], value[row]);
+        }
+        if (signature != m_extraSignature) {
+            m_extraSignature = signature;
+            glass::clear(m_extraBar);
+            for (int row = 0; row < EXTRA_ROW_COUNT; ++row) {
+                auto const toggle = extraTileRect(row * 2);
+                drawCurvedRect(m_extraBar, toggle, 8.f,
+                    on[row] ? color4(accentColor(), 70) : panelTint(8),
+                    on[row] ? color4(accentColor(), 200) : panelTint(26), 1.f);
+                auto const track = extraTileRect(row * 2 + 1);
+                drawCurvedRect(m_extraBar, track, 8.f, panelTint(8), panelTint(26), 1.f);
+                float const span = static_cast<float>(EXTRA_MAX[row] - EXTRA_MIN[row]);
+                float const ratio = span > 0.f ? std::clamp(static_cast<float>(value[row] - EXTRA_MIN[row]) / span, 0.f, 1.f) : 0.f;
+                float const left = track.getMinX() + EXTRA_TRACK_PAD;
+                float const width = track.size.width - EXTRA_TRACK_PAD * 2.f;
+                float const barY = track.getMinY() + 5.f;
+                CCRect const rail(left, barY, width, 4.f);
+                drawCurvedRect(m_extraBar, rail, 2.f, panelTint(26), panelTint(26), 1.f);
+                CCRect const fill(left, barY, std::max(4.f, width * ratio), 4.f);
+                drawCurvedRect(m_extraBar, fill, 2.f, color4(accentColor(), on[row] ? 230 : 130), color4(accentColor(), on[row] ? 230 : 130), 1.f);
+                CCRect const knob(left + width * ratio - 5.f, barY - 3.f, 10.f, 10.f);
+                drawCurvedRect(m_extraBar, knob, 5.f, color4(accentColor(), 255), color4(accentColor(), 255), 1.f);
+                if (m_extraLabels[row * 2]) {
+                    m_extraLabels[row * 2]->setColor(on[row] ? onSurfaceStrong() : softTextColor());
+                }
+                if (m_extraLabels[row * 2 + 1]) {
+                    m_extraLabels[row * 2 + 1]->setColor(on[row] ? onSurfaceStrong() : softTextColor());
+                }
+            }
+        }
+        auto onOff = [es](bool flag) { return std::string(es ? (flag ? "sí" : "no") : (flag ? "on" : "off")); };
+        std::string names[EXTRA_ROW_COUNT];
+        names[0] = std::string(es ? "densidad de partículas: " : "particle density: ") + onOff(on[0]);
+        names[1] = std::string(es ? "congelar lejanas: " : "offscreen freeze: ") + onOff(on[1]);
+        names[2] = std::string(es ? "limpiar texturas: " : "texture cleaner: ") + onOff(on[2]);
+        names[3] = std::string(es ? "resolución dinámica: " : "dynamic resolution: ") + onOff(on[3]);
+        names[4] = std::string(es ? "límite de partículas: " : "particle budget: ") + onOff(on[4]);
+        std::string values[EXTRA_ROW_COUNT];
+        values[0] = fmt::format("{} {}%", es ? "se mantiene" : "kept", value[0]);
+        values[1] = fmt::format("{} {}", es ? "distancia" : "distance", value[1]);
+        values[2] = fmt::format("{} {} s", es ? "espera" : "delay", value[2]);
+        values[3] = fmt::format("{} {}%", es ? "mínimo" : "floor", value[3]);
+        values[4] = fmt::format("{} {}", es ? "tope" : "limit", value[4]);
+        for (int row = 0; row < EXTRA_ROW_COUNT; ++row) {
+            float const width = extraTileRect(row * 2).size.width - 12.f;
+            spamSetText(m_extraLabels[row * 2], names[row], 0.52f, width);
+            auto const track = extraTileRect(row * 2 + 1);
+            if (m_extraLabels[row * 2 + 1]) {
+                m_extraLabels[row * 2 + 1]->setPosition(CCPoint(track.getMidX(), track.getMaxY() - 10.f));
+            }
+            spamSetText(m_extraLabels[row * 2 + 1], values[row], 0.48f, width);
+        }
+        std::string line;
+        if (on[0] || on[1] || on[2]) {
+            line = es
+                ? fmt::format("partículas reducidas: {} | congeladas: {} | limpiezas: {}", extra::thinCount(), extra::freezeCount(), extra::cleanRuns())
+                : fmt::format("particles thinned: {} | frozen: {} | cleanups: {}", extra::thinCount(), extra::freezeCount(), extra::cleanRuns());
+        }
+        else {
+            line = es ? "toca un módulo para activarlo y arrastra su barra para elegir el valor"
+                      : "tap a module to turn it on and drag its bar to pick the value";
+        }
+        spamSetText(m_extraInfoLabel, line, 0.44f, SPAM_INNER_W - 4.f);
+        if (m_fpsStatusLabel) {
+            int const count = (on[0] ? 1 : 0) + (on[1] ? 1 : 0) + (on[2] ? 1 : 0);
+            spamSetText(m_fpsStatusLabel, count > 0 ? fmt::format("extra {}/3", count) : std::string(es ? "extra apagado" : "extra off"), 0.58f, 300.f);
+            ccColor3B const color = count > 0 ? accentColor() : faintTextColor();
+            auto const current = m_fpsStatusLabel->getColor();
+            if (current.r != color.r || current.g != color.g || current.b != color.b) {
+                m_fpsStatusLabel->setColor(color);
+            }
+        }
+    }
+
+    void AfterflowOverlay::setExtraFromX(float x) {
+        if (m_extraRow < 0 || m_extraRow >= EXTRA_ROW_COUNT) {
+            return;
+        }
+        auto const track = extraTileRect(m_extraRow * 2 + 1);
+        float const left = track.getMinX() + EXTRA_TRACK_PAD;
+        float const width = track.size.width - EXTRA_TRACK_PAD * 2.f;
+        float const ratio = std::clamp((x - left) / std::max(1.f, width), 0.f, 1.f);
+        int const low = EXTRA_MIN[m_extraRow];
+        int const high = EXTRA_MAX[m_extraRow];
+        int const step = EXTRA_STEP[m_extraRow];
+        int raw = low + static_cast<int>(std::lround(ratio * static_cast<float>(high - low)));
+        raw = low + ((raw - low + step / 2) / step) * step;
+        raw = std::clamp(raw, low, high);
+        if (raw != extraRowValue(m_extraRow)) {
+            extraRowSet(m_extraRow, raw);
+            refreshExtra();
         }
     }
 
@@ -11263,6 +11478,12 @@ finally {
             if (m_editingRow >= 0 && !(m_pressedTarget == HitTarget::TickField && stageSlot == m_editingRow)) {
                 endTickEdit();
             }
+            if (m_pressedTarget == HitTarget::ExtraSlider) {
+                m_draggingExtra = true;
+                m_extraRow = stageSlot;
+                setExtraFromX(deckPoint.x);
+                return true;
+            }
             if (m_pressedTarget == HitTarget::TickSlider) {
                 m_draggingSlider = true;
                 m_sliderRow = stageSlot;
@@ -11370,6 +11591,13 @@ finally {
             return;
         }
 
+        if (m_draggingExtra) {
+            if (m_isOpen) {
+                setExtraFromX(m_deck->convertToNodeSpace(touch->getLocation()).x);
+            }
+            return;
+        }
+
         if (m_draggingSlider) {
             if (m_isOpen) {
                 setSliderFromX(m_deck->convertToNodeSpace(touch->getLocation()).x);
@@ -11425,6 +11653,14 @@ finally {
             else {
                 requestOpenPanel();
             }
+            return;
+        }
+
+        if (m_draggingExtra) {
+            m_draggingExtra = false;
+            m_extraRow = -1;
+            m_pressedTarget = HitTarget::None;
+            refreshFps();
             return;
         }
 
@@ -11576,6 +11812,10 @@ finally {
         m_logDragMoved = false;
         m_logViewDragging = false;
         m_logViewDragMoved = false;
+        if (m_draggingExtra) {
+            m_draggingExtra = false;
+            m_extraRow = -1;
+        }
         if (m_draggingSlider) {
             m_draggingSlider = false;
             m_sliderRow = -1;
@@ -12290,6 +12530,14 @@ finally {
                 }
             }
         }
+        if (m_activeTab == 5 && m_fpsPage == 3) {
+            for (int index = 0; index < EXTRA_TILE_COUNT; ++index) {
+                if (extraTileRect(index).containsPoint(point)) {
+                    if (stageSlot) { *stageSlot = index / 2; }
+                    return (index % 2) == 1 ? HitTarget::ExtraSlider : HitTarget::ExtraToggle;
+                }
+            }
+        }
         if (m_activeTab == 5 && m_fpsPage == 2) {
             for (int index = 0; index < BOOST_TILE_COUNT; ++index) {
                 if (!BOOST_INFO[index] && boostTileRect(index).containsPoint(point)) {
@@ -12653,6 +12901,16 @@ finally {
             }
             spamReadSettings();
             refreshSpam();
+            return;
+        }
+
+        if (target == HitTarget::ExtraToggle) {
+            int const slot = m_pressedStageSlot;
+            if (slot >= 0 && slot < EXTRA_ROW_COUNT) {
+                extraRowToggle(slot);
+                say("{} {}", slot == 0 ? "particle density" : (slot == 1 ? "offscreen freeze" : (slot == 2 ? "texture cleaner" : (slot == 3 ? "dynamic resolution" : "particle budget"))), extraRowOn(slot) ? "on" : "off");
+            }
+            refreshFps();
             return;
         }
 

@@ -1,5 +1,6 @@
 #include "simple.hpp"
 #include "turbo/turbo.hpp"
+#include "turbo/extra.hpp"
 
 #include <Geode/modify/CCParticleSystemQuad.hpp>
 
@@ -12,6 +13,9 @@ class $modify(SimpleParticleSystem, CCParticleSystemQuad) {
                 return;
             }
             if (afterflow::turbo::skipParticle(this)) {
+                return;
+            }
+            if (afterflow::extra::particle(this)) {
                 return;
             }
         }

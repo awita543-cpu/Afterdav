@@ -8,7 +8,7 @@
   },
   "id": "after.dav",
   "name": "DavMod",
-  "version": "4.1.0-alpha",
+  "version": "4.1.1-alpha",
   "developer": "DavStudio",
   "description": "a predictive input assist with spam assist, a clean control panel in english and spanish, built in help and optional interface sounds.",
   "tags": [
@@ -842,7 +842,13 @@
       "description": "one real frame is drawn and the next ones are extrapolated. 2 doubles the drawing speed at most, 4 quadruples it. higher also means more visible ghosting",
       "default": 2,
       "min": 2,
-      "max": 4
+      "max": 4,
+      "control": {
+        "slider": true,
+        "arrows": true,
+        "input": true,
+        "arrow-step": 1
+      }
     },
     "fps-extrap-auto": {
       "type": "bool",
@@ -867,7 +873,15 @@
       "description": "lowest resolution the dynamic resolution may use, in percent of the screen",
       "default": 50,
       "min": 30,
-      "max": 90
+      "max": 90,
+      "control": {
+        "slider": true,
+        "arrows": true,
+        "input": true,
+        "arrow-step": 5,
+        "big-arrows": true,
+        "big-arrow-step": 10
+      }
     },
     "turbo-budget": {
       "type": "bool",
@@ -881,13 +895,87 @@
       "description": "how many particle systems may be drawn in one frame",
       "default": 16,
       "min": 4,
-      "max": 128
+      "max": 128,
+      "control": {
+        "slider": true,
+        "arrows": true,
+        "input": true,
+        "arrow-step": 2,
+        "big-arrows": true,
+        "big-arrow-step": 16
+      }
     },
     "turbo-lite": {
       "type": "bool",
       "name": "auto lite",
       "description": "when the game stays below its frame rate limit for a moment, hides particles, trails, rings, impacts and spawn effects by itself, and brings them back when the game is smooth again. the wave trail is never touched",
       "default": false
+    },
+    "turbo-thin": {
+      "type": "bool",
+      "name": "particle density",
+      "description": "lowers how many particles every particle system emits, so effects stay but cost less. the slider below sets the percent that is kept. big gain on phones",
+      "default": false
+    },
+    "turbo-thin-percent": {
+      "type": "int",
+      "name": "particle density percent",
+      "description": "percent of the particles kept when particle density is on. lower is faster",
+      "default": 60,
+      "min": 10,
+      "max": 100,
+      "control": {
+        "slider": true,
+        "arrows": true,
+        "input": true,
+        "arrow-step": 5,
+        "big-arrows": true,
+        "big-arrow-step": 20
+      }
+    },
+    "turbo-freeze": {
+      "type": "bool",
+      "name": "offscreen freeze",
+      "description": "particle systems that are far outside the screen are not drawn and stop updating until they come back near. cuts cpu and gpu work in busy levels",
+      "default": false
+    },
+    "turbo-freeze-margin": {
+      "type": "int",
+      "name": "offscreen freeze distance",
+      "description": "how far outside the screen, in game units, a particle system must be to freeze. lower freezes sooner",
+      "default": 300,
+      "min": 100,
+      "max": 800,
+      "control": {
+        "slider": true,
+        "arrows": true,
+        "input": true,
+        "arrow-step": 25,
+        "big-arrows": true,
+        "big-arrow-step": 100
+      }
+    },
+    "turbo-clean": {
+      "type": "bool",
+      "name": "texture cleaner",
+      "description": "a few seconds after a level starts, frees textures that nothing uses anymore. less memory and fewer stutters, mostly on phones",
+      "default": false
+    },
+    "turbo-clean-delay": {
+      "type": "int",
+      "name": "texture cleaner delay",
+      "description": "seconds to wait after the level starts before cleaning",
+      "default": 4,
+      "min": 1,
+      "max": 30,
+      "control": {
+        "slider": true,
+        "arrows": true,
+        "input": true,
+        "arrow-step": 1,
+        "big-arrows": true,
+        "big-arrow-step": 5
+      }
     },
     "click-sound": {
       "type": "int",

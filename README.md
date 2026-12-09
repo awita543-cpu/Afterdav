@@ -1,6 +1,6 @@
-# DAV MOD 4.1.0 alpha
+# DAV MOD 4.1.1 alpha
 
-Frame extrapolation, dynamic resolution, particle budget and auto lite: new fps modules for heavy levels on every platform.
+Frame extrapolation, dynamic resolution, particle budget and auto lite: fps modules for heavy levels on every platform. 4.1.1 adds the extra page with particle density, offscreen freeze and texture cleaner, all with sliders.
 
 # DavMod
 

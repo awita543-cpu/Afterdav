@@ -1,3 +1,19 @@
+# 4.1.1-alpha
+
+- Fix: frame extrapolation no longer shows a doubled, shaking icon. The skipped frames moved the whole picture with the camera, and since the icon stays almost still on screen, it was pushed back and forth on every other frame. The icon is now redrawn from the last real frame in its own small area, moved by its own movement, and the area where the old copy would have been is cleaned up. It works for both players in dual.
+- Fix: the extrapolated picture is moved by whole pixels only. Half pixel moves blurred the frame and made thin objects tremble from frame to frame.
+- New: extra page in the fps tab, with a fourth switch button. It holds the three new modules and five rows, each row with a tile to turn the module on and off and a slider bar to drag. Tap the bar or drag it to choose the value.
+- New: particle density. It lowers how many particles every particle system emits, from 10% to 100% kept, so the effects stay but cost much less. It restores the original emission by itself when you turn it off. It is the biggest gain on phones.
+- New: offscreen freeze. Particle systems far outside the screen are not drawn and stop updating until they come back near, with a distance slider from 100 to 800 units. The old culling only skipped the drawing, this one also skips the update work.
+- New: texture cleaner. A few seconds after a level starts, from 1 to 30 with a slider, it frees the textures nothing uses anymore. Less memory and fewer stutters, mostly on phones.
+- New: sliders for dynamic resolution floor (30% to 90%) and particle budget limit (4 to 128) in the extra page. The same two settings and the extrapolation ratio also show a slider in the mod settings now.
+- New: live readout in the extra page with the particles thinned, the systems frozen and the cleanups done.
+- New: mod settings turbo-thin, turbo-thin-percent, turbo-freeze, turbo-freeze-margin, turbo-clean and turbo-clean-delay.
+- Performance: the new particle code does nothing and keeps no data while its modules are off. Entries of systems that were not drawn for a while are pruned, so the table cannot grow without limit.
+- Change: the fps switch shows "extra: n/3" with the modules that are on.
+- Note: nothing in this version touches ticks, prediction or spam assist.
+- Update: version number raised to 4.1.1-alpha in the mod, the readme and the update check.
+
 # 4.1.0-alpha
 
 - New: frame extrapolation in the new boost page of the fps tab. It skips drawing some frames and shows the last real frame moved with the camera instead, while the game logic keeps running every frame. It works on windows, macos, android and ios.

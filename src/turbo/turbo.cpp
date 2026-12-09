@@ -1,5 +1,6 @@
 #include "turbo.hpp"
 
+#include "extra.hpp"
 #include "simple/simple.hpp"
 
 #include <algorithm>
@@ -168,11 +169,13 @@ void reset() {
     g.realSeen = false;
     g.pressAll = false;
     g.pressReal = false;
+    extra::reset();
     leaveLite();
 }
 
 void beginFrame() {
     refreshConfig(false);
+    extra::beginFrame();
     g.shownDrawn = g.drawn;
     g.shownSkipped = g.skipped;
     g.drawn = 0;
