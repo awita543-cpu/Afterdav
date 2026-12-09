@@ -4,6 +4,7 @@
 - Fix: the big fps drops in specific parts of levels, when touching effect blocks and when a level starts or ends. The particle filter of simple mode re-read its settings every 128 particle draws, which in busy sections meant dozens of settings lookups per frame, and it wiped its whole cache whenever a level had more than 2048 particle systems. Settings are now refreshed twice a second by frame count and old entries are pruned instead of clearing everything.
 - Fix: the render target of the fps module is no longer destroyed and rebuilt every time the pause menu or the level complete screen opens. It stays allocated while the level exists and is only released when you leave it, which removes the hitch when finishing, pausing and resuming a level.
 - Performance: the fps module hook on node drawing now exits on its first check for every node that has a parent, so it no longer asks the director for the running scene on every node of the level.
+- Change: the name shown in the panel header is now "AfterDav 4.0" and the texts of the tour, credits, help and popups say "AfterDav" with capitals.
 - Update: version number raised to 4.0.7-alpha in the mod, the readme and the update check.
 
 # 4.0.6-alpha

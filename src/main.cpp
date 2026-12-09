@@ -1786,30 +1786,30 @@ finally {
         std::string contentText;
         if (isMobileHost()) {
             contentText = es
-                ? "Toca el logo flotante de After Dav para abrir el panel de control.\n\n"
+                ? "Toca el logo flotante de AfterDav para abrir el panel de control.\n\n"
                   "Usa las flechas de etapa o los segmentos numerados para cambiar de etapa.\n\n"
-                  "Arrastra el logo de After Dav para moverlo a donde quieras."
-                : "Tap the floating After Dav logo to open the control deck.\n\n"
+                  "Arrastra el logo de AfterDav para moverlo a donde quieras."
+                : "Tap the floating AfterDav logo to open the control deck.\n\n"
                   "Use the stage arrows or numbered segments to change stages.\n\n"
-                  "Drag the After Dav logo anywhere to move it.";
+                  "Drag the AfterDav logo anywhere to move it.";
         }
         else {
             contentText = es
                 ? fmt::format(
-                    "After Dav usa los atajos de Geode, asi que ambos controles se pueden cambiar.\n\n"
+                    "AfterDav usa los atajos de Geode, asi que ambos controles se pueden cambiar.\n\n"
                     "{}  abrir el panel de control\n{}  cambiar de etapa\n\n"
                     "Puedes configurarlos en los ajustes del mod de Geode o en su ventana de atajos.",
                     panelKey(),
                     stageKey())
                 : fmt::format(
-                    "After Dav uses Geode keybinds, so both controls can be changed.\n\n"
+                    "AfterDav uses Geode keybinds, so both controls can be changed.\n\n"
                     "{}  open control deck\n{}  cycle stage\n\n"
                     "You can set these in Geode's mod settings or keybind popup.",
                     panelKey(),
                     stageKey());
         }
         createQuickPopup(
-            es ? "Controles de After Dav" : "After Dav controls",
+            es ? "Controles de AfterDav" : "AfterDav controls",
             contentText,
             es ? "Esta bien asi" : "Defaults are fine",
             es ? "Abrir ajustes" : "Open settings",
@@ -2020,7 +2020,7 @@ finally {
             root->addChild(panel, 1);
         }
 
-        auto* title = cocos2d::CCLabelBMFont::create("updating after dav", "bigFont.fnt");
+        auto* title = cocos2d::CCLabelBMFont::create("updating AfterDav", "bigFont.fnt");
         if (title) {
             title->setScale(0.62f);
             title->setPosition(CCPoint(0.f, 46.f));
@@ -2370,7 +2370,7 @@ finally {
         lastSession.noticeShown = true;
         bool const es = updateSpanish();
         createQuickPopup(
-            "after dav",
+            "AfterDav",
             es ? "la ultima vez el juego se cerro por un crash.\n\nsi quieres ayuda, toca copiar y manda el diagnostico al desarrollador (version, dispositivo, ajustes y ultimas lineas del registro)."
                : "the game crashed the last time it was open.\n\nif you want help, press copy and send the diagnostics to the developer (version, device, settings and the last log lines).",
             es ? "cerrar" : "close",
@@ -2557,7 +2557,7 @@ finally {
         constexpr float POPUP_WIDTH = 440.f;
         auto* alert = FLAlertLayer::create(
             &g_updateAlertDelegate,
-            es ? "after dav desactualizado" : "after dav out of date",
+            es ? "AfterDav desactualizado" : "AfterDav out of date",
             body.c_str(),
             es ? "luego" : "later",
             es ? "actualizar" : "update",
@@ -3844,7 +3844,7 @@ finally {
             {"waiting for your spam", "esperando tu spam"}, {"wave angle", "ángulo de wave"}, {"wave path", "ruta de wave"},
             {"40 clicks for every device, press and release, volume up to 200%", "40 clics para cualquier dispositivo, al presionar y soltar, volumen hasta 200%"},
             {"mobile - 20 sounds", "móvil - 20 sonidos"}, {"pc - 20 sounds", "pc - 20 sonidos"},
-            {"after dav - who put it together", "after dav - quiénes lo hicieron"},
+            {"AfterDav - who put it together", "AfterDav - quiénes lo hicieron"},
             {"original creator - built the mod", "creador original - hizo el mod"},
             {"modified version - changed limits and more", "versión modificada - límites y más"},
             {"baller.w21 - mobile support and a ton of stuff", "baller.w21 - soporte móvil y muchísimo más"},
@@ -3908,16 +3908,16 @@ finally {
         };
         char const* bodies[2][6] = {
             {
-                "A live feed of everything After Dav does: stage changes, saved clicks, predictions and update checks.\nCOPY puts the log on your clipboard.\nEXPAND opens a bigger log view you can scroll.\nSAFE MODE keeps the levels you pass from counting as completed.\nTERMINAL opens the log in its own window (PC only).",
-                "A stage is how many ticks After Dav may hold a click back to fix it. 4 ticks is one frame at 60 fps.\nHigher stages fix earlier clicks but cost more performance.\nThe last stage (raw) turns the assist off and sends your clicks untouched.\n+ custom copies the selected stage so you can edit its delay, up to 4 custom stages.",
+                "A live feed of everything AfterDav does: stage changes, saved clicks, predictions and update checks.\nCOPY puts the log on your clipboard.\nEXPAND opens a bigger log view you can scroll.\nSAFE MODE keeps the levels you pass from counting as completed.\nTERMINAL opens the log in its own window (PC only).",
+                "A stage is how many ticks AfterDav may hold a click back to fix it. 4 ticks is one frame at 60 fps.\nHigher stages fix earlier clicks but cost more performance.\nThe last stage (raw) turns the assist off and sends your clicks untouched.\n+ custom copies the selected stage so you can edit its delay, up to 4 custom stages.",
                 "Theme: 24 colors for the whole panel, red is the default.\nGlow, style (glass, classic or potato), panel size and font size.\nSounds picks your click sound. Click sound, button look and button on/off are in the top row.\nExport copies your setup as text, import loads it back.\nTutorial replays the quick tour. Diagnostics copies version, device, settings and the last log lines for a bug report.\nCredits shows who made the mod.",
                 "Ticks per mode lets each vehicle (cube, ship, ball, ufo, wave, robot, spider, swing) use its own delay instead of the stage one.\nAuto means that mode follows the stage.\nTop row -5 / +5, bottom row - / +, tap a tile to go back to auto.",
                 "Hold your spam and the mod clicks for you at a steady, even rate. Stop and you get the button back.\nTrigger cps: how fast you must spam to start it (3 to 50).\nQuick start: takes over after 2 clicks instead of 3.\nGo straight: ship, wave, ufo and swing keep their height.\nMatch speed: copies your own spam speed.\nEach mode tile turns it on or off and sets its cps.",
                 "Draws the whole game at a lower resolution to gain fps, then stretches it to your screen. The panel stays sharp.\nResolution goes from 100% (normal) down to 20%. Use - / + or tap a preset.\nBlurry smooths the stretched image. Pixelated keeps hard square pixels. Mixed blends both looks.\nMSAA 4x smooths jagged edges (Windows only).\nBelow the controls you can see how many pixels the game is really drawing.\nThe two buttons at the bottom switch between the resolution page and the simple mode page.\nSIMPLE MODE: the big button turns it on or off. Then pick what to remove: player particles, effect particles (portals, pads, orbs), level particles (decoration), icon trail, fade trail, rings, impacts, spawn effect, or hide the wave trail. Each option works alone or together.\nBetter culling skips drawing particles outside the screen. The wave trail stays visible unless you hide it. ALL BUT WAVE picks everything except the wave, NONE clears every option.",
             },
             {
-                "Registro en vivo de todo lo que hace After Dav: cambios de etapa, clics guardados, predicciones y búsqueda de actualizaciones.\nCOPIAR pasa el registro al portapapeles.\nAMPLIAR abre una vista más grande con desplazamiento.\nSAFE MODE evita que los niveles que pases cuenten como completados.\nTERMINAL abre el registro en su propia ventana (solo PC).",
-                "Una etapa es cuántos ticks puede retener After Dav un clic para corregirlo. 4 ticks es un frame a 60 fps.\nLas etapas altas corrigen clics más adelantados pero gastan más rendimiento.\nLa última etapa (raw) apaga la asistencia y manda tus clics sin tocar.\n+ custom copia la etapa elegida para que edites su retraso, hasta 4 etapas personalizadas.",
+                "Registro en vivo de todo lo que hace AfterDav: cambios de etapa, clics guardados, predicciones y búsqueda de actualizaciones.\nCOPIAR pasa el registro al portapapeles.\nAMPLIAR abre una vista más grande con desplazamiento.\nSAFE MODE evita que los niveles que pases cuenten como completados.\nTERMINAL abre el registro en su propia ventana (solo PC).",
+                "Una etapa es cuántos ticks puede retener AfterDav un clic para corregirlo. 4 ticks es un frame a 60 fps.\nLas etapas altas corrigen clics más adelantados pero gastan más rendimiento.\nLa última etapa (raw) apaga la asistencia y manda tus clics sin tocar.\n+ custom copia la etapa elegida para que edites su retraso, hasta 4 etapas personalizadas.",
                 "Tema: 24 colores para todo el panel, el rojo es el de fábrica.\nBrillo, estilo (cristal, clásico o patata), tamaño del panel y del texto.\nSonidos elige el sonido de tu clic. El sonido de clic, el estilo del botón y el botón flotante están en la fila de arriba.\nExportar copia tu configuración como texto, importar la carga de nuevo.\nTutorial repite el recorrido rápido. Diagnóstico copia versión, dispositivo, ajustes y las últimas líneas del registro para reportar un fallo.\nCréditos muestra quién hizo el mod.",
                 "Ticks por modo deja que cada vehículo (cube, ship, ball, ufo, wave, robot, spider, swing) use su propio retraso en vez del de la etapa.\nAuto significa que ese modo sigue la etapa.\nFila de arriba -5 / +5, abajo - / +, toca un recuadro para volver a auto.",
                 "Mantén tu spam y el mod clickea por ti a un ritmo constante y parejo. Cuando paras, recuperas el botón.\nCps de activación: qué tan rápido debes spamear para que empiece (3 a 50).\nInicio rápido: toma el control tras 2 clics en vez de 3.\nIr recto: ship, wave, ufo y swing mantienen su altura.\nIgualar velocidad: copia tu propia velocidad de spam.\nCada recuadro de modo lo activa o apaga y fija sus cps.",
@@ -5537,14 +5537,14 @@ finally {
         bool const es = uiSpanish();
         auto T = [es](char const* en, char const* sp) { return es ? std::string(sp) : std::string(en); };
         std::vector<TutorialStep> steps;
-        steps.push_back({ T("welcome to after dav", "bienvenido a after dav"), -1, {
-            T("after dav fixes your early clicks so they land", "after dav corrige tus clics adelantados para que"),
+        steps.push_back({ T("welcome to AfterDav", "bienvenido a AfterDav"), -1, {
+            T("AfterDav fixes your early clicks so they land", "AfterDav corrige tus clics adelantados para que"),
             T("accurately. this quick tour follows the menu on the", "caigan con precisión. este recorrido sigue el menú de la"),
             T("left, one section at a time. you can skip it now.", "izquierda, sección por sección. puedes saltarlo ahora."),
             T("new: simple mode in fps picks which particles and trails to remove.", "nuevo: el modo simple en fps elige qué partículas y trails quitar."),
         }, TF_NONE, false, TF_LOGO, TF_NONE });
         steps.push_back({ T("the side menu", "el menú lateral"), -1, {
-            T("every section of after dav lives in the menu on the left.", "cada sección de after dav está en el menú de la izquierda."),
+            T("every section of AfterDav lives in the menu on the left.", "cada sección de AfterDav está en el menú de la izquierda."),
             T("tap a name to open it, or drag along the menu to switch.", "toca un nombre para abrirla, o arrastra por el menú para cambiar."),
             T("order: stage, modes, spam, fps, log and settings.", "orden: etapa, modos, spam, fps, registro y ajustes."),
             T("the tour goes through them in that same order.", "este recorrido las explica en ese mismo orden."),
@@ -5561,10 +5561,10 @@ finally {
                    : (es ? fmt::format("ciérralo con la x o con {}.", panelKey()) : fmt::format("close it with the x or {}.", panelKey())),
             T("the pill up top shows whether the buffer is on.", "la etiqueta de arriba indica si el buffer está activo."),
             T("? explains the section you are on.", "? explica la sección en la que estás."),
-            T("tap the after dav logo any time to replay this tour.", "toca el logo de after dav para repetir este recorrido."),
+            T("tap the AfterDav logo any time to replay this tour.", "toca el logo de AfterDav para repetir este recorrido."),
         }, TF_DISMISS, false, TF_HEADER, TF_NONE });
         steps.push_back({ T("stage", "etapa"), -1, {
-            T("a stage is how far after dav may delay a click to fix it.", "una etapa es cuánto puede retrasar after dav un clic para corregirlo."),
+            T("a stage is how far AfterDav may delay a click to fix it.", "una etapa es cuánto puede retrasar AfterDav un clic para corregirlo."),
             T("the numbers are ticks: 4 ticks is one frame at 60 fps.", "los números son ticks: 4 ticks es un frame a 60 fps."),
             T("a higher stage can correct earlier clicks.", "una etapa más alta corrige clics más adelantados."),
             mobile ? T("tap a stage to switch to it.", "toca una etapa para cambiar a ella.")
@@ -5613,7 +5613,7 @@ finally {
             T("every option works alone, so you can pick only one.", "cada opción funciona sola, así que puedes elegir solo una."),
         }, TF_NONE, false, TF_SIMPLEBOX, TF_NONE });
         TutorialStep logStep{ T("log", "registro"), -1, {
-            T("a live feed of what after dav is doing:", "un registro en vivo de lo que hace after dav:"),
+            T("a live feed of what AfterDav is doing:", "un registro en vivo de lo que hace AfterDav:"),
             T("stage changes, predictions and update checks.", "cambios de etapa, predicciones y actualizaciones."),
             T("copy puts the whole log on your clipboard.", "copiar pasa todo el registro al portapapeles."),
             T("the chips at the bottom show which extras are on:", "las etiquetas de abajo muestran qué extras están activos:"),
@@ -5634,7 +5634,7 @@ finally {
             T("that's everything.", "eso es todo."),
             T("tap ? any time for help on the section you are in.", "toca ? cuando quieras para ver ayuda de la sección actual."),
             T("interface sounds can be turned off in the mod settings.", "los sonidos de interfaz se apagan en los ajustes del mod."),
-            T("tap the after dav logo to see this tour again.", "toca el logo de after dav para ver este recorrido otra vez."),
+            T("tap the AfterDav logo to see this tour again.", "toca el logo de AfterDav para ver este recorrido otra vez."),
         }, TF_HELP, false, TF_LOGO, TF_FOOTER });
         return steps;
     }
@@ -7696,7 +7696,7 @@ finally {
             m_deck->addChild(mark, 3);
         }
 
-        if (auto* brandName = makeBrandWordmark("after dav", 0.84f)) {
+        if (auto* brandName = makeBrandWordmark("AfterDav 4.0", 0.74f)) {
             brandName->setPosition(CCPoint(MARGIN + 42.f, HEADER_Y));
             m_deck->addChild(brandName, 3);
         }
@@ -8611,7 +8611,7 @@ finally {
             title->setPosition(CCPoint(22.f, height - 38.f));
             sheet->addChild(title, 2);
         }
-        if (auto* subtitle = makeLabel("after dav - who put it together", false, 0.44f, faintTextColor())) {
+        if (auto* subtitle = makeLabel("AfterDav - who put it together", false, 0.44f, faintTextColor())) {
             subtitle->setAnchorPoint(CCPoint(0.f, 0.5f));
             subtitle->setPosition(CCPoint(22.f, height - 64.f));
             sheet->addChild(subtitle, 2);
@@ -12989,7 +12989,7 @@ finally {
             text += '\n';
         }
         if (text.empty()) {
-            text = "no after dav activity yet\n";
+            text = "no AfterDav activity yet\n";
         }
         bool didCopy = geode::utils::clipboard::write(text.c_str());
         if (m_copyLabel) {
