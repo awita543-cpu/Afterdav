@@ -32,7 +32,7 @@ struct Entry {
     uint32_t verdictFrame = 0;
     float base = 0.f;
     float applied = 0.f;
-    bool far = false;
+    bool distant = false;
     bool frozen = false;
     bool touched = false;
 };
@@ -326,9 +326,9 @@ bool particle(CCParticleSystem* system) {
     if (g.freeze) {
         if (entry.verdictFrame == 0 || g.frame - entry.verdictFrame >= VERDICT_INTERVAL) {
             entry.verdictFrame = g.frame;
-            entry.far = farAway(system, static_cast<float>(g.freezeMargin));
+            entry.distant = farAway(system, static_cast<float>(g.freezeMargin));
         }
-        if (entry.far) {
+        if (entry.distant) {
             if (!entry.frozen) {
                 system->pauseSchedulerAndActions();
                 entry.frozen = true;

@@ -1,6 +1,7 @@
 #include "fps.hpp"
 
 #include "turbo/turbo.hpp"
+#include "turbo/phone.hpp"
 
 #include <Geode/modify/CCNode.hpp>
 #include <Geode/modify/CCRenderTexture.hpp>
@@ -67,6 +68,8 @@ struct State {
     CCRenderTexture* target = nullptr;
     int width = 0;
     int height = 0;
+    bool light = false;
+    bool lightBroken = false;
     GLuint program = 0;
     GLint uniformTexture = -1;
     GLint uniformAlpha = -1;
@@ -436,7 +439,8 @@ void abortPass() {
     restoreWindow();
 }
 
-bool ensureTarget(CCDirector* director, CCEGLView* view, int percent) {
+bool ensureTarget(CCDirector* director, CCEGLView* view, int percent, bool light) {
+    light = light && !g.lightBroken;
     CCSize frame = view->getFrameSize();
     if (frame.width < 1.f || frame.height < 1.f) {
         frame = director->getWinSizeInPixels();
@@ -446,14 +450,20 @@ bool ensureTarget(CCDirector* director, CCEGLView* view, int percent) {
     int const pointsWidth = std::max(1, static_cast<int>(std::lround(frame.width * ratio / contentScale)));
     int const pointsHeight = std::max(1, static_cast<int>(std::lround(frame.height * ratio / contentScale)));
 
-    if (g.target && (g.width != pointsWidth || g.height != pointsHeight || (g.verify && !targetAlive()))) {
+    if (g.target && (g.width != pointsWidth || g.height != pointsHeight || g.light != light || (g.verify && !targetAlive()))) {
         releaseTarget();
     }
     if (g.target) {
         return true;
     }
     auto const started = std::chrono::steady_clock::now();
-    auto* created = CCRenderTexture::create(pointsWidth, pointsHeight, kCCTexture2DPixelFormat_RGBA8888, DEPTH_STENCIL_FORMAT);
+    auto* created = CCRenderTexture::create(pointsWidth, pointsHeight,
+        light ? kCCTexture2DPixelFormat_RGB565 : kCCTexture2DPixelFormat_RGBA8888, DEPTH_STENCIL_FORMAT);
+    if (!created && light) {
+        light = false;
+        g.lightBroken = true;
+        created = CCRenderTexture::create(pointsWidth, pointsHeight, kCCTexture2DPixelFormat_RGBA8888, DEPTH_STENCIL_FORMAT);
+    }
     if (!created) {
         fault("the render target could not be created");
         return false;
@@ -462,6 +472,7 @@ bool ensureTarget(CCDirector* director, CCEGLView* view, int percent) {
     g.target = created;
     g.width = pointsWidth;
     g.height = pointsHeight;
+    g.light = light;
     g.fresh = true;
     auto const elapsed = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();
     log::info("fps: render target {}x{} created in {:.1f} ms", pointsWidth, pointsHeight, elapsed);
@@ -976,7 +987,7 @@ bool begin(CCNode* scene) {
         releaseTarget();
         forgetProgram();
     }
-    if (!ensureProgram() || !ensureTarget(director, view, percent)) {
+    if (!ensureProgram() || !ensureTarget(director, view, percent, afterflow::phone::bufferOn() && !wantMsaa)) {
         g.verify = false;
         return false;
     }

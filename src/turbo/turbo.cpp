@@ -1,6 +1,7 @@
 #include "turbo.hpp"
 
 #include "extra.hpp"
+#include "phone.hpp"
 #include "simple/simple.hpp"
 
 #include <algorithm>
@@ -176,6 +177,7 @@ void reset() {
 void beginFrame() {
     refreshConfig(false);
     extra::beginFrame();
+    phone::beginFrame();
     g.shownDrawn = g.drawn;
     g.shownSkipped = g.skipped;
     g.drawn = 0;

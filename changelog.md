@@ -1,3 +1,15 @@
+# 4.1.3-alpha
+
+- Fix: the mod did not compile on windows. The particle table of offscreen freeze had a field named "far", and windows.h turns that word into an empty macro, so the line was left broken and the build failed. The field has a new name and the build works again. Nothing changes on android, ios or macos.
+- New: 16 bit textures in the extra page of the fps tab. The game loads its textures in 16 bit color instead of 32 bit, half the memory and half the bandwidth for every texture the gpu reads. It is the biggest gain on weak phones. It takes effect after restarting the game, and turning it off goes back to normal color on the next restart.
+- New: cool mode in the extra page, with a slider from 15 to 60 fps. In menus, pause and the level complete screen the frame rate is limited to that value, so the phone heats less and does not lower its speed when you go back to play. Gameplay and the editor are never limited, and your own frame rate setting comes back as soon as you play.
+- New: light buffer in the extra page. The reduced resolution frame of the fps tab is drawn into a 16 bit color buffer, and dithering is turned off. Less memory bandwidth per frame, mostly on phones. The buffer part works while the resolution is below 100%, dynamic resolution or extrapolation is on. It is skipped with msaa, and if a phone cannot create the 16 bit buffer it goes back to the normal one by itself.
+- New: mod settings turbo-tex16, turbo-cool, turbo-cool-fps and turbo-buffer16. All of them are off by default and work on windows, macos, android and ios.
+- Change: the extra page now has eight rows. The rows are a bit shorter so everything fits, and rows without a value show a short note instead of a slider.
+- Change: the fps switch and the status show "extra: n/6".
+- Note: nothing in this version touches ticks, prediction or spam assist.
+- Update: version number raised to 4.1.3-alpha in the mod, the readme and the update check.
+
 # 4.1.2-alpha
 
 - Fix: the help popups (the ? button of every tab) were pushed to the left, with the start of the lines cut off. The text was drawn at a reduced scale, and the game scales the text block from its left edge instead of its center, so it slid away from the middle of the box by a third of its width. The popups now use the normal text scale, so the text sits centered and every line is fully visible. Long help texts scroll inside the box.

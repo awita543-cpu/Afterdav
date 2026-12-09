@@ -8,6 +8,7 @@
 #include "simple/simple.hpp"
 #include "turbo/turbo.hpp"
 #include "turbo/extra.hpp"
+#include "turbo/phone.hpp"
 #include <Geode/utils/general.hpp>
 #include <Geode/utils/async.hpp>
 #include <Geode/utils/cocos.hpp>
@@ -4892,13 +4893,13 @@ finally {
     constexpr int BOOST_SPAN[BOOST_TILE_COUNT] = { 2, 1, 1, 2, 1, 1, 2, 1, 1, 2, 2 };
     constexpr bool BOOST_INFO[BOOST_TILE_COUNT] = { false, false, false, false, false, true, false, false, true, false, true };
     constexpr int BOOST_LIMITS[6] = { 4, 8, 16, 32, 64, 128 };
-    constexpr int EXTRA_ROW_COUNT = 5;
+    constexpr int EXTRA_ROW_COUNT = 8;
     constexpr int EXTRA_TILE_COUNT = EXTRA_ROW_COUNT * 2;
-    constexpr float EXTRA_ROW_Y[EXTRA_ROW_COUNT] = { 284.f, 248.f, 212.f, 176.f, 140.f };
-    constexpr float EXTRA_ROW_H = 30.f;
-    constexpr int EXTRA_MIN[EXTRA_ROW_COUNT] = { extra::THIN_MIN, extra::FREEZE_MIN, extra::CLEAN_MIN, fps::DYNAMIC_FLOOR_MIN, turbo::BUDGET_MIN };
-    constexpr int EXTRA_MAX[EXTRA_ROW_COUNT] = { extra::THIN_MAX, extra::FREEZE_MAX, extra::CLEAN_MAX, fps::DYNAMIC_FLOOR_MAX, turbo::BUDGET_MAX };
-    constexpr int EXTRA_STEP[EXTRA_ROW_COUNT] = { extra::THIN_STEP, extra::FREEZE_STEP, extra::CLEAN_STEP, fps::DYNAMIC_FLOOR_STEP, 2 };
+    constexpr float EXTRA_ROW_Y[EXTRA_ROW_COUNT] = { 292.f, 269.f, 246.f, 223.f, 200.f, 177.f, 154.f, 131.f };
+    constexpr float EXTRA_ROW_H = 21.f;
+    constexpr int EXTRA_MIN[EXTRA_ROW_COUNT] = { extra::THIN_MIN, extra::FREEZE_MIN, extra::CLEAN_MIN, fps::DYNAMIC_FLOOR_MIN, turbo::BUDGET_MIN, 0, phone::COOL_MIN, 0 };
+    constexpr int EXTRA_MAX[EXTRA_ROW_COUNT] = { extra::THIN_MAX, extra::FREEZE_MAX, extra::CLEAN_MAX, fps::DYNAMIC_FLOOR_MAX, turbo::BUDGET_MAX, 0, phone::COOL_MAX, 0 };
+    constexpr int EXTRA_STEP[EXTRA_ROW_COUNT] = { extra::THIN_STEP, extra::FREEZE_STEP, extra::CLEAN_STEP, fps::DYNAMIC_FLOOR_STEP, 2, 1, phone::COOL_STEP, 1 };
     constexpr float EXTRA_TRACK_PAD = 12.f;
 
     CCRect extraTileRect(int index) {
@@ -4920,7 +4921,10 @@ finally {
             case 1: return extra::freezeOn();
             case 2: return extra::cleanOn();
             case 3: return fps::dynamicResolution();
-            default: return turbo::budgetOn();
+            case 4: return turbo::budgetOn();
+            case 5: return phone::texturesOn();
+            case 6: return phone::coolOn();
+            default: return phone::bufferOn();
         }
     }
 
@@ -4930,7 +4934,10 @@ finally {
             case 1: extra::setFreeze(!extra::freezeOn()); break;
             case 2: extra::setClean(!extra::cleanOn()); break;
             case 3: fps::setDynamicResolution(!fps::dynamicResolution()); break;
-            default: turbo::setBudget(!turbo::budgetOn()); break;
+            case 4: turbo::setBudget(!turbo::budgetOn()); break;
+            case 5: phone::setTextures(!phone::texturesOn()); break;
+            case 6: phone::setCool(!phone::coolOn()); break;
+            default: phone::setBuffer(!phone::bufferOn()); break;
         }
     }
 
@@ -4940,7 +4947,9 @@ finally {
             case 1: return extra::freezeMargin();
             case 2: return extra::cleanDelay();
             case 3: return fps::dynamicFloor();
-            default: return turbo::budgetLimit();
+            case 4: return turbo::budgetLimit();
+            case 6: return phone::coolFps();
+            default: return 0;
         }
     }
 
@@ -4951,7 +4960,9 @@ finally {
             case 1: extra::setFreezeMargin(value); break;
             case 2: extra::setCleanDelay(value); break;
             case 3: fps::setDynamicFloor(value); break;
-            default: turbo::setBudgetLimit(value); break;
+            case 4: turbo::setBudgetLimit(value); break;
+            case 6: phone::setCoolFps(value); break;
+            default: break;
         }
     }
 
@@ -8427,7 +8438,7 @@ finally {
         }
         if (auto* label = makeLabel("-", false, 0.44f, faintTextColor())) {
             label->setAnchorPoint(CCPoint(0.f, 0.5f));
-            label->setPosition(CCPoint(SPAM_INNER_X + 2.f, 122.f));
+            label->setPosition(CCPoint(SPAM_INNER_X + 2.f, 119.f));
             m_extraPane->addChild(label, 2);
             m_extraInfoLabel = label;
         }
@@ -10158,7 +10169,8 @@ finally {
         bool const master = simple::masterOn();
         int const boostCount = (fps::extrapolation() ? 1 : 0) + (fps::dynamicResolution() ? 1 : 0)
             + (turbo::budgetOn() ? 1 : 0) + (turbo::liteOn() ? 1 : 0);
-        int const extraCount = (extra::thinOn() ? 1 : 0) + (extra::freezeOn() ? 1 : 0) + (extra::cleanOn() ? 1 : 0);
+        int const extraCount = (extra::thinOn() ? 1 : 0) + (extra::freezeOn() ? 1 : 0) + (extra::cleanOn() ? 1 : 0)
+            + (phone::texturesOn() ? 1 : 0) + (phone::coolOn() ? 1 : 0) + (phone::bufferOn() ? 1 : 0);
         std::string const signature = fmt::format("{}|{}|{}|{}|{}", m_fpsPage, master, es, boostCount, extraCount);
         bool const redraw = signature != m_fpsSwitchSignature;
         if (redraw) {
@@ -10180,7 +10192,7 @@ finally {
             : (master ? "simple mode: on" : "simple mode: off");
         spamSetText(m_fpsSwitchLabels[1], simpleText, 0.54f, switchWidth);
         spamSetText(m_fpsSwitchLabels[2], fmt::format("boost: {}/4", boostCount), 0.54f, switchWidth);
-        spamSetText(m_fpsSwitchLabels[3], fmt::format("extra: {}/3", extraCount), 0.54f, switchWidth);
+        spamSetText(m_fpsSwitchLabels[3], fmt::format("extra: {}/6", extraCount), 0.54f, switchWidth);
     }
 
     void AfterflowOverlay::refreshSimple() {
@@ -10297,11 +10309,20 @@ finally {
                     on[row] ? color4(accentColor(), 200) : panelTint(26), 1.f);
                 auto const track = extraTileRect(row * 2 + 1);
                 drawCurvedRect(m_extraBar, track, 8.f, panelTint(8), panelTint(26), 1.f);
+                if (EXTRA_MAX[row] <= EXTRA_MIN[row]) {
+                    if (m_extraLabels[row * 2]) {
+                        m_extraLabels[row * 2]->setColor(on[row] ? onSurfaceStrong() : softTextColor());
+                    }
+                    if (m_extraLabels[row * 2 + 1]) {
+                        m_extraLabels[row * 2 + 1]->setColor(on[row] ? onSurfaceStrong() : softTextColor());
+                    }
+                    continue;
+                }
                 float const span = static_cast<float>(EXTRA_MAX[row] - EXTRA_MIN[row]);
                 float const ratio = span > 0.f ? std::clamp(static_cast<float>(value[row] - EXTRA_MIN[row]) / span, 0.f, 1.f) : 0.f;
                 float const left = track.getMinX() + EXTRA_TRACK_PAD;
                 float const width = track.size.width - EXTRA_TRACK_PAD * 2.f;
-                float const barY = track.getMinY() + 5.f;
+                float const barY = track.getMinY() + 4.f;
                 CCRect const rail(left, barY, width, 4.f);
                 drawCurvedRect(m_extraBar, rail, 2.f, panelTint(26), panelTint(26), 1.f);
                 CCRect const fill(left, barY, std::max(4.f, width * ratio), 4.f);
@@ -10323,20 +10344,27 @@ finally {
         names[2] = std::string(es ? "limpiar texturas: " : "texture cleaner: ") + onOff(on[2]);
         names[3] = std::string(es ? "resolución dinámica: " : "dynamic resolution: ") + onOff(on[3]);
         names[4] = std::string(es ? "límite de partículas: " : "particle budget: ") + onOff(on[4]);
+        names[5] = std::string(es ? "texturas 16 bits: " : "16 bit textures: ") + onOff(on[5]);
+        names[6] = std::string(es ? "modo frío: " : "cool mode: ") + onOff(on[6]);
+        names[7] = std::string(es ? "buffer ligero: " : "light buffer: ") + onOff(on[7]);
         std::string values[EXTRA_ROW_COUNT];
         values[0] = fmt::format("{} {}%", es ? "se mantiene" : "kept", value[0]);
         values[1] = fmt::format("{} {}", es ? "distancia" : "distance", value[1]);
         values[2] = fmt::format("{} {} s", es ? "espera" : "delay", value[2]);
         values[3] = fmt::format("{} {}%", es ? "mínimo" : "floor", value[3]);
         values[4] = fmt::format("{} {}", es ? "tope" : "limit", value[4]);
+        values[5] = es ? "aplica al reiniciar el juego" : "applies after a game restart";
+        values[6] = fmt::format("{} {} fps", es ? "menús y pausa" : "menus and pause", value[6]);
+        values[7] = es ? "color 16 bits, sin dither" : "16 bit color, no dither";
         for (int row = 0; row < EXTRA_ROW_COUNT; ++row) {
             float const width = extraTileRect(row * 2).size.width - 12.f;
-            spamSetText(m_extraLabels[row * 2], names[row], 0.52f, width);
+            spamSetText(m_extraLabels[row * 2], names[row], 0.46f, width);
             auto const track = extraTileRect(row * 2 + 1);
             if (m_extraLabels[row * 2 + 1]) {
-                m_extraLabels[row * 2 + 1]->setPosition(CCPoint(track.getMidX(), track.getMaxY() - 10.f));
+                bool const bar = EXTRA_MAX[row] > EXTRA_MIN[row];
+                m_extraLabels[row * 2 + 1]->setPosition(CCPoint(track.getMidX(), bar ? track.getMaxY() - 7.f : track.getMidY()));
             }
-            spamSetText(m_extraLabels[row * 2 + 1], values[row], 0.48f, width);
+            spamSetText(m_extraLabels[row * 2 + 1], values[row], 0.42f, width);
         }
         std::string line;
         if (on[0] || on[1] || on[2]) {
@@ -10344,14 +10372,19 @@ finally {
                 ? fmt::format("partículas reducidas: {} | congeladas: {} | limpiezas: {}", extra::thinCount(), extra::freezeCount(), extra::cleanRuns())
                 : fmt::format("particles thinned: {} | frozen: {} | cleanups: {}", extra::thinCount(), extra::freezeCount(), extra::cleanRuns());
         }
+        else if (on[5] || on[6] || on[7]) {
+            line = es
+                ? fmt::format("modo frío: {} | texturas 16 bits y buffer ligero listos", phone::coolActive() ? "limitando ahora" : "esperando un menú")
+                : fmt::format("cool mode: {} | 16 bit textures and light buffer ready", phone::coolActive() ? "capping now" : "waiting for a menu");
+        }
         else {
             line = es ? "toca un módulo para activarlo y arrastra su barra para elegir el valor"
                       : "tap a module to turn it on and drag its bar to pick the value";
         }
         spamSetText(m_extraInfoLabel, line, 0.44f, SPAM_INNER_W - 4.f);
         if (m_fpsStatusLabel) {
-            int const count = (on[0] ? 1 : 0) + (on[1] ? 1 : 0) + (on[2] ? 1 : 0);
-            spamSetText(m_fpsStatusLabel, count > 0 ? fmt::format("extra {}/3", count) : std::string(es ? "extra apagado" : "extra off"), 0.58f, 300.f);
+            int const count = (on[0] ? 1 : 0) + (on[1] ? 1 : 0) + (on[2] ? 1 : 0) + (on[5] ? 1 : 0) + (on[6] ? 1 : 0) + (on[7] ? 1 : 0);
+            spamSetText(m_fpsStatusLabel, count > 0 ? fmt::format("extra {}/6", count) : std::string(es ? "extra apagado" : "extra off"), 0.58f, 300.f);
             ccColor3B const color = count > 0 ? accentColor() : faintTextColor();
             auto const current = m_fpsStatusLabel->getColor();
             if (current.r != color.r || current.g != color.g || current.b != color.b) {
@@ -10371,6 +10404,9 @@ finally {
         int const low = EXTRA_MIN[m_extraRow];
         int const high = EXTRA_MAX[m_extraRow];
         int const step = EXTRA_STEP[m_extraRow];
+        if (high <= low) {
+            return;
+        }
         int raw = low + static_cast<int>(std::lround(ratio * static_cast<float>(high - low)));
         raw = low + ((raw - low + step / 2) / step) * step;
         raw = std::clamp(raw, low, high);
@@ -12908,7 +12944,7 @@ finally {
             int const slot = m_pressedStageSlot;
             if (slot >= 0 && slot < EXTRA_ROW_COUNT) {
                 extraRowToggle(slot);
-                say("{} {}", slot == 0 ? "particle density" : (slot == 1 ? "offscreen freeze" : (slot == 2 ? "texture cleaner" : (slot == 3 ? "dynamic resolution" : "particle budget"))), extraRowOn(slot) ? "on" : "off");
+                say("{} {}", slot == 0 ? "particle density" : (slot == 1 ? "offscreen freeze" : (slot == 2 ? "texture cleaner" : (slot == 3 ? "dynamic resolution" : (slot == 4 ? "particle budget" : (slot == 5 ? "16 bit textures" : (slot == 6 ? "cool mode" : "light buffer")))))), extraRowOn(slot) ? "on" : "off");
             }
             refreshFps();
             return;

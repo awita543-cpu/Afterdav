@@ -8,7 +8,7 @@
   },
   "id": "after.dav",
   "name": "DavMod",
-  "version": "4.1.2-alpha",
+  "version": "4.1.3-alpha",
   "developer": "DavStudio",
   "description": "a predictive input assist with spam assist, a clean control panel in english and spanish, built in help and optional interface sounds.",
   "tags": [
@@ -976,6 +976,39 @@
         "big-arrows": true,
         "big-arrow-step": 5
       }
+    },
+    "turbo-tex16": {
+      "type": "bool",
+      "name": "16 bit textures",
+      "description": "loads the game textures in 16 bit color instead of 32 bit. half the texture memory and bandwidth, the biggest gain on weak phones. takes effect after restarting the game",
+      "default": false
+    },
+    "turbo-cool": {
+      "type": "bool",
+      "name": "cool mode",
+      "description": "limits the frame rate in menus, pause and the level complete screen so the phone stays cool and does not throttle when you play",
+      "default": false
+    },
+    "turbo-cool-fps": {
+      "type": "int",
+      "name": "cool mode fps",
+      "description": "frame rate used in menus and pause while cool mode is on",
+      "default": 30,
+      "min": 15,
+      "max": 60,
+      "control": {
+        "slider": true,
+        "arrows": true,
+        "input": true,
+        "arrow-step": 5,
+        "big-arrows": false
+      }
+    },
+    "turbo-buffer16": {
+      "type": "bool",
+      "name": "light buffer",
+      "description": "draws the reduced resolution frame into a 16 bit color buffer and turns off dithering. less memory bandwidth per frame on phones. the buffer part works while the resolution is below 100%, dynamic resolution or extrapolation is on, and not with msaa",
+      "default": false
     },
     "click-sound": {
       "type": "int",
