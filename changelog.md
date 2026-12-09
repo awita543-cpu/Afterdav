@@ -1,5 +1,9 @@
 # 4.0.4-beta
 
+- Fix: the screen no longer turns black when you leave a level, on the level complete screen or when you come back to the game after leaving the app. The lower resolution pass now stops on the level complete screen and during the exit transition, and a pass that did not finish is closed so the real screen is always drawn again.
+- Fix: heavy and decorated levels no longer look zoomed in. Effects that draw into their own texture reset the viewport in the middle of the lower resolution pass, and it is now restored right after each one, so the whole screen is visible again.
+- Fix: the help window of the fps tab is smaller and scrolls, so the text no longer covers the screen.
+- Fix: a slow frame, such as when you respawn in a heavy level, no longer rebuilds the render target. It is only rebuilt when it is really lost.
 - Fix: the black screen when entering Geometry Dash with a resolution below 100 is gone. The lower resolution pass now only runs while you are inside a level, so the loading screen, the main menu and every other menu are always drawn normally.
 - Fix: lists and scroll windows such as My Levels, saved levels, search results and the icon kit no longer draw cut, shifted or half empty. They were clipped with the wrong area because the menu was being drawn at a lower resolution.
 - Change: the lower resolution pass pauses by itself while the pause menu is open, so the options window and its scroll lists look correct, and it resumes when you go back to the level.

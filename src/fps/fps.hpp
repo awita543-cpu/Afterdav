@@ -1,7 +1,6 @@
 #pragma once
 
 #include <Geode/Geode.hpp>
-#include <string>
 
 namespace afterflow::fps {
 
@@ -26,7 +25,7 @@ bool msaa();
 void setMsaa(bool enabled);
 
 void suspend(bool enabled);
-void setLogSink(void (*sink)(std::string const&));
+void restoreViewport();
 
 bool begin(cocos2d::CCNode* scene);
 void finish(cocos2d::CCNode* scene);

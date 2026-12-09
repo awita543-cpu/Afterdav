@@ -3926,7 +3926,7 @@ finally {
         int const index = std::clamp(tab, 0, 5);
         std::string const title = titles[es ? 1 : 0][index];
         std::string const body = bodies[es ? 1 : 0][index];
-        FLAlertLayer::create(nullptr, title.c_str(), body.c_str(), es ? "Entendido" : "Got it", nullptr, 460.f)->show();
+        FLAlertLayer::create(nullptr, title.c_str(), body.c_str(), es ? "Entendido" : "Got it", nullptr, 400.f, true, 230.f, 0.7f)->show();
     }
 
     CCLabelBMFont* makeLabel(std::string const& text, bool isDisplay, float scale, ccColor3B color) {
@@ -15078,7 +15078,6 @@ namespace {
 $on_mod(Loaded) {
 
     log::info("after dav: load start ({})", hostOSName());
-    fps::setLogSink(appendTerminalLog);
 
     constexpr int STAGE_SCHEMA_VERSION = 2;
     int savedStageIndex = std::clamp(Mod::get()->getSavedValue<int>("stage", 0), 0, stageTotalCount() - 1);
