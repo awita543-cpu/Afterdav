@@ -1,3 +1,8 @@
+# 4.1.2-alpha
+
+- Fix: the help popups (the ? button of every tab) were pushed to the left, with the start of the lines cut off. The text was drawn at a reduced scale, and the game scales the text block from its left edge instead of its center, so it slid away from the middle of the box by a third of its width. The popups now use the normal text scale, so the text sits centered and every line is fully visible. Long help texts scroll inside the box.
+- Update: version number raised to 4.1.2-alpha in the mod, the readme and the update check.
+
 # 4.1.1-alpha
 
 - Fix: frame extrapolation no longer shows a doubled, shaking icon. The skipped frames moved the whole picture with the camera, and since the icon stays almost still on screen, it was pushed back and forth on every other frame. The icon is now redrawn from the last real frame in its own small area, moved by its own movement, and the area where the old copy would have been is cleaned up. It works for both players in dual.
