@@ -1,6 +1,6 @@
-# DAV MOD 4.0.9 alpha
+# DAV MOD 4.1.0 alpha
 
-Minimized floating panel: pick any stage, toggle the assists and change the look without opening the full panel.
+Frame extrapolation, dynamic resolution, particle budget and auto lite: new fps modules for heavy levels on every platform.
 
 # DavMod
 

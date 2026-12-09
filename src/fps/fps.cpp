@@ -1,5 +1,7 @@
 #include "fps.hpp"
 
+#include "turbo/turbo.hpp"
+
 #include <Geode/modify/CCNode.hpp>
 #include <Geode/modify/CCRenderTexture.hpp>
 #include <Geode/cocos/misc_nodes/CCRenderTexture.h>
@@ -18,6 +20,19 @@ namespace {
 constexpr char const* KEY_RESOLUTION = "fps-resolution";
 constexpr char const* KEY_FILTER = "fps-filter";
 constexpr char const* KEY_MSAA = "fps-msaa";
+constexpr char const* KEY_EXTRAP = "fps-extrap";
+constexpr char const* KEY_EXTRAP_RATIO = "fps-extrap-ratio";
+constexpr char const* KEY_EXTRAP_AUTO = "fps-extrap-auto";
+constexpr char const* KEY_DYNAMIC = "fps-dynres";
+constexpr char const* KEY_DYNAMIC_FLOOR = "fps-dynres-floor";
+constexpr int DYNAMIC_STEP = 5;
+constexpr int DYNAMIC_COOLDOWN = 24;
+constexpr int DYNAMIC_DROP_FRAMES = 6;
+constexpr int DYNAMIC_CALM_MIN = 150;
+constexpr int DYNAMIC_CALM_MAX = 2400;
+constexpr int DYNAMIC_PIN_FRAMES = 300;
+constexpr int DYNAMIC_HOLD_FRAMES = 1800;
+constexpr float EXTRAP_MAX_SHIFT = 0.35f;
 constexpr int MSAA_SAMPLES = 4;
 constexpr GLuint DEPTH_STENCIL_FORMAT = 0x88F0;
 constexpr double RESUME_GAP_SECONDS = 0.25;
@@ -32,11 +47,20 @@ char const* const QUAD_VERTEX =
     "void main() { gl_Position = vec4(a_position.xy, 0.0, 1.0); v_uv = a_texCoord; }\n";
 
 char const* const QUAD_FRAGMENT =
-    "#ifdef GL_ES\nprecision mediump float;\n#endif\n"
+    "#ifdef GL_ES\n"
+    "#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\n"
+    "#endif\n"
     "varying vec2 v_uv;\n"
     "uniform sampler2D u_texture;\n"
     "uniform float u_alpha;\n"
-    "void main() { gl_FragColor = vec4(texture2D(u_texture, v_uv).rgb, u_alpha); }\n";
+    "uniform vec2 u_scale;\n"
+    "uniform vec2 u_shift;\n"
+    "uniform vec4 u_bounds;\n"
+    "void main() {\n"
+    "    vec2 uv = clamp(v_uv + u_shift, 0.0, 1.0) * u_scale;\n"
+    "    uv = clamp(uv, u_bounds.xy, u_bounds.zw);\n"
+    "    gl_FragColor = vec4(texture2D(u_texture, uv).rgb, u_alpha);\n"
+    "}\n";
 
 struct State {
     CCRenderTexture* target = nullptr;
@@ -45,6 +69,9 @@ struct State {
     GLuint program = 0;
     GLint uniformTexture = -1;
     GLint uniformAlpha = -1;
+    GLint uniformScale = -1;
+    GLint uniformShift = -1;
+    GLint uniformBounds = -1;
     int smooth = -1;
     bool programFailed = false;
     CCNode* hidden = nullptr;
@@ -79,6 +106,39 @@ struct State {
     int percent = RESOLUTION_MAX;
     Filter filter = Filter::Blurry;
     bool msaaWanted = false;
+
+    bool extrapWanted = false;
+    int extrapRatio = 2;
+    bool extrapAuto = true;
+    bool haveFrame = false;
+    int extrapRun = 0;
+    bool camKnown = false;
+    CCPoint camAtFrame = CCPoint(0.f, 0.f);
+    unsigned sceneKids = 0;
+    float share = 0.f;
+
+    bool dynWanted = false;
+    int dynFloor = 50;
+    int dynPercent = RESOLUTION_MAX;
+    int dynPressure = 0;
+    int dynCalm = 0;
+    int dynCalmNeeded = DYNAMIC_CALM_MIN;
+    int dynCooldown = 0;
+    int dynSinceRaise = 0;
+    int dynPinned = 0;
+    int dynHold = 0;
+
+    float viewRatio = 1.f;
+    int viewW = 0;
+    int viewH = 0;
+    float texW = 1.f;
+    float texH = 1.f;
+    float frameU = 1.f;
+    float frameV = 1.f;
+
+    bool tickSeen = false;
+    bool lastReal = true;
+    std::chrono::steady_clock::time_point lastTick;
 };
 
 State g;
@@ -125,6 +185,15 @@ void refreshConfig(bool force) {
 #else
     g.msaaWanted = false;
 #endif
+    g.extrapWanted = mod->hasSetting(KEY_EXTRAP) && mod->getSettingValue<bool>(KEY_EXTRAP);
+    g.extrapRatio = mod->hasSetting(KEY_EXTRAP_RATIO)
+        ? std::clamp(static_cast<int>(mod->getSettingValue<int64_t>(KEY_EXTRAP_RATIO)), EXTRAP_RATIO_MIN, EXTRAP_RATIO_MAX)
+        : 2;
+    g.extrapAuto = !mod->hasSetting(KEY_EXTRAP_AUTO) || mod->getSettingValue<bool>(KEY_EXTRAP_AUTO);
+    g.dynWanted = mod->hasSetting(KEY_DYNAMIC) && mod->getSettingValue<bool>(KEY_DYNAMIC);
+    g.dynFloor = mod->hasSetting(KEY_DYNAMIC_FLOOR)
+        ? std::clamp(static_cast<int>(mod->getSettingValue<int64_t>(KEY_DYNAMIC_FLOOR)), DYNAMIC_FLOOR_MIN, DYNAMIC_FLOOR_MAX)
+        : 50;
 }
 
 GLuint compileShader(GLenum type, char const* source) {
@@ -150,6 +219,9 @@ bool ensureProgram() {
     g.program = 0;
     g.uniformTexture = -1;
     g.uniformAlpha = -1;
+    g.uniformScale = -1;
+    g.uniformShift = -1;
+    g.uniformBounds = -1;
     if (g.programFailed) {
         return false;
     }
@@ -184,6 +256,9 @@ bool ensureProgram() {
     g.program = program;
     g.uniformTexture = glGetUniformLocation(program, "u_texture");
     g.uniformAlpha = glGetUniformLocation(program, "u_alpha");
+    g.uniformScale = glGetUniformLocation(program, "u_scale");
+    g.uniformShift = glGetUniformLocation(program, "u_shift");
+    g.uniformBounds = glGetUniformLocation(program, "u_bounds");
     return true;
 }
 
@@ -260,7 +335,10 @@ void applyTargetViewport() {
         return;
     }
     auto const pixels = g.target->getSprite()->getTexture()->getContentSizeInPixels();
-    glViewport(0, 0, static_cast<GLsizei>(pixels.width), static_cast<GLsizei>(pixels.height));
+    float const ratio = std::clamp(g.viewRatio, 0.05f, 1.f);
+    g.viewW = std::max(1, static_cast<int>(std::lround(pixels.width * ratio)));
+    g.viewH = std::max(1, static_cast<int>(std::lround(pixels.height * ratio)));
+    glViewport(0, 0, static_cast<GLsizei>(g.viewW), static_cast<GLsizei>(g.viewH));
 }
 
 #ifdef GEODE_IS_WINDOWS
@@ -336,11 +414,14 @@ void releaseTarget() {
     g.smooth = -1;
     g.targetFbo = 0;
     g.fresh = false;
+    g.haveFrame = false;
+    g.extrapRun = 0;
     releaseMsaa();
 }
 
 void abortPass() {
     g.drawing = false;
+    g.haveFrame = false;
     if (g.target) {
         g.target->end();
     }
@@ -388,11 +469,14 @@ void forgetProgram() {
     g.program = 0;
     g.uniformTexture = -1;
     g.uniformAlpha = -1;
+    g.uniformScale = -1;
+    g.uniformShift = -1;
+    g.uniformBounds = -1;
     g.programFailed = false;
     g.smooth = -1;
 }
 
-void drawTarget(float alpha, bool smooth) {
+void drawTarget(float alpha, bool smooth, float shiftU = 0.f, float shiftV = 0.f) {
     auto* texture = g.target->getSprite()->getTexture();
     int const wantSmooth = smooth ? 1 : 0;
     if (g.smooth != wantSmooth) {
@@ -409,6 +493,11 @@ void drawTarget(float alpha, bool smooth) {
     ccGLUseProgram(g.program);
     glUniform1i(g.uniformTexture, 0);
     glUniform1f(g.uniformAlpha, alpha);
+    glUniform2f(g.uniformScale, g.frameU, g.frameV);
+    glUniform2f(g.uniformShift, shiftU, shiftV);
+    glUniform4f(g.uniformBounds,
+        0.5f / g.texW, 0.5f / g.texH,
+        std::max(0.5f / g.texW, g.frameU - 0.5f / g.texW), std::max(0.5f / g.texH, g.frameV - 0.5f / g.texH));
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, texture->getName());
     ccGLBindTexture2D(texture->getName());
@@ -426,6 +515,85 @@ void drawTarget(float alpha, bool smooth) {
     glVertexAttribPointer(kCCVertexAttrib_Position, 2, GL_FLOAT, GL_FALSE, 0, quad);
     glVertexAttribPointer(kCCVertexAttrib_TexCoords, 2, GL_FLOAT, GL_FALSE, 0, uvs);
     glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+}
+
+bool cameraOrigin(CCPoint& out) {
+    auto* layer = PlayLayer::get();
+    if (!layer || !layer->m_objectLayer || !layer->m_objectLayer->getParent()) {
+        return false;
+    }
+    out = layer->m_objectLayer->convertToWorldSpace(CCPointZero);
+    return std::isfinite(out.x) && std::isfinite(out.y);
+}
+
+void updateDynamic() {
+    int const base = g.percent;
+    if (!g.dynWanted) {
+        g.dynPercent = base;
+        g.viewRatio = 1.f;
+        g.dynPressure = 0;
+        g.dynCalm = 0;
+        g.dynCooldown = 0;
+        g.dynPinned = 0;
+        g.dynHold = 0;
+        g.dynCalmNeeded = DYNAMIC_CALM_MIN;
+        return;
+    }
+    int const low = std::min(g.dynFloor, base);
+    g.dynPercent = std::clamp(g.dynPercent, low, base);
+    if (low >= base) {
+        g.dynPercent = base;
+        g.viewRatio = 1.f;
+        return;
+    }
+    if (g.dynHold > 0) {
+        --g.dynHold;
+        g.dynPercent = base;
+        g.viewRatio = 1.f;
+        return;
+    }
+    bool const pressure = turbo::pressureAll();
+    if (g.dynCooldown > 0) {
+        --g.dynCooldown;
+    }
+    if (g.dynSinceRaise < 1000000) {
+        ++g.dynSinceRaise;
+    }
+    if (pressure) {
+        g.dynCalm = 0;
+        ++g.dynPressure;
+    }
+    else {
+        g.dynPressure = 0;
+        ++g.dynCalm;
+    }
+    g.dynPinned = (pressure && g.dynPercent <= low) ? g.dynPinned + 1 : 0;
+    if (g.dynPinned >= DYNAMIC_PIN_FRAMES) {
+        g.dynPinned = 0;
+        g.dynHold = DYNAMIC_HOLD_FRAMES;
+        g.dynPercent = base;
+        note("dynamic resolution paused, the lower resolution did not help so the limit is not the graphics");
+        g.viewRatio = 1.f;
+        return;
+    }
+    if (pressure && g.dynPercent > low && g.dynCooldown == 0 && g.dynPressure >= DYNAMIC_DROP_FRAMES) {
+        g.dynPercent = std::max(low, g.dynPercent - DYNAMIC_STEP);
+        g.dynCooldown = DYNAMIC_COOLDOWN;
+        g.dynPressure = 0;
+        if (g.dynSinceRaise < 400) {
+            g.dynCalmNeeded = std::min(g.dynCalmNeeded * 2, DYNAMIC_CALM_MAX);
+        }
+    }
+    else if (!pressure && g.dynPercent < base && g.dynCooldown == 0 && g.dynCalm >= g.dynCalmNeeded) {
+        g.dynPercent = std::min(base, g.dynPercent + DYNAMIC_STEP);
+        g.dynCooldown = DYNAMIC_COOLDOWN;
+        g.dynCalm = 0;
+        g.dynSinceRaise = 0;
+    }
+    else if (g.dynSinceRaise == 1200 && g.dynCalmNeeded > DYNAMIC_CALM_MIN) {
+        g.dynCalmNeeded = std::max(DYNAMIC_CALM_MIN, g.dynCalmNeeded / 2);
+    }
+    g.viewRatio = std::clamp(static_cast<float>(g.dynPercent) / static_cast<float>(std::max(base, 1)), 0.05f, 1.f);
 }
 
 void teardown() {
@@ -495,6 +663,141 @@ void setMsaa(bool enabled) {
 
 void setReporter(Reporter reporter) {
     g.reporter = reporter;
+}
+
+bool extrapolation() {
+    auto* mod = Mod::get();
+    return mod->hasSetting(KEY_EXTRAP) && mod->getSettingValue<bool>(KEY_EXTRAP);
+}
+
+void setExtrapolation(bool enabled) {
+    Mod::get()->setSettingValue<bool>(KEY_EXTRAP, enabled);
+    reset();
+}
+
+int extrapolationRatio() {
+    auto* mod = Mod::get();
+    if (!mod->hasSetting(KEY_EXTRAP_RATIO)) {
+        return 2;
+    }
+    return std::clamp(static_cast<int>(mod->getSettingValue<int64_t>(KEY_EXTRAP_RATIO)), EXTRAP_RATIO_MIN, EXTRAP_RATIO_MAX);
+}
+
+void setExtrapolationRatio(int ratio) {
+    Mod::get()->setSettingValue<int64_t>(KEY_EXTRAP_RATIO, std::clamp(ratio, EXTRAP_RATIO_MIN, EXTRAP_RATIO_MAX));
+    reset();
+}
+
+bool extrapolationAuto() {
+    auto* mod = Mod::get();
+    return !mod->hasSetting(KEY_EXTRAP_AUTO) || mod->getSettingValue<bool>(KEY_EXTRAP_AUTO);
+}
+
+void setExtrapolationAuto(bool enabled) {
+    Mod::get()->setSettingValue<bool>(KEY_EXTRAP_AUTO, enabled);
+    reset();
+}
+
+int extrapolationShare() {
+    return std::clamp(static_cast<int>(std::lround(g.share * 100.f)), 0, 100);
+}
+
+bool dynamicResolution() {
+    auto* mod = Mod::get();
+    return mod->hasSetting(KEY_DYNAMIC) && mod->getSettingValue<bool>(KEY_DYNAMIC);
+}
+
+void setDynamicResolution(bool enabled) {
+    Mod::get()->setSettingValue<bool>(KEY_DYNAMIC, enabled);
+    g.dynPercent = RESOLUTION_MAX;
+    g.dynHold = 0;
+    reset();
+}
+
+int dynamicFloor() {
+    auto* mod = Mod::get();
+    if (!mod->hasSetting(KEY_DYNAMIC_FLOOR)) {
+        return 50;
+    }
+    return std::clamp(static_cast<int>(mod->getSettingValue<int64_t>(KEY_DYNAMIC_FLOOR)), DYNAMIC_FLOOR_MIN, DYNAMIC_FLOOR_MAX);
+}
+
+void setDynamicFloor(int percent) {
+    Mod::get()->setSettingValue<int64_t>(KEY_DYNAMIC_FLOOR, std::clamp(percent, DYNAMIC_FLOOR_MIN, DYNAMIC_FLOOR_MAX));
+    reset();
+}
+
+int dynamicPercent() {
+    return std::clamp(g.dynPercent, RESOLUTION_MIN, RESOLUTION_MAX);
+}
+
+void tickFrame() {
+    auto const now = std::chrono::steady_clock::now();
+    if (g.tickSeen) {
+        double const seconds = std::chrono::duration<double>(now - g.lastTick).count();
+        turbo::sample(seconds, g.lastReal);
+        g.share += ((g.lastReal ? 0.f : 1.f) - g.share) * 0.05f;
+    }
+    g.tickSeen = true;
+    g.lastTick = now;
+    g.lastReal = true;
+    turbo::beginFrame();
+}
+
+bool extrapolate(CCNode* scene) {
+    if (!scene || !g.extrapWanted || !g.configLoaded || g.disabled || g.suspended > 0 || g.drawing) {
+        return false;
+    }
+    if (!g.target || !g.haveFrame || g.verify || !g.windowKnown || !g.camKnown || !g.program) {
+        return false;
+    }
+    if (g.extrapRun >= g.extrapRatio - 1) {
+        return false;
+    }
+    if (g.extrapAuto && !turbo::pressureReal()) {
+        g.extrapRun = 0;
+        return false;
+    }
+    auto* director = CCDirector::sharedDirector();
+    if (!director || !gameplayActive(scene) || scene->getChildrenCount() != g.sceneKids) {
+        g.haveFrame = false;
+        return false;
+    }
+    CCPoint current = CCPointZero;
+    if (!cameraOrigin(current)) {
+        return false;
+    }
+    CCSize const win = director->getWinSize();
+    if (win.width < 1.f || win.height < 1.f) {
+        return false;
+    }
+    float const shiftU = -(current.x - g.camAtFrame.x) / win.width;
+    float const shiftV = -(current.y - g.camAtFrame.y) / win.height;
+    if (std::abs(shiftU) > EXTRAP_MAX_SHIFT || std::abs(shiftV) > EXTRAP_MAX_SHIFT) {
+        return false;
+    }
+
+    bool const full = g.percent >= RESOLUTION_MAX && g.viewRatio >= 1.f;
+    switch (full ? Filter::Pixelated : g.filter) {
+        case Filter::Pixelated:
+            drawTarget(1.f, false, shiftU, shiftV);
+            break;
+        case Filter::Mixed:
+            drawTarget(1.f, false, shiftU, shiftV);
+            drawTarget(0.5f, true, shiftU, shiftV);
+            break;
+        default:
+            drawTarget(1.f, true, shiftU, shiftV);
+            break;
+    }
+    if (auto* overlay = scene->getChildByTag(OVERLAY_TAG)) {
+        if (overlay->isVisible()) {
+            overlay->visit();
+        }
+    }
+    ++g.extrapRun;
+    g.lastReal = false;
+    return true;
 }
 
 void reset() {
@@ -574,14 +877,17 @@ bool begin(CCNode* scene) {
     refreshConfig(false);
     int const percent = g.percent;
     bool const wantMsaa = msaaSupported() && g.msaaWanted;
-    if (percent >= RESOLUTION_MAX && !wantMsaa) {
+    if (percent >= RESOLUTION_MAX && !wantMsaa && !g.dynWanted && !g.extrapWanted) {
         if (g.target) {
             releaseTarget();
             restoreWindow();
         }
         g.verify = false;
+        g.viewRatio = 1.f;
+        g.dynPercent = percent;
         return false;
     }
+    updateDynamic();
     auto* view = CCEGLView::get();
     if (!view) {
         return false;
@@ -643,6 +949,9 @@ bool begin(CCNode* scene) {
     else {
         g.hidden = nullptr;
     }
+    g.extrapRun = 0;
+    g.camKnown = cameraOrigin(g.camAtFrame);
+    g.sceneKids = scene->getChildrenCount();
     g.drawing = true;
     g.drawStart = now;
     g.drawFrame = director->getTotalFrames();
@@ -662,13 +971,23 @@ void finish(CCNode* scene) {
     if (g.msaaActive) {
         glBindFramebuffer(GL_READ_FRAMEBUFFER, g.msaaFbo);
         glBindFramebuffer(GL_DRAW_FRAMEBUFFER, static_cast<GLuint>(g.targetFbo));
-        glBlitFramebuffer(0, 0, g.msaaWidth, g.msaaHeight, 0, 0, g.msaaWidth, g.msaaHeight, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+        int const blitW = std::max(1, std::min(g.viewW, g.msaaWidth));
+        int const blitH = std::max(1, std::min(g.viewH, g.msaaHeight));
+        glBlitFramebuffer(0, 0, blitW, blitH, 0, 0, blitW, blitH, GL_COLOR_BUFFER_BIT, GL_NEAREST);
         glBindFramebuffer(GL_FRAMEBUFFER, static_cast<GLuint>(g.targetFbo));
     }
 #endif
     g.target->end();
 
-    bool const full = g.percent >= RESOLUTION_MAX;
+    if (auto* texture = g.target->getSprite()->getTexture()) {
+        g.texW = std::max(1.f, static_cast<float>(texture->getPixelsWide()));
+        g.texH = std::max(1.f, static_cast<float>(texture->getPixelsHigh()));
+        g.frameU = std::clamp(static_cast<float>(g.viewW) / g.texW, 0.f, 1.f);
+        g.frameV = std::clamp(static_cast<float>(g.viewH) / g.texH, 0.f, 1.f);
+    }
+    g.haveFrame = true;
+
+    bool const full = g.percent >= RESOLUTION_MAX && g.viewRatio >= 1.f;
     switch (full ? Filter::Pixelated : g.filter) {
         case Filter::Pixelated:
             drawTarget(1.f, false);
@@ -705,6 +1024,10 @@ class $modify(FpsNode, CCNode) {
         auto* director = CCDirector::sharedDirector();
         if (!director || static_cast<CCNode*>(this) != static_cast<CCNode*>(director->getRunningScene())) {
             CCNode::visit();
+            return;
+        }
+        afterflow::fps::tickFrame();
+        if (afterflow::fps::extrapolate(this)) {
             return;
         }
         if (afterflow::fps::begin(this)) {

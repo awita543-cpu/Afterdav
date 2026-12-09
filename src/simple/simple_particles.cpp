@@ -1,4 +1,5 @@
 #include "simple.hpp"
+#include "turbo/turbo.hpp"
 
 #include <Geode/modify/CCParticleSystemQuad.hpp>
 
@@ -6,10 +7,13 @@ using namespace geode::prelude;
 
 class $modify(SimpleParticleSystem, CCParticleSystemQuad) {
     void draw() {
-        if (afterflow::simple::masterOn()
-            && afterflow::simple::inLevel()
-            && afterflow::simple::suppress(this)) {
-            return;
+        if (afterflow::simple::inLevel()) {
+            if (afterflow::simple::engaged() && afterflow::simple::suppress(this)) {
+                return;
+            }
+            if (afterflow::turbo::skipParticle(this)) {
+                return;
+            }
         }
         CCParticleSystemQuad::draw();
     }

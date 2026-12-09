@@ -1,3 +1,19 @@
+# 4.1.0-alpha
+
+- New: frame extrapolation in the new boost page of the fps tab. It skips drawing some frames and shows the last real frame moved with the camera instead, while the game logic keeps running every frame. It works on windows, macos, android and ios.
+- New: frame extrapolation ratio, 2x, 3x or 4x. One real frame is drawn and the next ones are extrapolated.
+- New: frame extrapolation auto, on by default. It only extrapolates while real frames take longer than the frame rate limit.
+- New: dynamic resolution. It lowers the render resolution by itself while the game is below its frame rate limit and raises it back when it recovers. The resolution of the first page is the maximum and the floor tile sets the minimum, from 30% to 90%. It changes the viewport inside the same render target, so it never rebuilds it and causes no hitches. If the lowest resolution does not help, it pauses itself for 30 seconds.
+- New: particle budget. It draws at most the chosen number of particle systems per frame, 4 to 128, and never draws the ones far outside the screen.
+- New: auto lite. When the game stays below its frame rate limit it hides player, effect and level particles, icon and fade trails, rings, impacts and spawn effects by itself, and brings them back after the game is smooth for 10 seconds. The wave trail is never hidden.
+- New: boost page in the fps tab with tiles for the four modules, a live readout of the dynamic resolution, the particles drawn and skipped, the state of auto lite, the share of extrapolated frames and the current fps. The fps tab now has three pages and the switch shows how many boost modules are on.
+- New: mod settings for every boost option: fps-extrap, fps-extrap-ratio, fps-extrap-auto, fps-dynres, fps-dynres-floor, turbo-budget, turbo-budget-limit and turbo-lite.
+- Change: the scaling shader now uses high precision on graphics chips that support it, and it samples only the part of the render target that holds the frame.
+- Change: the msaa copy on windows only copies the area that was drawn.
+- Change: the simple mode particle filter and the particle budget share one draw hook.
+- Change: the tutorial, the help (?) and the welcome note cover the boost page.
+- Update: version number raised to 4.1.0-alpha in the mod, the readme and the update check.
+
 # 4.0.9-alpha
 
 - Fix: the assist is much stronger at high delay settings. The search used to test every delay one by one, 1, 2, 3 and so on up to 380, so at high settings it ran out of time long before it reached the delays that actually save the click. It now tests every delay one by one up to 63 ticks, then jumps in steps of 2 to 6 ticks across the rest of the range (157 tests instead of 380 at the highest setting) and, once a delay saves the click, goes back and finds the smallest one in that gap. The whole range up to 380 is now covered in the same time.

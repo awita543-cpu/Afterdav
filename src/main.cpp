@@ -6,6 +6,7 @@
 #include "spam/spam_config.hpp"
 #include "fps/fps.hpp"
 #include "simple/simple.hpp"
+#include "turbo/turbo.hpp"
 #include <Geode/utils/general.hpp>
 #include <Geode/utils/async.hpp>
 #include <Geode/utils/cocos.hpp>
@@ -3914,7 +3915,7 @@ finally {
                 "Theme: 24 colors for the whole panel, red is the default.\nGlow, style (glass, classic or potato), panel size and font size.\nSounds picks your click sound. Click sound, button look and button on/off are in the top row.\nExport copies your setup as text, import loads it back.\nTutorial replays the quick tour. Diagnostics copies version, device, settings and the last log lines for a bug report.\nCredits shows who made the mod.",
                 "Ticks per mode lets each vehicle (cube, ship, ball, ufo, wave, robot, spider, swing) use its own delay instead of the stage one.\nAuto means that mode follows the stage.\nTop row -5 / +5, bottom row - / +, tap a tile to go back to auto.",
                 "Hold your spam and the mod clicks for you at a steady, even rate. Stop and you get the button back.\nTrigger cps: how fast you must spam to start it (3 to 50).\nQuick start: takes over after 2 clicks instead of 3.\nGo straight: ship, wave, ufo and swing keep their height.\nMatch speed: copies your own spam speed.\nEach mode tile turns it on or off and sets its cps.",
-                "Draws the whole game at a lower resolution to gain fps, then stretches it to your screen. The panel stays sharp.\nResolution goes from 100% (normal) down to 20%. Use - / + or tap a preset.\nBlurry smooths the stretched image. Pixelated keeps hard square pixels. Mixed blends both looks.\nMSAA 4x smooths jagged edges (Windows only).\nBelow the controls you can see how many pixels the game is really drawing.\nThe two buttons at the bottom switch between the resolution page and the simple mode page.\nSIMPLE MODE: the big button turns it on or off. Then pick what to remove: player particles, effect particles (portals, pads, orbs), level particles (decoration), icon trail, fade trail, rings, impacts, spawn effect, or hide the wave trail. Each option works alone or together.\nBetter culling skips drawing particles outside the screen. The wave trail stays visible unless you hide it. ALL BUT WAVE picks everything except the wave, NONE clears every option.",
+                "Draws the whole game at a lower resolution to gain fps, then stretches it to your screen. The panel stays sharp.\nResolution goes from 100% (normal) down to 20%. Use - / + or tap a preset.\nBlurry smooths the stretched image. Pixelated keeps hard square pixels. Mixed blends both looks.\nMSAA 4x smooths jagged edges (Windows only).\nBelow the controls you can see how many pixels the game is really drawing.\nThe three buttons at the bottom switch between the resolution, simple mode and boost pages.\nSIMPLE MODE: the big button turns it on or off. Then pick what to remove: player particles, effect particles (portals, pads, orbs), level particles (decoration), icon trail, fade trail, rings, impacts, spawn effect, or hide the wave trail. Each option works alone or together.\nBetter culling skips drawing particles outside the screen. The wave trail stays visible unless you hide it. ALL BUT WAVE picks everything except the wave, NONE clears every option.\nBOOST: FRAME EXTRAPOLATION skips drawing some frames and shows the last one moved with the camera, RATIO says how many frames share one real frame and AUTO does it only when the game is slow. DYNAMIC RES lowers the resolution by itself under load and raises it back, the resolution of the first page is its maximum and FLOOR its minimum. PARTICLE BUDGET draws only LIMIT particle systems per frame and skips the ones far outside the screen. AUTO LITE hides particles, trails, rings, impacts and spawn effects while the game is slow and brings them back after. The wave trail is never touched.",
             },
             {
                 "Registro en vivo de todo lo que hace AfterDav: cambios de etapa, clics guardados, predicciones y búsqueda de actualizaciones.\nCOPIAR pasa el registro al portapapeles.\nAMPLIAR abre una vista más grande con desplazamiento.\nSAFE MODE evita que los niveles que pases cuenten como completados.\nTERMINAL abre el registro en su propia ventana (solo PC).",
@@ -3922,7 +3923,7 @@ finally {
                 "Tema: 24 colores para todo el panel, el rojo es el de fábrica.\nBrillo, estilo (cristal, clásico o patata), tamaño del panel y del texto.\nSonidos elige el sonido de tu clic. El sonido de clic, el estilo del botón y el botón flotante están en la fila de arriba.\nExportar copia tu configuración como texto, importar la carga de nuevo.\nTutorial repite el recorrido rápido. Diagnóstico copia versión, dispositivo, ajustes y las últimas líneas del registro para reportar un fallo.\nCréditos muestra quién hizo el mod.",
                 "Ticks por modo deja que cada vehículo (cube, ship, ball, ufo, wave, robot, spider, swing) use su propio retraso en vez del de la etapa.\nAuto significa que ese modo sigue la etapa.\nFila de arriba -5 / +5, abajo - / +, toca un recuadro para volver a auto.",
                 "Mantén tu spam y el mod clickea por ti a un ritmo constante y parejo. Cuando paras, recuperas el botón.\nCps de activación: qué tan rápido debes spamear para que empiece (3 a 50).\nInicio rápido: toma el control tras 2 clics en vez de 3.\nIr recto: ship, wave, ufo y swing mantienen su altura.\nIgualar velocidad: copia tu propia velocidad de spam.\nCada recuadro de modo lo activa o apaga y fija sus cps.",
-                "Dibuja todo el juego a menor resolución para ganar fps y lo estira a tu pantalla. El panel se ve nítido igual.\nLa resolución va de 100% (normal) a 20%. Usa - / + o toca un preset.\nBorroso suaviza la imagen estirada. Pixelado deja píxeles cuadrados duros. Mixto combina ambos looks.\nMSAA 4x suaviza los bordes dentados (solo Windows).\nDebajo de los controles ves cuántos píxeles dibuja realmente el juego.\nLos dos botones de abajo cambian entre la página de resolución y la del modo simple.\nMODO SIMPLE: el botón grande lo activa o apaga. Luego elige qué quitar: partículas del jugador, de efectos (portales, pads, orbes), del nivel (decoración), trail del icono, trail fade, anillos, impactos, efecto de spawn, o inclusive ocultar el trail del wave. Cada opción funciona sola o junto a otras.\nMejor culling evita dibujar partículas fuera de la pantalla. El trail del wave se queda visible salvo que lo ocultes. TODO MENOS WAVE elige todo menos el wave, NINGUNO limpia todas las opciones.",
+                "Dibuja todo el juego a menor resolución para ganar fps y lo estira a tu pantalla. El panel se ve nítido igual.\nLa resolución va de 100% (normal) a 20%. Usa - / + o toca un preset.\nBorroso suaviza la imagen estirada. Pixelado deja píxeles cuadrados duros. Mixto combina ambos looks.\nMSAA 4x suaviza los bordes dentados (solo Windows).\nDebajo de los controles ves cuántos píxeles dibuja realmente el juego.\nLos tres botones de abajo cambian entre las páginas de resolución, modo simple y boost.\nMODO SIMPLE: el botón grande lo activa o apaga. Luego elige qué quitar: partículas del jugador, de efectos (portales, pads, orbes), del nivel (decoración), trail del icono, trail fade, anillos, impactos, efecto de spawn, o inclusive ocultar el trail del wave. Cada opción funciona sola o junto a otras.\nMejor culling evita dibujar partículas fuera de la pantalla. El trail del wave se queda visible salvo que lo ocultes. TODO MENOS WAVE elige todo menos el wave, NINGUNO limpia todas las opciones.\nBOOST: EXTRAPOLACIÓN DE FRAMES omite dibujar algunos frames y muestra el último movido con la cámara, RATIO dice cuántos frames comparten un frame real y AUTO lo hace solo cuando el juego va lento. RES DINÁMICA baja la resolución sola bajo carga y la sube de nuevo, la resolución de la primera página es su máximo y MÍNIMO su piso. LÍMITE DE PARTÍCULAS dibuja solo TOPE sistemas por frame y omite los que están lejos de la pantalla. AUTO LITE oculta partículas, trails, anillos, impactos y efectos de spawn mientras el juego va lento y los devuelve después. El trail del wave nunca se toca.",
             },
         };
         int const index = std::clamp(tab, 0, 5);
@@ -4881,8 +4882,24 @@ finally {
         auto cell = fpsResRect();
         return CCRect(plus ? cell.getMaxX() - 34.f : cell.getMinX() + 4.f, cell.getMinY() + 3.f, 30.f, FPS_RES_H - 6.f);
     }
+    constexpr int FPS_PAGE_COUNT = 3;
+    constexpr int BOOST_TILE_COUNT = 11;
+    constexpr float BOOST_ROW_Y[4] = { 284.f, 242.f, 208.f, 174.f };
+    constexpr float BOOST_ROW_H = 30.f;
+    constexpr int BOOST_ROW[BOOST_TILE_COUNT] = { 0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 3 };
+    constexpr int BOOST_COL[BOOST_TILE_COUNT] = { 0, 2, 3, 0, 2, 3, 0, 2, 3, 0, 2 };
+    constexpr int BOOST_SPAN[BOOST_TILE_COUNT] = { 2, 1, 1, 2, 1, 1, 2, 1, 1, 2, 2 };
+    constexpr bool BOOST_INFO[BOOST_TILE_COUNT] = { false, false, false, false, false, true, false, false, true, false, true };
+    constexpr int BOOST_LIMITS[6] = { 4, 8, 16, 32, 64, 128 };
+
     CCRect fpsSwitchRect(int index) {
-        return CCRect(spamColX(index * 2), FPS_SWITCH_Y, SPAM_COL_W * 2.f + SPAM_COL_GAP, FPS_SWITCH_H);
+        float const total = SPAM_COL_W * 4.f + SPAM_COL_GAP * 3.f;
+        float const width = (total - SPAM_COL_GAP * 2.f) / static_cast<float>(FPS_PAGE_COUNT);
+        return CCRect(spamColX(0) + static_cast<float>(index) * (width + SPAM_COL_GAP), FPS_SWITCH_Y, width, FPS_SWITCH_H);
+    }
+    CCRect boostTileRect(int index) {
+        float const width = static_cast<float>(BOOST_SPAN[index]) * SPAM_COL_W + static_cast<float>(BOOST_SPAN[index] - 1) * SPAM_COL_GAP;
+        return CCRect(spamColX(BOOST_COL[index]), BOOST_ROW_Y[BOOST_ROW[index]], width, BOOST_ROW_H);
     }
     CCRect simpleMasterRect() { return CCRect(spamColX(0), SIMPLE_TOP_Y, SPAM_COL_W * 2.f + SPAM_COL_GAP, SIMPLE_TOP_H); }
     CCRect simpleBulkRect(int which) { return CCRect(spamColX(2 + which), SIMPLE_TOP_Y, SPAM_COL_W, SIMPLE_TOP_H); }
@@ -5514,6 +5531,7 @@ finally {
     constexpr int TF_FOOTER = 19;
     constexpr int TF_FPSBOX = 20;
     constexpr int TF_SIMPLEBOX = 21;
+    constexpr int TF_BOOSTBOX = 22;
 
     int tutorialTabFor(int kind) {
         if (kind >= TF_TAB0 && kind <= TF_TAB2) { return kind - TF_TAB0; }
@@ -5542,7 +5560,7 @@ finally {
             T("AfterDav fixes your early clicks so they land", "AfterDav corrige tus clics adelantados para que"),
             T("accurately. this quick tour follows the menu on the", "caigan con precisión. este recorrido sigue el menú de la"),
             T("left, one section at a time. you can skip it now.", "izquierda, sección por sección. puedes saltarlo ahora."),
-            T("new: simple mode in fps picks which particles and trails to remove.", "nuevo: el modo simple en fps elige qué partículas y trails quitar."),
+            T("new: frame extrapolation and three turbo modules in the fps tab.", "nuevo: extrapolación de frames y tres módulos turbo en la pestaña fps."),
         }, TF_NONE, false, TF_LOGO, TF_NONE });
         steps.push_back({ T("the side menu", "el menú lateral"), -1, {
             T("every section of AfterDav lives in the menu on the left.", "cada sección de AfterDav está en el menú de la izquierda."),
@@ -5598,7 +5616,7 @@ finally {
         steps.push_back(spamStep);
         steps.push_back({ T("fps: resolution", "fps: resolución"), -1, {
             T("this section helps the game run smoother on weak devices.", "esta sección ayuda a que el juego corra más fluido en equipos flojos."),
-            T("it has two pages. the buttons at the bottom switch them.", "tiene dos páginas. los botones de abajo cambian entre ellas."),
+            T("it has three pages. the buttons at the bottom switch them.", "tiene tres páginas. los botones de abajo cambian entre ellas."),
             T("resolution draws the game smaller, from 100% down to 20%.", "resolución dibuja el juego más pequeño, de 100% a 20%."),
             T("use - / + or a preset. fewer pixels means more fps.", "usa - / + o un preset. menos píxeles significa más fps."),
             T("blurry smooths it, pixelated keeps hard pixels, mixed blends.", "borroso suaviza, pixelado deja píxeles duros, mixto combina."),
@@ -5613,6 +5631,14 @@ finally {
             T("all but wave picks everything except the wave. none clears all.", "todo menos wave elige todo menos el wave. ninguno limpia todo."),
             T("every option works alone, so you can pick only one.", "cada opción funciona sola, así que puedes elegir solo una."),
         }, TF_NONE, false, TF_SIMPLEBOX, TF_NONE });
+        steps.push_back({ T("fps: boost", "fps: boost"), 5, {
+            T("boost has the heavy level tools. every tile works alone.", "boost tiene las herramientas para niveles pesados. cada recuadro funciona solo."),
+            T("frame extrapolation skips drawing some frames and moves the last one with the camera.", "la extrapolación de frames omite dibujar algunos frames y mueve el último con la cámara."),
+            T("ratio sets how many frames share one real frame. auto does it only when the game is slow.", "ratio fija cuántos frames comparten un frame real. auto lo hace solo cuando el juego va lento."),
+            T("dynamic res lowers the resolution by itself under load and raises it back. floor is its lowest value.", "res dinámica baja la resolución sola bajo carga y la sube de nuevo. mínimo es su valor más bajo."),
+            T("particle budget draws only a few particle systems per frame. limit sets how many.", "el límite de partículas dibuja solo unos pocos sistemas por frame. tope fija cuántos."),
+            T("auto lite hides effects by itself when the game is slow and brings them back after.", "auto lite oculta efectos solo cuando el juego va lento y los devuelve después."),
+        }, TF_NONE, false, TF_BOOSTBOX, TF_NONE });
         TutorialStep logStep{ T("log", "registro"), -1, {
             T("a live feed of what AfterDav is doing:", "un registro en vivo de lo que hace AfterDav:"),
             T("stage changes, predictions and update checks.", "cambios de etapa, predicciones y actualizaciones."),
@@ -5662,6 +5688,7 @@ finally {
             case TF_HEADER: return CCRect(CONTENT_RIGHT - 250.f, HEADER_Y - 18.f, 250.f, 36.f);
             case TF_FOOTER: return CCRect(TAB_ITEM_X - 3.f, FOOT_Y - 4.f, TAB_ITEM_W + 6.f, FOOT_H + 8.f);
             case TF_FPSBOX: return CCRect(SPAM_INNER_X - 4.f, FPS_SWITCH_Y - 4.f, SPAM_INNER_W + 8.f, SPAM_CHIP_Y + SPAM_CHIP_H - FPS_SWITCH_Y + 10.f);
+            case TF_BOOSTBOX: return CCRect(SPAM_INNER_X - 4.f, BOOST_ROW_Y[3] - 6.f, SPAM_INNER_W + 8.f, BOOST_ROW_Y[0] + BOOST_ROW_H - BOOST_ROW_Y[3] + 12.f);
             case TF_SIMPLEBOX: return CCRect(SPAM_INNER_X - 4.f, SIMPLE_ROW_Y[2] - 6.f, SPAM_INNER_W + 8.f, SIMPLE_TOP_Y + SIMPLE_TOP_H - SIMPLE_ROW_Y[2] + 12.f);
             case TF_HELP: return CCRect(HELP_X, HELP_Y, HELP_W, DISMISS_HEIGHT);
             case TF_LANG: return CCRect(LANG_X, FOOT_Y, LANG_W, FOOT_H);
@@ -5843,6 +5870,7 @@ finally {
         void refreshFps();
         void refreshFpsSwitch();
         void refreshSimple();
+        void refreshBoost();
         void rebuildDeck();
         void rebuildLauncher();
         void openPanel();
@@ -5901,6 +5929,7 @@ finally {
             SimpleMaster,
             SimpleBulk,
             SimpleOpt,
+            BoostTile,
             ReplayTutorial,
             Credits,
             FloatToggle,
@@ -6037,7 +6066,12 @@ finally {
         int m_fpsPage = 0;
         std::string m_fpsSwitchSignature;
         CCDrawNode* m_fpsSwitchBar = nullptr;
-        CCLabelBMFont* m_fpsSwitchLabels[2] = {};
+        CCLabelBMFont* m_fpsSwitchLabels[FPS_PAGE_COUNT] = {};
+        CCNode* m_boostPane = nullptr;
+        std::string m_boostSignature;
+        CCDrawNode* m_boostBar = nullptr;
+        CCLabelBMFont* m_boostLabels[BOOST_TILE_COUNT] = {};
+        CCLabelBMFont* m_boostInfoLabels[3] = {};
         CCNode* m_simplePane = nullptr;
         std::string m_simpleSignature;
         CCDrawNode* m_simpleBar = nullptr;
@@ -7509,8 +7543,12 @@ finally {
         for (int index = 0; index < FPS_PRESET_COUNT; ++index) { m_fpsPresetLabels[index] = nullptr; }
         m_fpsSwitchSignature.clear();
         m_fpsSwitchBar = nullptr;
-        m_fpsSwitchLabels[0] = nullptr;
-        m_fpsSwitchLabels[1] = nullptr;
+        for (int index = 0; index < FPS_PAGE_COUNT; ++index) { m_fpsSwitchLabels[index] = nullptr; }
+        m_boostPane = nullptr;
+        m_boostSignature.clear();
+        m_boostBar = nullptr;
+        for (int index = 0; index < BOOST_TILE_COUNT; ++index) { m_boostLabels[index] = nullptr; }
+        for (int index = 0; index < 3; ++index) { m_boostInfoLabels[index] = nullptr; }
         m_simplePane = nullptr;
         m_simpleSignature.clear();
         m_simpleBar = nullptr;
@@ -8248,7 +8286,7 @@ finally {
         }
         m_fpsSwitchBar = makeDrawNode();
         m_fpsPane->addChild(m_fpsSwitchBar, 1);
-        for (int index = 0; index < 2; ++index) {
+        for (int index = 0; index < FPS_PAGE_COUNT; ++index) {
             auto rect = fpsSwitchRect(index);
             if (auto* label = makeLabel("-", false, 0.56f, softTextColor())) {
                 label->setPosition(CCPoint(rect.getMidX(), rect.getMidY()));
@@ -8290,6 +8328,28 @@ finally {
                 label->setPosition(CCPoint(SPAM_INNER_X + 2.f, SIMPLE_INFO_Y[index]));
                 m_simplePane->addChild(label, 2);
                 m_simpleInfoLabels[index] = label;
+            }
+        }
+        m_boostPane = CCNode::create();
+        m_boostPane->setPosition(CCPoint(0.f, 0.f));
+        m_boostPane->setVisible(false);
+        m_fpsPane->addChild(m_boostPane, 1);
+        m_boostBar = makeDrawNode();
+        m_boostPane->addChild(m_boostBar, 1);
+        for (int index = 0; index < BOOST_TILE_COUNT; ++index) {
+            auto rect = boostTileRect(index);
+            if (auto* label = makeLabel("-", false, 0.56f, softTextColor())) {
+                label->setPosition(CCPoint(rect.getMidX(), rect.getMidY()));
+                m_boostPane->addChild(label, 2);
+                m_boostLabels[index] = label;
+            }
+        }
+        for (int index = 0; index < 3; ++index) {
+            if (auto* label = makeLabel("-", false, 0.44f, index == 0 ? softTextColor() : faintTextColor())) {
+                label->setAnchorPoint(CCPoint(0.f, 0.5f));
+                label->setPosition(CCPoint(SPAM_INNER_X + 2.f, SIMPLE_INFO_Y[index]));
+                m_boostPane->addChild(label, 2);
+                m_boostInfoLabels[index] = label;
             }
         }
 
@@ -9871,7 +9931,8 @@ finally {
         }
         refreshFpsSwitch();
         bool const simplePage = m_fpsPage == 1;
-        bool const mainShown = !simplePage;
+        bool const boostPage = m_fpsPage == 2;
+        bool const mainShown = !simplePage && !boostPage;
         if (m_fpsBar->isVisible() != mainShown) { m_fpsBar->setVisible(mainShown); }
         if (m_fpsStatusLabel && m_fpsStatusLabel->isVisible() != true) { m_fpsStatusLabel->setVisible(true); }
         if (m_fpsDescLabel) { m_fpsDescLabel->setVisible(mainShown); }
@@ -9882,8 +9943,13 @@ finally {
         for (int index = 0; index < FPS_CHIP_COUNT; ++index) { if (m_fpsChipLabels[index]) { m_fpsChipLabels[index]->setVisible(mainShown); } }
         for (int index = 0; index < FPS_PRESET_COUNT; ++index) { if (m_fpsPresetLabels[index]) { m_fpsPresetLabels[index]->setVisible(mainShown); } }
         if (m_simplePane && m_simplePane->isVisible() != simplePage) { m_simplePane->setVisible(simplePage); }
+        if (m_boostPane && m_boostPane->isVisible() != boostPage) { m_boostPane->setVisible(boostPage); }
         if (simplePage) {
             refreshSimple();
+            return;
+        }
+        if (boostPage) {
+            refreshBoost();
             return;
         }
         int const percent = fps::resolution();
@@ -9983,12 +10049,14 @@ finally {
         }
         bool const es = uiSpanish();
         bool const master = simple::masterOn();
-        std::string const signature = fmt::format("{}|{}|{}", m_fpsPage, master, es);
+        int const boostCount = (fps::extrapolation() ? 1 : 0) + (fps::dynamicResolution() ? 1 : 0)
+            + (turbo::budgetOn() ? 1 : 0) + (turbo::liteOn() ? 1 : 0);
+        std::string const signature = fmt::format("{}|{}|{}|{}", m_fpsPage, master, es, boostCount);
         bool const redraw = signature != m_fpsSwitchSignature;
         if (redraw) {
             m_fpsSwitchSignature = signature;
             glass::clear(m_fpsSwitchBar);
-            for (int index = 0; index < 2; ++index) {
+            for (int index = 0; index < FPS_PAGE_COUNT; ++index) {
                 bool const on = m_fpsPage == index;
                 drawCurvedRect(m_fpsSwitchBar, fpsSwitchRect(index), 8.f,
                     on ? color4(accentColor(), 52) : panelTint(8), on ? color4(accentColor(), 170) : panelTint(26), 1.f);
@@ -9997,11 +10065,13 @@ finally {
                 }
             }
         }
-        spamSetText(m_fpsSwitchLabels[0], es ? "resolución" : "resolution", 0.54f, SPAM_COL_W * 2.f - 16.f);
+        float const switchWidth = fpsSwitchRect(0).size.width - 14.f;
+        spamSetText(m_fpsSwitchLabels[0], es ? "resolución" : "resolution", 0.54f, switchWidth);
         std::string const simpleText = es
             ? (master ? "modo simple: on" : "modo simple: off")
             : (master ? "simple mode: on" : "simple mode: off");
-        spamSetText(m_fpsSwitchLabels[1], simpleText, 0.54f, SPAM_COL_W * 2.f - 16.f);
+        spamSetText(m_fpsSwitchLabels[1], simpleText, 0.54f, switchWidth);
+        spamSetText(m_fpsSwitchLabels[2], fmt::format("boost: {}/4", boostCount), 0.54f, switchWidth);
     }
 
     void AfterflowOverlay::refreshSimple() {
@@ -10088,6 +10158,106 @@ finally {
                 : std::string(es ? "modo simple apagado" : "simple mode off");
             spamSetText(m_fpsStatusLabel, text, 0.58f, 300.f);
             ccColor3B const color = master ? accentColor() : faintTextColor();
+            auto const current = m_fpsStatusLabel->getColor();
+            if (current.r != color.r || current.g != color.g || current.b != color.b) {
+                m_fpsStatusLabel->setColor(color);
+            }
+        }
+    }
+
+    void AfterflowOverlay::refreshBoost() {
+        if (!m_boostBar || !m_boostPane) {
+            return;
+        }
+        bool const es = uiSpanish();
+        bool const extrap = fps::extrapolation();
+        int const ratio = fps::extrapolationRatio();
+        bool const extrapAuto = fps::extrapolationAuto();
+        bool const dyn = fps::dynamicResolution();
+        int const floorValue = fps::dynamicFloor();
+        bool const budget = turbo::budgetOn();
+        int const limit = turbo::budgetLimit();
+        bool const lite = turbo::liteOn();
+        bool const liteNow = turbo::liteActive();
+
+        bool const enabled[BOOST_TILE_COUNT] = { extrap, extrap, extrap && extrapAuto, dyn, dyn, dyn, budget, budget, budget, lite, lite };
+        bool const master[BOOST_TILE_COUNT] = { true, false, false, true, false, false, true, false, false, true, false };
+        std::string signature = fmt::format("{}|{}|{}|{}|{}|{}|{}|{}|{}|{}", es, extrap, ratio, extrapAuto, dyn, floorValue, budget, limit, lite, liteNow);
+        bool const redraw = signature != m_boostSignature;
+        if (redraw) {
+            m_boostSignature = signature;
+            glass::clear(m_boostBar);
+            for (int index = 0; index < BOOST_TILE_COUNT; ++index) {
+                bool const info = BOOST_INFO[index];
+                bool const on = enabled[index];
+                ccColor4F fill = panelTint(8);
+                ccColor4F edge = panelTint(26);
+                if (info) {
+                    fill = panelTint(4);
+                    edge = panelTint(14);
+                }
+                else if (master[index]) {
+                    fill = on ? color4(accentColor(), 70) : panelTint(8);
+                    edge = on ? color4(accentColor(), 200) : panelTint(26);
+                }
+                else {
+                    fill = on ? color4(accentColor(), 40) : panelTint(8);
+                    edge = on ? color4(accentColor(), 130) : panelTint(26);
+                }
+                drawCurvedRect(m_boostBar, boostTileRect(index), 8.f, fill, edge, 1.f);
+                if (m_boostLabels[index]) {
+                    m_boostLabels[index]->setColor(info ? faintTextColor() : (on || master[index] ? onSurfaceStrong() : softTextColor()));
+                }
+            }
+        }
+
+        auto onOff = [es](bool value) { return std::string(es ? (value ? "sí" : "no") : (value ? "on" : "off")); };
+        std::string texts[BOOST_TILE_COUNT];
+        texts[0] = std::string(es ? "extrapolación de frames: " : "frame extrapolation: ") + onOff(extrap);
+        texts[1] = fmt::format("{}: {}x", es ? "ratio" : "ratio", ratio);
+        texts[2] = std::string("auto: ") + onOff(extrapAuto);
+        texts[3] = std::string(es ? "resolución dinámica: " : "dynamic resolution: ") + onOff(dyn);
+        texts[4] = fmt::format("{}: {}%", es ? "mínimo" : "floor", floorValue);
+        texts[5] = dyn ? fmt::format("{} {}%", es ? "ahora" : "now", fps::dynamicPercent()) : std::string("-");
+        texts[6] = std::string(es ? "límite de partículas: " : "particle budget: ") + onOff(budget);
+        texts[7] = fmt::format("{}: {}", es ? "tope" : "limit", limit);
+        texts[8] = budget ? fmt::format("{} {} / {} {}", es ? "dibujadas" : "drawn", turbo::budgetDrawn(), es ? "omitidas" : "skipped", turbo::budgetSkipped()) : std::string("-");
+        texts[9] = std::string("auto lite: ") + onOff(lite);
+        if (!lite) {
+            texts[10] = "-";
+        }
+        else {
+            texts[10] = liteNow ? std::string(es ? "lite activo: efectos ocultos" : "lite active: effects hidden")
+                                : std::string(es ? "lite en espera: el juego va fluido" : "lite waiting: the game is smooth");
+        }
+        for (int index = 0; index < BOOST_TILE_COUNT; ++index) {
+            spamSetText(m_boostLabels[index], texts[index], 0.52f, boostTileRect(index).size.width - 12.f);
+        }
+
+        std::string line1;
+        if (extrap) {
+            int const share = fps::extrapolationShare();
+            line1 = es ? fmt::format("extrapolación activa: {}% de los frames se predicen con el movimiento de la cámara", share)
+                       : fmt::format("extrapolation is on: {}% of the frames are predicted from the camera movement", share);
+        }
+        else {
+            line1 = es ? "extrapolación apagada: actívala para que algunos frames reusen el anterior con la cámara movida"
+                       : "extrapolation is off: turn it on so some frames reuse the last one moved with the camera";
+        }
+        int const fpsNow = turbo::fpsNow();
+        std::string line2 = es ? fmt::format("el juego va a {} fps. la resolución dinámica y auto lite reaccionan cuando baja del límite", fpsNow)
+                               : fmt::format("the game runs at {} fps. dynamic resolution and auto lite react when it drops below its limit", fpsNow);
+        std::string const line3 = es ? "nada de esto toca la lógica del juego ni el trail del wave. cada módulo funciona solo"
+                                     : "none of this touches the game logic or the wave trail. every module works alone";
+        spamSetText(m_boostInfoLabels[0], line1, 0.44f, SPAM_INNER_W - 4.f);
+        spamSetText(m_boostInfoLabels[1], line2, 0.44f, SPAM_INNER_W - 4.f);
+        spamSetText(m_boostInfoLabels[2], line3, 0.44f, SPAM_INNER_W - 4.f);
+
+        if (m_fpsStatusLabel) {
+            int const count = (extrap ? 1 : 0) + (dyn ? 1 : 0) + (budget ? 1 : 0) + (lite ? 1 : 0);
+            std::string const text = count > 0 ? fmt::format("boost {}/4", count) : std::string(es ? "boost apagado" : "boost off");
+            spamSetText(m_fpsStatusLabel, text, 0.58f, 300.f);
+            ccColor3B const color = count > 0 ? accentColor() : faintTextColor();
             auto const current = m_fpsStatusLabel->getColor();
             if (current.r != color.r || current.g != color.g || current.b != color.b) {
                 m_fpsStatusLabel->setColor(color);
@@ -11482,7 +11652,7 @@ finally {
         }
         auto const& step = steps[m_tutorialStep];
         int tab = step.tab;
-        int const wantPage = step.focus == TF_SIMPLEBOX ? 1 : (step.focus == TF_FPSBOX ? 0 : m_fpsPage);
+        int const wantPage = step.focus == TF_BOOSTBOX ? 2 : (step.focus == TF_SIMPLEBOX ? 1 : (step.focus == TF_FPSBOX ? 0 : m_fpsPage));
         bool const pageChanged = wantPage != m_fpsPage;
         m_fpsPage = wantPage;
         if (tab >= 0 && tab < TAB_COUNT && tab != m_activeTab) {
@@ -12113,10 +12283,18 @@ finally {
             }
         }
         if (m_activeTab == 5) {
-            for (int index = 0; index < 2; ++index) {
+            for (int index = 0; index < FPS_PAGE_COUNT; ++index) {
                 if (fpsSwitchRect(index).containsPoint(point)) {
                     if (stageSlot) { *stageSlot = index; }
                     return HitTarget::FpsPage;
+                }
+            }
+        }
+        if (m_activeTab == 5 && m_fpsPage == 2) {
+            for (int index = 0; index < BOOST_TILE_COUNT; ++index) {
+                if (!BOOST_INFO[index] && boostTileRect(index).containsPoint(point)) {
+                    if (stageSlot) { *stageSlot = index; }
+                    return HitTarget::BoostTile;
                 }
             }
         }
@@ -12478,10 +12656,69 @@ finally {
             return;
         }
 
+        if (target == HitTarget::BoostTile) {
+            int const slot = m_pressedStageSlot;
+            switch (slot) {
+                case 0: {
+                    bool const next = !fps::extrapolation();
+                    fps::setExtrapolation(next);
+                    say("frame extrapolation {}", next ? "on" : "off");
+                    break;
+                }
+                case 1: {
+                    int const ratio = fps::extrapolationRatio();
+                    fps::setExtrapolationRatio(ratio >= fps::EXTRAP_RATIO_MAX ? fps::EXTRAP_RATIO_MIN : ratio + 1);
+                    break;
+                }
+                case 2:
+                    fps::setExtrapolationAuto(!fps::extrapolationAuto());
+                    break;
+                case 3: {
+                    bool const next = !fps::dynamicResolution();
+                    fps::setDynamicResolution(next);
+                    say("dynamic resolution {}", next ? "on" : "off");
+                    break;
+                }
+                case 4: {
+                    int const floorValue = fps::dynamicFloor() + fps::DYNAMIC_FLOOR_STEP;
+                    fps::setDynamicFloor(floorValue > fps::DYNAMIC_FLOOR_MAX ? fps::DYNAMIC_FLOOR_MIN : floorValue);
+                    break;
+                }
+                case 6: {
+                    bool const next = !turbo::budgetOn();
+                    turbo::setBudget(next);
+                    say("particle budget {}", next ? "on" : "off");
+                    break;
+                }
+                case 7: {
+                    int const limit = turbo::budgetLimit();
+                    int next = BOOST_LIMITS[0];
+                    for (int value : BOOST_LIMITS) {
+                        if (value > limit) {
+                            next = value;
+                            break;
+                        }
+                    }
+                    turbo::setBudgetLimit(next);
+                    break;
+                }
+                case 9: {
+                    bool const next = !turbo::liteOn();
+                    turbo::setLite(next);
+                    say("auto lite {}", next ? "on" : "off");
+                    break;
+                }
+                default:
+                    break;
+            }
+            refreshFps();
+            return;
+        }
+
         if (target == HitTarget::FpsPage || target == HitTarget::SimpleMaster || target == HitTarget::SimpleBulk || target == HitTarget::SimpleOpt) {
             int const slot = m_pressedStageSlot;
             if (target == HitTarget::FpsPage) {
-                if (slot == 0 || slot == 1) {
+                if (slot >= 0 && slot < FPS_PAGE_COUNT) {
                     m_fpsPage = slot;
                 }
             }
@@ -15440,6 +15677,7 @@ class $modify(BufPlayLayer, PlayLayer) {
         forgetPress();
         resetPending();
         simple::resetCache();
+        turbo::reset();
         scheduleAfterflowOverlay(this);
         return true;
     }
@@ -15447,6 +15685,7 @@ class $modify(BufPlayLayer, PlayLayer) {
     void onQuit() {
         fps::release();
         simple::resetCache();
+        turbo::reset();
         resetPending();
         dropGhosts();
         PlayLayer::onQuit();

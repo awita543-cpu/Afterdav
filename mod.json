@@ -8,7 +8,7 @@
   },
   "id": "after.dav",
   "name": "DavMod",
-  "version": "4.0.9-alpha",
+  "version": "4.1.0-alpha",
   "developer": "DavStudio",
   "description": "a predictive input assist with spam assist, a clean control panel in english and spanish, built in help and optional interface sounds.",
   "tags": [
@@ -824,6 +824,70 @@
       "name": "better culling",
       "description": "does not draw particles that are far outside the screen, so only what you can see is rendered",
       "default": true
+    },
+    "extrap-title": {
+      "type": "title",
+      "name": "frame extrapolation",
+      "description": "skips drawing some frames and shows the last frame moved with the camera instead, so the game reaches a higher frame rate in heavy levels. the same options live in the boost page of the fps tab"
+    },
+    "fps-extrap": {
+      "type": "bool",
+      "name": "frame extrapolation",
+      "description": "master switch. the game logic keeps running every frame, only the drawing of some frames is replaced by the previous frame moved with the camera",
+      "default": false
+    },
+    "fps-extrap-ratio": {
+      "type": "int",
+      "name": "frames per real frame",
+      "description": "one real frame is drawn and the next ones are extrapolated. 2 doubles the drawing speed at most, 4 quadruples it. higher also means more visible ghosting",
+      "default": 2,
+      "min": 2,
+      "max": 4
+    },
+    "fps-extrap-auto": {
+      "type": "bool",
+      "name": "only when the game is slow",
+      "description": "extrapolate only while real frames take longer than the frame rate limit. when the game is fast it draws every frame normally",
+      "default": true
+    },
+    "turbo-title": {
+      "type": "title",
+      "name": "turbo modules",
+      "description": "extra fps for heavy levels. the same options live in the boost page of the fps tab"
+    },
+    "fps-dynres": {
+      "type": "bool",
+      "name": "dynamic resolution",
+      "description": "lowers the render resolution by itself while the game is below its frame rate limit and raises it back when it recovers. the resolution above is the maximum. it never rebuilds the render target so it does not cause hitches",
+      "default": false
+    },
+    "fps-dynres-floor": {
+      "type": "int",
+      "name": "dynamic resolution floor",
+      "description": "lowest resolution the dynamic resolution may use, in percent of the screen",
+      "default": 50,
+      "min": 30,
+      "max": 90
+    },
+    "turbo-budget": {
+      "type": "bool",
+      "name": "particle budget",
+      "description": "draws at most a fixed number of particle systems per frame and never draws the ones far outside the screen. what stays on screen keeps looking the same",
+      "default": false
+    },
+    "turbo-budget-limit": {
+      "type": "int",
+      "name": "particle budget limit",
+      "description": "how many particle systems may be drawn in one frame",
+      "default": 16,
+      "min": 4,
+      "max": 128
+    },
+    "turbo-lite": {
+      "type": "bool",
+      "name": "auto lite",
+      "description": "when the game stays below its frame rate limit for a moment, hides particles, trails, rings, impacts and spawn effects by itself, and brings them back when the game is smooth again. the wave trail is never touched",
+      "default": false
     },
     "click-sound": {
       "type": "int",

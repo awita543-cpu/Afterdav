@@ -1,0 +1,293 @@
+#include "turbo.hpp"
+
+#include "simple/simple.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <unordered_map>
+
+using namespace geode::prelude;
+
+namespace afterflow::turbo {
+
+namespace {
+
+constexpr char const* KEY_BUDGET = "turbo-budget";
+constexpr char const* KEY_LIMIT = "turbo-budget-limit";
+constexpr char const* KEY_LITE = "turbo-lite";
+constexpr double SAMPLE_MAX_SECONDS = 0.5;
+constexpr double SMOOTHING = 0.08;
+constexpr double PRESSURE_ON = 1.15;
+constexpr double PRESSURE_OFF = 1.04;
+constexpr double TARGET_FASTEST = 1.0 / 144.0;
+constexpr double TARGET_SLOWEST = 1.0 / 30.0;
+constexpr unsigned CONFIG_FRAMES = 30;
+constexpr unsigned LITE_ENTER_FRAMES = 40;
+constexpr unsigned LITE_EXIT_FRAMES = 600;
+constexpr uint32_t VERDICT_INTERVAL = 4;
+constexpr uint32_t VERDICT_MAX_AGE = 90;
+constexpr size_t VERDICT_LIMIT = 2048;
+
+struct Seen {
+    uint32_t frame = 0;
+    bool offscreen = false;
+};
+
+struct State {
+    double all = 0.0;
+    double real = 0.0;
+    bool allSeen = false;
+    bool realSeen = false;
+    bool pressAll = false;
+    bool pressReal = false;
+
+    bool configLoaded = false;
+    unsigned configTick = 0;
+    bool budget = false;
+    int limit = 16;
+    bool lite = false;
+
+    unsigned drawn = 0;
+    unsigned skipped = 0;
+    unsigned shownDrawn = 0;
+    unsigned shownSkipped = 0;
+    std::unordered_map<CCParticleSystem const*, Seen> seen;
+
+    bool liteActive = false;
+    unsigned hot = 0;
+    unsigned cool = 0;
+};
+
+State g;
+
+uint32_t currentFrame() {
+    auto* director = CCDirector::sharedDirector();
+    return director ? static_cast<uint32_t>(director->getTotalFrames()) + 1u : 1u;
+}
+
+void refreshConfig(bool force) {
+    if (!force && g.configLoaded && (++g.configTick % CONFIG_FRAMES) != 0) {
+        return;
+    }
+    auto* mod = Mod::get();
+    if (!mod) {
+        return;
+    }
+    g.configLoaded = true;
+    g.budget = mod->hasSetting(KEY_BUDGET) ? mod->getSettingValue<bool>(KEY_BUDGET) : false;
+    g.limit = mod->hasSetting(KEY_LIMIT)
+        ? std::clamp(static_cast<int>(mod->getSettingValue<int64_t>(KEY_LIMIT)), BUDGET_MIN, BUDGET_MAX)
+        : 16;
+    g.lite = mod->hasSetting(KEY_LITE) ? mod->getSettingValue<bool>(KEY_LITE) : false;
+}
+
+void smooth(double& value, bool& seen, double sample) {
+    if (!seen) {
+        value = sample;
+        seen = true;
+        return;
+    }
+    value += (sample - value) * SMOOTHING;
+}
+
+void judge(double value, bool seen, bool& pressure) {
+    if (!seen) {
+        pressure = false;
+        return;
+    }
+    double const limit = target();
+    if (!pressure && value > limit * PRESSURE_ON) {
+        pressure = true;
+    }
+    else if (pressure && value < limit * PRESSURE_OFF) {
+        pressure = false;
+    }
+}
+
+void leaveLite() {
+    if (g.liteActive) {
+        g.liteActive = false;
+        simple::setEmergency(false);
+    }
+    g.hot = 0;
+    g.cool = 0;
+}
+
+}
+
+double target() {
+    auto* director = CCDirector::sharedDirector();
+    double interval = director ? director->getAnimationInterval() : 0.0;
+    if (!(interval > 0.0) || !std::isfinite(interval)) {
+        interval = 1.0 / 60.0;
+    }
+    return std::clamp(interval, TARGET_FASTEST, TARGET_SLOWEST);
+}
+
+void sample(double seconds, bool real) {
+    if (!(seconds > 0.0) || seconds > SAMPLE_MAX_SECONDS || !std::isfinite(seconds)) {
+        return;
+    }
+    seconds = std::min(seconds, 0.1);
+    smooth(g.all, g.allSeen, seconds);
+    if (real) {
+        smooth(g.real, g.realSeen, seconds);
+    }
+    judge(g.all, g.allSeen, g.pressAll);
+    judge(g.realSeen ? g.real : g.all, g.realSeen || g.allSeen, g.pressReal);
+}
+
+double frameAll() {
+    return g.allSeen ? g.all : 0.0;
+}
+
+double frameReal() {
+    return g.realSeen ? g.real : frameAll();
+}
+
+int fpsNow() {
+    return g.allSeen && g.all > 0.0 ? static_cast<int>(std::lround(1.0 / g.all)) : 0;
+}
+
+bool pressureAll() {
+    return g.pressAll;
+}
+
+bool pressureReal() {
+    return g.pressReal;
+}
+
+void reset() {
+    g.seen.clear();
+    g.drawn = 0;
+    g.skipped = 0;
+    g.shownDrawn = 0;
+    g.shownSkipped = 0;
+    g.allSeen = false;
+    g.realSeen = false;
+    g.pressAll = false;
+    g.pressReal = false;
+    leaveLite();
+}
+
+void beginFrame() {
+    refreshConfig(false);
+    g.shownDrawn = g.drawn;
+    g.shownSkipped = g.skipped;
+    g.drawn = 0;
+    g.skipped = 0;
+
+    if (!g.lite || !simple::inLevel()) {
+        leaveLite();
+        return;
+    }
+    if (!g.liteActive) {
+        g.hot = g.pressAll ? g.hot + 1 : 0;
+        if (g.hot >= LITE_ENTER_FRAMES) {
+            g.liteActive = true;
+            g.hot = 0;
+            g.cool = 0;
+            simple::setEmergency(true);
+        }
+    }
+    else {
+        g.cool = !g.pressAll ? g.cool + 1 : 0;
+        if (g.cool >= LITE_EXIT_FRAMES) {
+            leaveLite();
+        }
+    }
+}
+
+bool budgetOn() {
+    refreshConfig(false);
+    return g.budget;
+}
+
+void setBudget(bool enabled) {
+    auto* mod = Mod::get();
+    if (mod && mod->hasSetting(KEY_BUDGET)) {
+        mod->setSettingValue<bool>(KEY_BUDGET, enabled);
+    }
+    refreshConfig(true);
+    g.seen.clear();
+}
+
+int budgetLimit() {
+    refreshConfig(false);
+    return g.limit;
+}
+
+void setBudgetLimit(int limit) {
+    auto* mod = Mod::get();
+    if (mod && mod->hasSetting(KEY_LIMIT)) {
+        mod->setSettingValue<int64_t>(KEY_LIMIT, std::clamp(limit, BUDGET_MIN, BUDGET_MAX));
+    }
+    refreshConfig(true);
+}
+
+int budgetDrawn() {
+    return static_cast<int>(g.shownDrawn);
+}
+
+int budgetSkipped() {
+    return static_cast<int>(g.shownSkipped);
+}
+
+bool skipParticle(CCParticleSystem* system) {
+    if (!system || !g.budget) {
+        return false;
+    }
+    uint32_t const frame = currentFrame();
+    if (g.seen.size() > VERDICT_LIMIT) {
+        for (auto it = g.seen.begin(); it != g.seen.end();) {
+            if (frame - it->second.frame > VERDICT_MAX_AGE) {
+                it = g.seen.erase(it);
+            }
+            else {
+                ++it;
+            }
+        }
+        if (g.seen.size() > VERDICT_LIMIT) {
+            g.seen.clear();
+        }
+    }
+    auto& entry = g.seen[system];
+    if (entry.frame == 0 || frame - entry.frame >= VERDICT_INTERVAL) {
+        entry.frame = frame;
+        auto const variance = system->getPosVar();
+        float const extra = std::max(std::abs(variance.x), std::abs(variance.y));
+        entry.offscreen = simple::offscreen(system, extra);
+    }
+    if (entry.offscreen) {
+        return true;
+    }
+    if (g.drawn >= static_cast<unsigned>(g.limit)) {
+        ++g.skipped;
+        return true;
+    }
+    ++g.drawn;
+    return false;
+}
+
+bool liteOn() {
+    refreshConfig(false);
+    return g.lite;
+}
+
+void setLite(bool enabled) {
+    auto* mod = Mod::get();
+    if (mod && mod->hasSetting(KEY_LITE)) {
+        mod->setSettingValue<bool>(KEY_LITE, enabled);
+    }
+    refreshConfig(true);
+    if (!enabled) {
+        leaveLite();
+    }
+}
+
+bool liteActive() {
+    return g.liteActive;
+}
+
+}

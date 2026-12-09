@@ -24,6 +24,9 @@ constexpr char const* KEYS[OPT_COUNT] = {
     "simple-spawn",
     "simple-culling",
 };
+constexpr bool EMERGENCY_SET[OPT_COUNT] = {
+    true, true, true, true, true, false, true, true, true, true,
+};
 constexpr uint32_t RELOAD_FRAMES = 30;
 constexpr uint32_t VERDICT_MAX_AGE = 90;
 constexpr float CULL_MARGIN = 260.f;
@@ -46,6 +49,7 @@ struct Cache {
     bool loaded = false;
     uint32_t reloadFrame = 0;
     bool master = false;
+    bool emergency = false;
     bool options[OPT_COUNT] = {};
     uint32_t counter = 0;
     HiddenState hidden[2];
@@ -182,7 +186,30 @@ void setNone() {
 bool active(Opt option) {
     refreshIfStale();
     int const index = static_cast<int>(option);
-    return index >= 0 && index < OPT_COUNT && g.master && g.options[index];
+    if (index < 0 || index >= OPT_COUNT) {
+        return false;
+    }
+    if (g.master && g.options[index]) {
+        return true;
+    }
+    return g.emergency && EMERGENCY_SET[index];
+}
+
+bool engaged() {
+    refreshIfStale();
+    return g.master || g.emergency;
+}
+
+void setEmergency(bool enabled) {
+    if (g.emergency == enabled) {
+        return;
+    }
+    g.emergency = enabled;
+    g.verdicts.clear();
+}
+
+bool emergencyOn() {
+    return g.emergency;
 }
 
 bool inLevel() {
@@ -305,7 +332,9 @@ bool suppress(CCParticleSystem* system) {
         }
     }
     if (hideKinds && hidesParticle(verdict.kind)) {
-        if (verdict.kind != ParticleKind::Player && system->isActive()) {
+        int const kindIndex = verdict.kind == ParticleKind::Player ? 0 : (verdict.kind == ParticleKind::Effect ? 1 : 2);
+        bool const userAsked = g.master && g.options[kindIndex];
+        if (userAsked && verdict.kind != ParticleKind::Player && system->isActive()) {
             system->stopSystem();
         }
         return true;

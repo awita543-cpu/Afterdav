@@ -40,6 +40,9 @@ void setNone();
 
 void reload();
 bool active(Opt option);
+bool engaged();
+void setEmergency(bool enabled);
+bool emergencyOn();
 
 void tickPlayer(PlayerObject* player, int slot);
 bool offscreen(cocos2d::CCNode* node, float extra);
