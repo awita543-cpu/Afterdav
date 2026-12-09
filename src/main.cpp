@@ -3134,6 +3134,7 @@ finally {
         if (g_advantageTicks > SEARCH_SCALE_START_TICKS) {
             ceiling = std::min(ceiling, std::max(frameMilliseconds * advantage.frameCap, advantage.floorCapMs));
         }
+        ceiling = std::min(ceiling, std::clamp(frameMilliseconds * 0.5, 3.0, 8.0));
         if (potatoMode()) {
             ceiling = std::min(ceiling, POTATO_CEILING_MS);
         }

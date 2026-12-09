@@ -1,3 +1,11 @@
+# 4.0.7-alpha
+
+- Fix: the freezes of about half a second when you click near orbs and blocks. The prediction search could keep the game thread busy for up to 500 ms at high delay settings, with the screen frozen and the fps counter falling to single digits. The time one click may spend searching is now capped at half a frame, between 3 and 8 ms, for every mode and every delay setting. If the search does not finish in time the click is passed through untouched.
+- Fix: the big fps drops in specific parts of levels, when touching effect blocks and when a level starts or ends. The particle filter of simple mode re-read its settings every 128 particle draws, which in busy sections meant dozens of settings lookups per frame, and it wiped its whole cache whenever a level had more than 2048 particle systems. Settings are now refreshed twice a second by frame count and old entries are pruned instead of clearing everything.
+- Fix: the render target of the fps module is no longer destroyed and rebuilt every time the pause menu or the level complete screen opens. It stays allocated while the level exists and is only released when you leave it, which removes the hitch when finishing, pausing and resuming a level.
+- Performance: the fps module hook on node drawing now exits on its first check for every node that has a parent, so it no longer asks the director for the running scene on every node of the level.
+- Update: version number raised to 4.0.7-alpha in the mod, the readme and the update check.
+
 # 4.0.6-alpha
 
 - Fix: the crash when leaving a level (Scudo "corrupted chunk header") and most black screens. The fps module called the engine state reset in the middle of drawing the scene, which freed the matrix stacks and left the draw loop popping from an empty stack. That corrupted the heap and blanked the projection. The reset is gone, the quad is now drawn with explicit shader, texture and blend binds, and the array buffer is unbound first.

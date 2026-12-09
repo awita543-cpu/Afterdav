@@ -213,9 +213,8 @@ bool gameplayActive(CCNode* scene) {
     return !menuOpen(scene, playLayer);
 }
 
-bool keepTarget(CCNode* scene) {
-    auto* playLayer = PlayLayer::get();
-    return playLayer && !(playLayer->getParent() == scene && menuOpen(scene, playLayer));
+bool keepTarget(CCNode*) {
+    return PlayLayer::get() != nullptr;
 }
 
 bool targetAlive() {
@@ -699,6 +698,10 @@ void finish(CCNode* scene) {
 
 class $modify(FpsNode, CCNode) {
     void visit() {
+        if (this->getParent()) {
+            CCNode::visit();
+            return;
+        }
         auto* director = CCDirector::sharedDirector();
         if (!director || static_cast<CCNode*>(this) != static_cast<CCNode*>(director->getRunningScene())) {
             CCNode::visit();

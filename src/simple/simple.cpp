@@ -24,7 +24,8 @@ constexpr char const* KEYS[OPT_COUNT] = {
     "simple-spawn",
     "simple-culling",
 };
-constexpr uint32_t RELOAD_MASK = 0x7F;
+constexpr uint32_t RELOAD_FRAMES = 30;
+constexpr uint32_t VERDICT_MAX_AGE = 90;
 constexpr float CULL_MARGIN = 260.f;
 constexpr float PLAYER_REACH = 110.f;
 constexpr uint32_t VERDICT_INTERVAL = 4;
@@ -43,6 +44,7 @@ struct Verdict {
 
 struct Cache {
     bool loaded = false;
+    uint32_t reloadFrame = 0;
     bool master = false;
     bool options[OPT_COUNT] = {};
     uint32_t counter = 0;
@@ -51,6 +53,11 @@ struct Cache {
 };
 
 Cache g;
+
+uint32_t currentFrame() {
+    auto* director = CCDirector::sharedDirector();
+    return director ? static_cast<uint32_t>(director->getTotalFrames()) + 1u : 1u;
+}
 
 bool readBool(char const* key, bool fallback) {
     auto* mod = Mod::get();
@@ -104,12 +111,21 @@ void reload() {
         g.options[index] = readBool(KEYS[index], index != static_cast<int>(Opt::WaveTrail));
     }
     g.loaded = true;
+    g.reloadFrame = currentFrame();
+}
+
+namespace {
+
+void refreshIfStale() {
+    if (!g.loaded || currentFrame() - g.reloadFrame >= RELOAD_FRAMES) {
+        reload();
+    }
+}
+
 }
 
 bool masterOn() {
-    if (!g.loaded || (++g.counter & RELOAD_MASK) == 0) {
-        reload();
-    }
+    refreshIfStale();
     return g.master;
 }
 
@@ -164,9 +180,7 @@ void setNone() {
 }
 
 bool active(Opt option) {
-    if (!g.loaded || (++g.counter & RELOAD_MASK) == 0) {
-        reload();
-    }
+    refreshIfStale();
     int const index = static_cast<int>(option);
     return index >= 0 && index < OPT_COUNT && g.master && g.options[index];
 }
@@ -263,10 +277,19 @@ bool suppress(CCParticleSystem* system) {
     if (!hideKinds && !cull) {
         return false;
     }
-    auto* director = CCDirector::sharedDirector();
-    uint32_t const frame = director ? static_cast<uint32_t>(director->getTotalFrames()) + 1u : 1u;
+    uint32_t const frame = currentFrame();
     if (g.verdicts.size() > VERDICT_LIMIT) {
-        g.verdicts.clear();
+        for (auto it = g.verdicts.begin(); it != g.verdicts.end();) {
+            if (frame - it->second.frame > VERDICT_MAX_AGE) {
+                it = g.verdicts.erase(it);
+            }
+            else {
+                ++it;
+            }
+        }
+        if (g.verdicts.size() > VERDICT_LIMIT) {
+            g.verdicts.clear();
+        }
     }
     auto& verdict = g.verdicts[system];
     if (verdict.frame == 0 || frame - verdict.frame >= VERDICT_INTERVAL) {
