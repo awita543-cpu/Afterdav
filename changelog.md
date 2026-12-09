@@ -1,3 +1,10 @@
+# 4.0.9-alpha
+
+- Fix: the assist is much stronger at high delay settings. The search used to test every delay one by one, 1, 2, 3 and so on up to 380, so at high settings it ran out of time long before it reached the delays that actually save the click. It now tests every delay one by one up to 63 ticks, then jumps in steps of 2 to 6 ticks across the rest of the range (157 tests instead of 380 at the highest setting) and, once a delay saves the click, goes back and finds the smallest one in that gap. The whole range up to 380 is now covered in the same time.
+- Change: the time one click may search now grows smoothly with the delay setting, tick by tick, from half a frame up to about one and a half frames (around 25 ms at 60 fps) at 380. Below 60 ticks nothing changes. The long freezes stay gone.
+- Fix: a save found right when the time limit ran out is no longer thrown away. The final check of the click now gets its own short time window instead of failing instantly.
+- Update: version number raised to 4.0.9-alpha in the mod, the readme and the update check.
+
 # 4.0.8-alpha
 
 - Fix: the assist is stronger again at high delay settings. 4.0.7 capped the time a click could spend searching at 3 to 8 ms for every setting, which cut the search short when the delay was high. The cap now grows with the delay, from half a frame up to about 1.2 frames (roughly 20 ms at 60 fps) at the highest settings, so the search has room to finish and the half second freezes stay gone.

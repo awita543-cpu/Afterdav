@@ -3134,8 +3134,8 @@ finally {
         if (g_advantageTicks > SEARCH_SCALE_START_TICKS) {
             ceiling = std::min(ceiling, std::max(frameMilliseconds * advantage.frameCap, advantage.floorCapMs));
         }
-        double const stallReach = std::clamp(static_cast<double>(g_advantageTicks - SEARCH_SCALE_START_TICKS) / static_cast<double>(CUSTOM_TICKS_MAX - SEARCH_SCALE_START_TICKS), 0.0, 1.0);
-        ceiling = std::min(ceiling, std::clamp(frameMilliseconds * (0.5 + 0.7 * stallReach), 3.0, 24.0));
+        double const stallReach = std::pow(std::clamp(static_cast<double>(g_advantageTicks - SEARCH_SCALE_START_TICKS) / static_cast<double>(CUSTOM_TICKS_MAX - SEARCH_SCALE_START_TICKS), 0.0, 1.0), 0.8);
+        ceiling = std::min(ceiling, std::clamp(frameMilliseconds * (0.5 + 1.0 * stallReach), 3.0, 30.0));
         if (potatoMode()) {
             ceiling = std::min(ceiling, POTATO_CEILING_MS);
         }
@@ -14816,6 +14816,8 @@ finally {
 
         if (isDown && !state.skipPressHandling) {
             SimEnd verificationEnd;
+            g_simulationTimedOut = false;
+            searchStartTime = std::chrono::steady_clock::now();
             int verificationHorizonTicks = st(8);
             state.retapTick = -1;
             state.orbClickEnabled = false;
