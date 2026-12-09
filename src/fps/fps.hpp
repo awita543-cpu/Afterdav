@@ -28,6 +28,8 @@ void suspend(bool enabled);
 void restoreViewport();
 
 bool begin(cocos2d::CCNode* scene);
+void prepare();
+void release();
 void finish(cocos2d::CCNode* scene);
 
 }

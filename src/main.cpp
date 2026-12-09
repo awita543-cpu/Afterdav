@@ -15414,11 +15414,13 @@ class $modify(BufPlayLayer, PlayLayer) {
         state.wasAutoReleased = false;
         forgetPress();
         resetPending();
+        fps::prepare();
         scheduleAfterflowOverlay(this);
         return true;
     }
 
     void onQuit() {
+        fps::release();
         resetPending();
         dropGhosts();
         PlayLayer::onQuit();

@@ -55,6 +55,13 @@ struct State {
     int msaaWidth = 0;
     int msaaHeight = 0;
     int suspended = 0;
+    GLint windowFbo = 0;
+    GLint windowViewport[4] = { 0, 0, 0, 0 };
+    bool windowKnown = false;
+    float frameWidth = 0.f;
+    float frameHeight = 0.f;
+    bool verify = false;
+    bool fresh = false;
     std::chrono::steady_clock::time_point drawStart;
     bool seenFrame = false;
     std::chrono::steady_clock::time_point lastBegin;
@@ -80,7 +87,7 @@ GLuint compileShader(GLenum type, char const* source) {
 }
 
 bool ensureProgram() {
-    if (g.program && glIsProgram(g.program)) {
+    if (g.program && (!g.verify || glIsProgram(g.program))) {
         return true;
     }
     g.program = 0;
@@ -151,6 +158,27 @@ bool targetAlive() {
         && glIsTexture(g.target->getSprite()->getTexture()->getName());
 }
 
+void captureWindow(CCEGLView* view) {
+    auto const size = view->getFrameSize();
+    g.frameWidth = size.width;
+    g.frameHeight = size.height;
+    glGetIntegerv(GL_FRAMEBUFFER_BINDING, &g.windowFbo);
+    glGetIntegerv(GL_VIEWPORT, g.windowViewport);
+    g.windowKnown = true;
+}
+
+void restoreWindow() {
+    if (!g.windowKnown) {
+        return;
+    }
+    glBindFramebuffer(GL_FRAMEBUFFER, static_cast<GLuint>(g.windowFbo));
+    if (auto* director = CCDirector::sharedDirector()) {
+        director->setProjection(director->getProjection());
+    }
+    glViewport(g.windowViewport[0], g.windowViewport[1], g.windowViewport[2], g.windowViewport[3]);
+    ccGLInvalidateStateCache();
+}
+
 void applyTargetViewport() {
     if (!g.target || !g.target->getSprite() || !g.target->getSprite()->getTexture()) {
         return;
@@ -178,7 +206,7 @@ void releaseMsaa() {
 }
 
 bool ensureMsaa(int width, int height) {
-    if (g.msaaFbo && g.msaaWidth == width && g.msaaHeight == height && glIsFramebuffer(g.msaaFbo)) {
+    if (g.msaaFbo && g.msaaWidth == width && g.msaaHeight == height && (!g.verify || glIsFramebuffer(g.msaaFbo))) {
         return true;
     }
     releaseMsaa();
@@ -230,7 +258,53 @@ void releaseTarget() {
     g.width = 0;
     g.height = 0;
     g.smooth = -1;
+    g.targetFbo = 0;
+    g.fresh = false;
     releaseMsaa();
+}
+
+void abortPass() {
+    g.drawing = false;
+    if (g.target) {
+        g.target->end();
+    }
+    if (g.hidden) {
+        g.hidden->setVisible(true);
+        g.hidden = nullptr;
+    }
+    g.smooth = -1;
+    restoreWindow();
+}
+
+bool ensureTarget(CCDirector* director, CCEGLView* view, int percent) {
+    CCSize frame = view->getFrameSize();
+    if (frame.width < 1.f || frame.height < 1.f) {
+        frame = director->getWinSizeInPixels();
+    }
+    float const contentScale = std::max(director->getContentScaleFactor(), 1.f);
+    float const ratio = static_cast<float>(percent) / 100.f;
+    int const pointsWidth = std::max(1, static_cast<int>(std::lround(frame.width * ratio / contentScale)));
+    int const pointsHeight = std::max(1, static_cast<int>(std::lround(frame.height * ratio / contentScale)));
+
+    if (g.target && (g.width != pointsWidth || g.height != pointsHeight || (g.verify && !targetAlive()))) {
+        releaseTarget();
+    }
+    if (g.target) {
+        return true;
+    }
+    auto const started = std::chrono::steady_clock::now();
+    auto* created = CCRenderTexture::create(pointsWidth, pointsHeight, kCCTexture2DPixelFormat_RGBA8888, DEPTH_STENCIL_FORMAT);
+    if (!created) {
+        return false;
+    }
+    created->retain();
+    g.target = created;
+    g.width = pointsWidth;
+    g.height = pointsHeight;
+    g.fresh = true;
+    auto const elapsed = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();
+    log::info("fps: render target {}x{} created in {:.1f} ms", pointsWidth, pointsHeight, elapsed);
+    return true;
 }
 
 void forgetProgram() {
@@ -348,18 +422,11 @@ bool begin(CCNode* scene) {
     auto const now = std::chrono::steady_clock::now();
     if (!gameplayActive(scene)) {
         if (g.drawing) {
-            g.drawing = false;
-            if (g.target) {
-                g.target->end();
-            }
-            if (g.hidden) {
-                g.hidden->setVisible(true);
-                g.hidden = nullptr;
-            }
-            ccGLInvalidateStateCache();
+            abortPass();
         }
-        if (g.target) {
+        if (g.target && !PlayLayer::get()) {
             releaseTarget();
+            restoreWindow();
         }
         g.seenFrame = false;
         return false;
@@ -369,26 +436,14 @@ bool begin(CCNode* scene) {
         if (frame == g.drawFrame && std::chrono::duration<double>(now - g.drawStart).count() < RESUME_GAP_SECONDS * 2.0) {
             return false;
         }
-        g.drawing = false;
-        if (g.target) {
-            g.target->end();
-        }
-        if (g.hidden) {
-            g.hidden->setVisible(true);
-            g.hidden = nullptr;
-        }
-        g.smooth = -1;
-        ccGLInvalidateStateCache();
+        abortPass();
     }
     if (g.seenFrame) {
         double const gap = std::chrono::duration<double>(now - g.lastBegin).count();
         if (gap > RESUME_GAP_SECONDS) {
             g.smooth = -1;
+            g.verify = true;
             ccGLInvalidateStateCache();
-            if (g.target && !targetAlive()) {
-                releaseTarget();
-                forgetProgram();
-            }
         }
     }
     g.seenFrame = true;
@@ -398,34 +453,26 @@ bool begin(CCNode* scene) {
     if (percent >= RESOLUTION_MAX && !wantMsaa) {
         if (g.target) {
             releaseTarget();
+            restoreWindow();
         }
+        g.verify = false;
         return false;
     }
     auto* view = CCEGLView::get();
-    if (!view || !ensureProgram()) {
+    if (!view) {
         return false;
     }
-    CCSize frame = view->getFrameSize();
-    if (frame.width < 1.f || frame.height < 1.f) {
-        frame = director->getWinSizeInPixels();
+    auto const frameSize = view->getFrameSize();
+    if (!g.windowKnown || frameSize.width != g.frameWidth || frameSize.height != g.frameHeight) {
+        captureWindow(view);
     }
-    float const contentScale = std::max(director->getContentScaleFactor(), 1.f);
-    float const ratio = static_cast<float>(percent) / 100.f;
-    int const pointsWidth = std::max(1, static_cast<int>(std::lround(frame.width * ratio / contentScale)));
-    int const pointsHeight = std::max(1, static_cast<int>(std::lround(frame.height * ratio / contentScale)));
-
-    if (g.target && (g.width != pointsWidth || g.height != pointsHeight || !targetAlive())) {
+    if (g.verify && g.target && !targetAlive()) {
         releaseTarget();
+        forgetProgram();
     }
-    if (!g.target) {
-        auto* created = CCRenderTexture::create(pointsWidth, pointsHeight, kCCTexture2DPixelFormat_RGBA8888, DEPTH_STENCIL_FORMAT);
-        if (!created) {
-            return false;
-        }
-        created->retain();
-        g.target = created;
-        g.width = pointsWidth;
-        g.height = pointsHeight;
+    if (!ensureProgram() || !ensureTarget(director, view, percent)) {
+        g.verify = false;
+        return false;
     }
 
     auto* texture = g.target->getSprite()->getTexture();
@@ -435,15 +482,21 @@ bool begin(CCNode* scene) {
     );
 
     g.target->beginWithClear(0.f, 0.f, 0.f, 1.f);
-    if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+    if ((g.fresh || g.verify) && glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
         g.target->end();
         releaseTarget();
         forgetProgram();
+        restoreWindow();
+        g.verify = false;
         return false;
     }
     director->setProjection(director->getProjection());
     applyTargetViewport();
-    glGetIntegerv(GL_FRAMEBUFFER_BINDING, &g.targetFbo);
+    if (!g.targetFbo) {
+        glGetIntegerv(GL_FRAMEBUFFER_BINDING, &g.targetFbo);
+    }
+    g.fresh = false;
+    g.verify = false;
 #ifdef GEODE_IS_WINDOWS
     if (g.msaaActive) {
         glBindFramebuffer(GL_FRAMEBUFFER, g.msaaFbo);
@@ -467,6 +520,47 @@ bool begin(CCNode* scene) {
     g.drawStart = now;
     g.drawFrame = director->getTotalFrames();
     return true;
+}
+
+void prepare() {
+    if (g.suspended > 0 || g.drawing) {
+        return;
+    }
+    int const percent = resolution();
+    bool const wantMsaa = msaa();
+    if (percent >= RESOLUTION_MAX && !wantMsaa) {
+        return;
+    }
+    auto* director = CCDirector::sharedDirector();
+    auto* view = CCEGLView::get();
+    if (!director || !view) {
+        return;
+    }
+    captureWindow(view);
+    if (!ensureProgram() || !ensureTarget(director, view, percent)) {
+        return;
+    }
+    auto* texture = g.target->getSprite()->getTexture();
+    if (wantMsaa && msaaCapable()) {
+        ensureMsaa(static_cast<int>(texture->getPixelsWide()), static_cast<int>(texture->getPixelsHigh()));
+    }
+    g.target->beginWithClear(0.f, 0.f, 0.f, 1.f);
+    glGetIntegerv(GL_FRAMEBUFFER_BINDING, &g.targetFbo);
+    g.target->end();
+    restoreWindow();
+    g.fresh = true;
+}
+
+void release() {
+    if (g.drawing) {
+        abortPass();
+    }
+    if (g.target) {
+        releaseTarget();
+    }
+    restoreWindow();
+    g.seenFrame = false;
+    g.verify = false;
 }
 
 void finish(CCNode* scene) {
