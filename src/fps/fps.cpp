@@ -128,29 +128,35 @@ bool ensureProgram() {
     return true;
 }
 
-bool gameplayActive(CCNode* scene) {
-    auto* playLayer = PlayLayer::get();
-    if (!playLayer) {
-        return false;
-    }
-    if (playLayer->getParent() != scene) {
-        return false;
-    }
+bool menuOpen(CCNode* scene, PlayLayer* playLayer) {
     if (auto* children = scene->getChildren()) {
         for (auto* child : CCArrayExt<CCNode*>(children)) {
             if (child && (typeinfo_cast<PauseLayer*>(child) || typeinfo_cast<EndLevelLayer*>(child))) {
-                return false;
+                return true;
             }
         }
     }
     if (auto* children = playLayer->getChildren()) {
         for (auto* child : CCArrayExt<CCNode*>(children)) {
             if (child && typeinfo_cast<EndLevelLayer*>(child)) {
-                return false;
+                return true;
             }
         }
     }
-    return true;
+    return false;
+}
+
+bool gameplayActive(CCNode* scene) {
+    auto* playLayer = PlayLayer::get();
+    if (!playLayer || playLayer->getParent() != scene) {
+        return false;
+    }
+    return !menuOpen(scene, playLayer);
+}
+
+bool keepTarget(CCNode* scene) {
+    auto* playLayer = PlayLayer::get();
+    return playLayer && !(playLayer->getParent() == scene && menuOpen(scene, playLayer));
 }
 
 bool targetAlive() {
@@ -424,7 +430,7 @@ bool begin(CCNode* scene) {
         if (g.drawing) {
             abortPass();
         }
-        if (g.target && !PlayLayer::get()) {
+        if (g.target && !keepTarget(scene)) {
             releaseTarget();
             restoreWindow();
         }

@@ -3,7 +3,8 @@
 - Fix: the stutter of about a second when a level starts is gone. The render target, the shader and the multisample buffer are now built while the level loads instead of on the first frame you play.
 - Fix: the lag near the end of a level is gone. The lower resolution pass no longer asks the graphics driver about the state of its objects on every frame, it only checks them after the game was paused or a frame took too long.
 - Fix: the black screen when leaving a level. The window framebuffer, the viewport and the projection are saved before the pass and restored every time the pass stops, is interrupted or the level is quit, so the real screen is always drawn again.
-- Change: the render target stays alive while the pause menu or the level complete screen is open and is released when the level is left, so pausing and resuming no longer rebuilds it.
+- Fix: the screen no longer turns black or crashes when you pause. The render target is released right before the pause menu opens and while the pause menu or the level complete screen is shown, and the window state is restored.
+- Change: the render target is kept while the level loads and is released when you pause or leave the level.
 - Change: the fps module writes how long the render target took to build to the log.
 - Update: version number raised to 4.0.5-beta in the mod, the readme and the update check.
 

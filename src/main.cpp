@@ -15443,6 +15443,7 @@ class $modify(BufPlayLayer, PlayLayer) {
     }
 
     void pauseGame(bool isUnfocused) {
+        fps::release();
         resetPending();
         state.rapidInputTicks = 0;
         state.ticksSinceInput = 999;
