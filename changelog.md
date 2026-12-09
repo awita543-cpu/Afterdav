@@ -1,3 +1,9 @@
+# 4.0.8-alpha
+
+- Fix: the assist is stronger again at high delay settings. 4.0.7 capped the time a click could spend searching at 3 to 8 ms for every setting, which cut the search short when the delay was high. The cap now grows with the delay, from half a frame up to about 1.2 frames (roughly 20 ms at 60 fps) at the highest settings, so the search has room to finish and the half second freezes stay gone.
+- Change: the license no longer allows modifying the mod, or sharing modified versions, without written permission from DavStudio.
+- Update: version number raised to 4.0.8-alpha in the mod, the readme and the update check.
+
 # 4.0.7-alpha
 
 - Fix: the freezes of about half a second when you click near orbs and blocks. The prediction search could keep the game thread busy for up to 500 ms at high delay settings, with the screen frozen and the fps counter falling to single digits. The time one click may spend searching is now capped at half a frame, between 3 and 8 ms, for every mode and every delay setting. If the search does not finish in time the click is passed through untouched.
