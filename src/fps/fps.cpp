@@ -21,6 +21,9 @@ constexpr char const* KEY_MSAA = "fps-msaa";
 constexpr int MSAA_SAMPLES = 4;
 constexpr GLuint DEPTH_STENCIL_FORMAT = 0x88F0;
 constexpr double RESUME_GAP_SECONDS = 0.25;
+constexpr int MAX_FAULTS = 3;
+constexpr unsigned CONFIG_INTERVAL = 20;
+constexpr unsigned HEALTHY_FRAMES = 600;
 
 char const* const QUAD_VERTEX =
     "attribute vec4 a_position;\n"
@@ -66,9 +69,63 @@ struct State {
     bool seenFrame = false;
     std::chrono::steady_clock::time_point lastBegin;
     unsigned int drawFrame = 0;
+    Reporter reporter = nullptr;
+    int faults = 0;
+    bool disabled = false;
+    unsigned healthyFrames = 0;
+    std::string lastNote;
+    bool configLoaded = false;
+    unsigned configTick = 0;
+    int percent = RESOLUTION_MAX;
+    Filter filter = Filter::Blurry;
+    bool msaaWanted = false;
 };
 
 State g;
+
+void note(std::string const& text) {
+    if (text == g.lastNote) {
+        return;
+    }
+    g.lastNote = text;
+    log::warn("fps: {}", text);
+    if (g.reporter) {
+        g.reporter("render: " + text);
+    }
+}
+
+void disableRender(std::string const& reason) {
+    if (g.disabled) {
+        return;
+    }
+    g.disabled = true;
+    note(reason + ", the game draws at full resolution until the fps settings change");
+}
+
+void fault(std::string const& reason) {
+    ++g.faults;
+    g.healthyFrames = 0;
+    note(reason);
+    if (g.faults >= MAX_FAULTS) {
+        disableRender("render scaling stopped after repeated errors");
+    }
+}
+
+void refreshConfig(bool force) {
+    if (!force && g.configLoaded && (++g.configTick % CONFIG_INTERVAL) != 0) {
+        return;
+    }
+    auto* mod = Mod::get();
+    g.configLoaded = true;
+    g.percent = std::clamp(static_cast<int>(mod->getSettingValue<int64_t>(KEY_RESOLUTION)), RESOLUTION_MIN, RESOLUTION_MAX);
+    auto const mode = mod->getSettingValue<std::string>(KEY_FILTER);
+    g.filter = mode == "pixelated" ? Filter::Pixelated : (mode == "mixed" ? Filter::Mixed : Filter::Blurry);
+#ifdef GEODE_IS_WINDOWS
+    g.msaaWanted = mod->getSettingValue<bool>(KEY_MSAA);
+#else
+    g.msaaWanted = false;
+#endif
+}
 
 GLuint compileShader(GLenum type, char const* source) {
     GLuint shader = glCreateShader(type);
@@ -102,6 +159,7 @@ bool ensureProgram() {
         if (vs) glDeleteShader(vs);
         if (fs) glDeleteShader(fs);
         g.programFailed = true;
+        disableRender("the scaling shader failed to compile");
         return false;
     }
     GLuint program = glCreateProgram();
@@ -120,6 +178,7 @@ bool ensureProgram() {
         log::error("fps: program failed to link: {}", message);
         glDeleteProgram(program);
         g.programFailed = true;
+        disableRender("the scaling shader failed to link");
         return false;
     }
     g.program = program;
@@ -164,12 +223,25 @@ bool targetAlive() {
         && glIsTexture(g.target->getSprite()->getTexture()->getName());
 }
 
-void captureWindow(CCEGLView* view) {
+void captureWindow(CCEGLView* view, bool force) {
     auto const size = view->getFrameSize();
+    bool const resized = size.width != g.frameWidth || size.height != g.frameHeight;
+    GLint fbo = 0;
+    GLint viewport[4] = { 0, 0, 0, 0 };
+    glGetIntegerv(GL_FRAMEBUFFER_BINDING, &fbo);
+    glGetIntegerv(GL_VIEWPORT, viewport);
+    if (viewport[2] <= 0 || viewport[3] <= 0) {
+        return;
+    }
+    if (g.windowKnown && !resized && !force && fbo != g.windowFbo) {
+        return;
+    }
     g.frameWidth = size.width;
     g.frameHeight = size.height;
-    glGetIntegerv(GL_FRAMEBUFFER_BINDING, &g.windowFbo);
-    glGetIntegerv(GL_VIEWPORT, g.windowViewport);
+    g.windowFbo = fbo;
+    for (int index = 0; index < 4; ++index) {
+        g.windowViewport[index] = viewport[index];
+    }
     g.windowKnown = true;
 }
 
@@ -182,7 +254,6 @@ void restoreWindow() {
         director->setProjection(director->getProjection());
     }
     glViewport(g.windowViewport[0], g.windowViewport[1], g.windowViewport[2], g.windowViewport[3]);
-    ccGLInvalidateStateCache();
 }
 
 void applyTargetViewport() {
@@ -238,7 +309,7 @@ bool ensureMsaa(int width, int height) {
     glBindFramebuffer(GL_FRAMEBUFFER, static_cast<GLuint>(previousFbo));
     glBindRenderbuffer(GL_RENDERBUFFER, 0);
     if (!complete) {
-        log::warn("fps: the multisampled framebuffer is incomplete, msaa disabled");
+        note("the multisampled framebuffer is incomplete, msaa disabled");
         releaseMsaa();
         g.msaaBroken = true;
         return false;
@@ -301,6 +372,7 @@ bool ensureTarget(CCDirector* director, CCEGLView* view, int percent) {
     auto const started = std::chrono::steady_clock::now();
     auto* created = CCRenderTexture::create(pointsWidth, pointsHeight, kCCTexture2DPixelFormat_RGBA8888, DEPTH_STENCIL_FORMAT);
     if (!created) {
+        fault("the render target could not be created");
         return false;
     }
     created->retain();
@@ -319,7 +391,6 @@ void forgetProgram() {
     g.uniformAlpha = -1;
     g.programFailed = false;
     g.smooth = -1;
-    ccGLInvalidateStateCache();
 }
 
 void drawTarget(float alpha, bool smooth) {
@@ -334,14 +405,20 @@ void drawTarget(float alpha, bool smooth) {
         }
         g.smooth = wantSmooth;
     }
+    glBindBuffer(GL_ARRAY_BUFFER, 0);
+    glUseProgram(g.program);
     ccGLUseProgram(g.program);
     glUniform1i(g.uniformTexture, 0);
     glUniform1f(g.uniformAlpha, alpha);
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, texture->getName());
     ccGLBindTexture2D(texture->getName());
     if (alpha >= 1.f) {
+        glBlendFunc(GL_ONE, GL_ZERO);
         ccGLBlendFunc(GL_ONE, GL_ZERO);
     }
     else {
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
         ccGLBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     }
     ccGLEnableVertexAttribs(kCCVertexAttribFlag_Position | kCCVertexAttribFlag_TexCoords);
@@ -350,6 +427,18 @@ void drawTarget(float alpha, bool smooth) {
     glVertexAttribPointer(kCCVertexAttrib_Position, 2, GL_FLOAT, GL_FALSE, 0, quad);
     glVertexAttribPointer(kCCVertexAttrib_TexCoords, 2, GL_FLOAT, GL_FALSE, 0, uvs);
     glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+}
+
+void teardown() {
+    if (g.drawing) {
+        abortPass();
+    }
+    if (g.target) {
+        releaseTarget();
+        restoreWindow();
+    }
+    g.seenFrame = false;
+    g.verify = false;
 }
 
 }
@@ -361,6 +450,7 @@ int resolution() {
 
 void setResolution(int percent) {
     Mod::get()->setSettingValue<int64_t>(KEY_RESOLUTION, std::clamp(percent, RESOLUTION_MIN, RESOLUTION_MAX));
+    reset();
 }
 
 Filter filter() {
@@ -384,6 +474,7 @@ char const* filterName(Filter value) {
 
 void setFilter(Filter value) {
     Mod::get()->setSettingValue<std::string>(KEY_FILTER, filterName(value));
+    reset();
 }
 
 bool msaaSupported() {
@@ -400,6 +491,27 @@ bool msaa() {
 
 void setMsaa(bool enabled) {
     Mod::get()->setSettingValue<bool>(KEY_MSAA, enabled);
+    reset();
+}
+
+void setReporter(Reporter reporter) {
+    g.reporter = reporter;
+}
+
+void reset() {
+    g.faults = 0;
+    g.disabled = false;
+    g.programFailed = false;
+    g.healthyFrames = 0;
+    g.lastNote.clear();
+    g.configLoaded = false;
+    refreshConfig(true);
+}
+
+void markStale() {
+    g.verify = true;
+    g.windowKnown = false;
+    g.seenFrame = false;
 }
 
 void restoreViewport() {
@@ -419,6 +531,12 @@ void suspend(bool enabled) {
 
 bool begin(CCNode* scene) {
     if (!scene || g.suspended > 0) {
+        return false;
+    }
+    if (g.disabled) {
+        if (g.drawing || g.target) {
+            teardown();
+        }
         return false;
     }
     auto* director = CCDirector::sharedDirector();
@@ -449,13 +567,14 @@ bool begin(CCNode* scene) {
         if (gap > RESUME_GAP_SECONDS) {
             g.smooth = -1;
             g.verify = true;
-            ccGLInvalidateStateCache();
+            g.windowKnown = false;
         }
     }
     g.seenFrame = true;
     g.lastBegin = now;
-    int const percent = resolution();
-    bool const wantMsaa = msaa();
+    refreshConfig(false);
+    int const percent = g.percent;
+    bool const wantMsaa = msaaSupported() && g.msaaWanted;
     if (percent >= RESOLUTION_MAX && !wantMsaa) {
         if (g.target) {
             releaseTarget();
@@ -470,7 +589,10 @@ bool begin(CCNode* scene) {
     }
     auto const frameSize = view->getFrameSize();
     if (!g.windowKnown || frameSize.width != g.frameWidth || frameSize.height != g.frameHeight) {
-        captureWindow(view);
+        captureWindow(view, !g.windowKnown);
+    }
+    if (!g.windowKnown) {
+        return false;
     }
     if (g.verify && g.target && !targetAlive()) {
         releaseTarget();
@@ -491,9 +613,9 @@ bool begin(CCNode* scene) {
     if ((g.fresh || g.verify) && glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
         g.target->end();
         releaseTarget();
-        forgetProgram();
         restoreWindow();
         g.verify = false;
+        fault("the render target framebuffer is incomplete");
         return false;
     }
     director->setProjection(director->getProjection());
@@ -528,45 +650,8 @@ bool begin(CCNode* scene) {
     return true;
 }
 
-void prepare() {
-    if (g.suspended > 0 || g.drawing) {
-        return;
-    }
-    int const percent = resolution();
-    bool const wantMsaa = msaa();
-    if (percent >= RESOLUTION_MAX && !wantMsaa) {
-        return;
-    }
-    auto* director = CCDirector::sharedDirector();
-    auto* view = CCEGLView::get();
-    if (!director || !view) {
-        return;
-    }
-    captureWindow(view);
-    if (!ensureProgram() || !ensureTarget(director, view, percent)) {
-        return;
-    }
-    auto* texture = g.target->getSprite()->getTexture();
-    if (wantMsaa && msaaCapable()) {
-        ensureMsaa(static_cast<int>(texture->getPixelsWide()), static_cast<int>(texture->getPixelsHigh()));
-    }
-    g.target->beginWithClear(0.f, 0.f, 0.f, 1.f);
-    glGetIntegerv(GL_FRAMEBUFFER_BINDING, &g.targetFbo);
-    g.target->end();
-    restoreWindow();
-    g.fresh = true;
-}
-
 void release() {
-    if (g.drawing) {
-        abortPass();
-    }
-    if (g.target) {
-        releaseTarget();
-    }
-    restoreWindow();
-    g.seenFrame = false;
-    g.verify = false;
+    teardown();
 }
 
 void finish(CCNode* scene) {
@@ -584,8 +669,8 @@ void finish(CCNode* scene) {
 #endif
     g.target->end();
 
-    bool const full = resolution() >= RESOLUTION_MAX;
-    switch (full ? Filter::Pixelated : filter()) {
+    bool const full = g.percent >= RESOLUTION_MAX;
+    switch (full ? Filter::Pixelated : g.filter) {
         case Filter::Pixelated:
             drawTarget(1.f, false);
             break;
@@ -602,6 +687,11 @@ void finish(CCNode* scene) {
         g.hidden->setVisible(true);
         g.hidden->visit();
         g.hidden = nullptr;
+    }
+    if (g.faults > 0 && ++g.healthyFrames >= HEALTHY_FRAMES) {
+        g.faults = 0;
+        g.healthyFrames = 0;
+        g.lastNote.clear();
     }
 }
 

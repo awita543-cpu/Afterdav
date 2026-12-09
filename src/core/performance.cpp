@@ -17,7 +17,13 @@ void sampleFrameGuard() {
         return;
     }
     frameGuard.lastSample = now;
-    if (!perfProtectionOn()) {
+    static std::chrono::steady_clock::time_point settingStamp;
+    static bool protectionOn = false;
+    if (now - settingStamp > std::chrono::milliseconds(500)) {
+        settingStamp = now;
+        protectionOn = perfProtectionOn();
+    }
+    if (!protectionOn) {
         frameGuard.lateness = 1.0;
         frameGuard.scale = 1.0;
         return;

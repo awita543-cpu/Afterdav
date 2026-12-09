@@ -1,4 +1,4 @@
-# DAV MOD 4.0.5 beta
+# DAV MOD 4.0.6 alpha
 
 Minimized floating panel: pick any stage, toggle the assists and change the look without opening the full panel.
 

@@ -4945,9 +4945,19 @@ finally {
         return CCRect(LOG_VIEW_CARD_X, LOG_VIEW_CARD_Y, LOG_VIEW_CARD_WIDTH, LOG_VIEW_CARD_HEIGHT);
     }
 
+    constexpr float CLOSE_HIT_GROW = 12.f;
+
+    CCRect grownRect(CCRect const& rect, float amount) {
+        return CCRect(rect.origin.x - amount, rect.origin.y - amount, rect.size.width + amount * 2.f, rect.size.height + amount * 2.f);
+    }
+
     CCRect logViewCloseRect() {
         auto card = logViewCardRect();
         return CCRect(card.getMaxX() - 42.f, card.getMaxY() - 42.f, 28.f, 28.f);
+    }
+
+    CCRect logViewCloseHit() {
+        return grownRect(logViewCloseRect(), CLOSE_HIT_GROW);
     }
 
     CCRect logViewListRect() {
@@ -4990,6 +5000,10 @@ finally {
         return CCRect(card.getMaxX() - 46.f, card.getMaxY() - 46.f, 30.f, 30.f);
     }
 
+    CCRect creditsCloseHit() {
+        return grownRect(creditsCloseRect(), CLOSE_HIT_GROW);
+    }
+
     CCRect soundCardRect() {
         return CCRect(
             (DECK_WIDTH - SOUND_CARD_WIDTH) * 0.5f,
@@ -5002,6 +5016,10 @@ finally {
     CCRect soundCloseRect() {
         auto card = soundCardRect();
         return CCRect(card.getMaxX() - 46.f, card.getMaxY() - 46.f, 30.f, 30.f);
+    }
+
+    CCRect soundCloseHit() {
+        return grownRect(soundCloseRect(), CLOSE_HIT_GROW);
     }
 
     CCRect soundBarRect() {
@@ -8929,7 +8947,7 @@ finally {
                 x->setPosition(CCPoint(closeRect.size.width * 0.5f, closeRect.size.height * 0.5f));
                 closeBack->addChild(x);
             }
-            addHit(closeRect, PrefAction::Close, "", 0);
+            addHit(grownRect(closeRect, CLOSE_HIT_GROW), PrefAction::Close, "", 0);
         }
 
         char const* const pageNames[PREFS_PAGE_COUNT] = { "look", "colors", "keys", "stages", "system" };
@@ -9426,7 +9444,7 @@ finally {
     }
 
     void AfterflowOverlay::handleSoundTap(CCPoint const& point) {
-        if (soundCloseRect().containsPoint(point) || !soundCardRect().containsPoint(point)) {
+        if (soundCloseHit().containsPoint(point) || !soundCardRect().containsPoint(point)) {
             dismissSoundLayer();
             return;
         }
@@ -11307,7 +11325,7 @@ finally {
 
         if (m_creditsLayer) {
             CCPoint deckPoint = m_deck->convertToNodeSpace(touch->getLocation());
-            if (creditsCloseRect().containsPoint(deckPoint) || !creditsCardRect().containsPoint(deckPoint)) {
+            if (creditsCloseHit().containsPoint(deckPoint) || !creditsCardRect().containsPoint(deckPoint)) {
                 closeCreditsLayer();
             }
             return;
@@ -11319,7 +11337,7 @@ finally {
             bool const moved = m_logViewDragMoved;
             m_logViewDragging = false;
             m_logViewDragMoved = false;
-            if (logViewCloseRect().containsPoint(deckPoint) || !logViewCardRect().containsPoint(deckPoint)) {
+            if (logViewCloseHit().containsPoint(deckPoint) || !logViewCardRect().containsPoint(deckPoint)) {
                 closeLogLayer();
             }
             else if (wasDragging && !moved) {
@@ -15124,6 +15142,9 @@ $on_mod(Loaded) {
     if (!isMobileHost()) {
         runGuarded("cycle watcher", [] { startCycleWatcher(); });
     }
+    fps::setReporter([](std::string const& text) {
+        say("{}", text);
+    });
     runGuarded("keybinds", [] { setupKeybinds(); });
     runGuarded("stage keybinds", [] { setupStageKeybinds(); });
     runGuarded("extra keybinds", [] { setupExtraKeybinds(); });
@@ -15414,13 +15435,14 @@ class $modify(BufPlayLayer, PlayLayer) {
         state.wasAutoReleased = false;
         forgetPress();
         resetPending();
-        fps::prepare();
+        simple::resetCache();
         scheduleAfterflowOverlay(this);
         return true;
     }
 
     void onQuit() {
         fps::release();
+        simple::resetCache();
         resetPending();
         dropGhosts();
         PlayLayer::onQuit();
@@ -15443,7 +15465,9 @@ class $modify(BufPlayLayer, PlayLayer) {
     }
 
     void pauseGame(bool isUnfocused) {
-        fps::release();
+        if (isUnfocused) {
+            fps::markStale();
+        }
         resetPending();
         state.rapidInputTicks = 0;
         state.ticksSinceInput = 999;

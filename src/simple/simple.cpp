@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <unordered_map>
 
 using namespace geode::prelude;
 
@@ -26,10 +27,18 @@ constexpr char const* KEYS[OPT_COUNT] = {
 constexpr uint32_t RELOAD_MASK = 0x7F;
 constexpr float CULL_MARGIN = 260.f;
 constexpr float PLAYER_REACH = 110.f;
+constexpr uint32_t VERDICT_INTERVAL = 4;
+constexpr size_t VERDICT_LIMIT = 2048;
 
 struct HiddenState {
     bool trail = false;
     bool wave = false;
+};
+
+struct Verdict {
+    uint32_t frame = 0;
+    ParticleKind kind = ParticleKind::Level;
+    bool offscreen = false;
 };
 
 struct Cache {
@@ -38,6 +47,7 @@ struct Cache {
     bool options[OPT_COUNT] = {};
     uint32_t counter = 0;
     HiddenState hidden[2];
+    std::unordered_map<CCParticleSystem const*, Verdict> verdicts;
 };
 
 Cache g;
@@ -236,6 +246,48 @@ bool hidesParticle(ParticleKind kind) {
         case ParticleKind::Effect: return active(Opt::EffectParticles);
         default: return active(Opt::LevelParticles);
     }
+}
+
+void resetCache() {
+    g.verdicts.clear();
+}
+
+bool suppress(CCParticleSystem* system) {
+    if (!system) {
+        return false;
+    }
+    bool const hideKinds = active(Opt::PlayerParticles)
+        || active(Opt::EffectParticles)
+        || active(Opt::LevelParticles);
+    bool const cull = active(Opt::Culling);
+    if (!hideKinds && !cull) {
+        return false;
+    }
+    auto* director = CCDirector::sharedDirector();
+    uint32_t const frame = director ? static_cast<uint32_t>(director->getTotalFrames()) + 1u : 1u;
+    if (g.verdicts.size() > VERDICT_LIMIT) {
+        g.verdicts.clear();
+    }
+    auto& verdict = g.verdicts[system];
+    if (verdict.frame == 0 || frame - verdict.frame >= VERDICT_INTERVAL) {
+        verdict.frame = frame;
+        verdict.kind = hideKinds ? classify(system) : ParticleKind::Level;
+        if (cull) {
+            auto const variance = system->getPosVar();
+            float const extra = std::max(std::abs(variance.x), std::abs(variance.y));
+            verdict.offscreen = offscreen(system, extra);
+        }
+        else {
+            verdict.offscreen = false;
+        }
+    }
+    if (hideKinds && hidesParticle(verdict.kind)) {
+        if (verdict.kind != ParticleKind::Player && system->isActive()) {
+            system->stopSystem();
+        }
+        return true;
+    }
+    return cull && verdict.offscreen;
 }
 
 }

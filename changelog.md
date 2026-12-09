@@ -1,3 +1,15 @@
+# 4.0.6-alpha
+
+- Fix: the crash when leaving a level (Scudo "corrupted chunk header") and most black screens. The fps module called the engine state reset in the middle of drawing the scene, which freed the matrix stacks and left the draw loop popping from an empty stack. That corrupted the heap and blanked the projection. The reset is gone, the quad is now drawn with explicit shader, texture and blend binds, and the array buffer is unbound first.
+- Fix: black screens when starting a level, finishing it, pausing or quitting. The window framebuffer and viewport are no longer captured while the level is still loading, they are only read at the top of a real frame and are ignored if the viewport is invalid.
+- Fix: the pause button, the level complete screen and the exit button no longer depend on releasing the render target inside the pause or quit hooks. The pass shuts itself down on the next frame when a menu is open.
+- Fix: the lag when a level starts. The render target is no longer built during level init, and the mod settings it reads every frame are cached and refreshed twice a second instead of being looked up by name each time.
+- Change: render errors no longer end in a black screen. A failed shader, a lost or incomplete render target is written to the activity log of the panel, and after 3 errors the lower resolution pass turns itself off for the session so the game keeps drawing at full resolution. Changing the resolution, the render mode or msaa in the fps tab arms it again.
+- Fix: the close buttons (x) of credits, preferences, click sounds and the activity log are easier to hit, their touch area is now 12 units larger on every side.
+- Performance: simple mode no longer classifies and culls every particle system on every frame. The result is cached for a few frames per system and cleared when a level starts or ends.
+- Performance: the performance protection setting is no longer read on every physics step.
+- Update: version number raised to 4.0.6-alpha in the mod, the readme and the update check.
+
 # 4.0.5-beta
 
 - Fix: the stutter of about a second when a level starts is gone. The render target, the shader and the multisample buffer are now built while the level loads instead of on the first frame you play.
