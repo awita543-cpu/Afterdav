@@ -6485,6 +6485,7 @@ finally {
             setVisible(shown);
             resetGesture();
             unschedule(schedule_selector(AfterflowMini::glassTick));
+            unschedule(schedule_selector(AfterflowMini::fpsTick));
             if (!shown) {
                 return;
             }
@@ -6492,7 +6493,8 @@ finally {
             loadGeometry();
             rebuild();
             refreshBackdrop();
-            schedule(schedule_selector(AfterflowMini::glassTick), 0.4f);
+            schedule(schedule_selector(AfterflowMini::glassTick), 0.5f);
+            schedule(schedule_selector(AfterflowMini::fpsTick), 0.5f);
         }
 
         void refresh() {
@@ -6508,6 +6510,7 @@ finally {
         void onExit() override {
             resetGesture();
             unschedule(schedule_selector(AfterflowMini::glassTick));
+            unschedule(schedule_selector(AfterflowMini::fpsTick));
             CCLayer::onExit();
         }
 
@@ -6631,6 +6634,8 @@ finally {
             OpacityUp,
             Language,
             More,
+            FpsPage,
+            Module,
         };
 
         enum class Look {
@@ -6657,6 +6662,7 @@ finally {
         enum class Page {
             Modes,
             Settings,
+            Fps,
         };
 
         struct Item {
@@ -6695,6 +6701,67 @@ finally {
         int m_touchB = -1;
         int m_pressedItem = -1;
         bool m_shown = false;
+        CCLabelBMFont* m_fpsLabel = nullptr;
+        int m_fpsShown = -1;
+
+        static constexpr int MODULE_COUNT = 10;
+
+        static bool inGame() {
+            auto* manager = GameManager::get();
+            return manager && manager->m_playLayer;
+        }
+
+        static char const* moduleName(int index) {
+            static char const* const names[MODULE_COUNT] = {
+                "DRAW LESS", "LITE", "BUDGET", "THIN FX", "FREEZE", "CLEAN", "TEX 16", "COOL", "BUFFER 16", "DYN RES"
+            };
+            return names[index];
+        }
+
+        static bool moduleOn(int index) {
+            switch (index) {
+                case 0: return afterflow::simple::masterOn();
+                case 1: return afterflow::turbo::liteOn();
+                case 2: return afterflow::turbo::budgetOn();
+                case 3: return afterflow::extra::thinOn();
+                case 4: return afterflow::extra::freezeOn();
+                case 5: return afterflow::extra::cleanOn();
+                case 6: return afterflow::phone::texturesOn();
+                case 7: return afterflow::phone::coolOn();
+                case 8: return afterflow::phone::bufferOn();
+                case 9: return afterflow::fps::dynamicResolution();
+                default: return false;
+            }
+        }
+
+        static void toggleModule(int index) {
+            bool const next = !moduleOn(index);
+            switch (index) {
+                case 0: afterflow::simple::setMaster(next); break;
+                case 1: afterflow::turbo::setLite(next); break;
+                case 2: afterflow::turbo::setBudget(next); break;
+                case 3: afterflow::extra::setThin(next); break;
+                case 4: afterflow::extra::setFreeze(next); break;
+                case 5: afterflow::extra::setClean(next); break;
+                case 6: afterflow::phone::setTextures(next); break;
+                case 7: afterflow::phone::setCool(next); break;
+                case 8: afterflow::phone::setBuffer(next); break;
+                case 9: afterflow::fps::setDynamicResolution(next); break;
+                default: break;
+            }
+        }
+
+        void fpsTick(float) {
+            if (!m_fpsLabel || !m_shown) {
+                return;
+            }
+            int const value = afterflow::turbo::fpsNow();
+            if (value == m_fpsShown) {
+                return;
+            }
+            m_fpsShown = value;
+            m_fpsLabel->setString(fmt::format("{} FPS", value).c_str());
+        }
 
         static float distance(CCPoint const& a, CCPoint const& b) {
             float const dx = a.x - b.x;
@@ -6909,27 +6976,27 @@ finally {
         }
 
         void glassTick(float) {
-            refresh();
-            if (!m_shown || !getUIGlass() || m_gesture != Gesture::None) {
-                return;
+            if (m_gesture == Gesture::None) {
+                refresh();
             }
-            auto* manager = GameManager::get();
-            if (manager && manager->m_playLayer) {
-                return;
-            }
-            glass::captureBackdrop(this);
         }
 
         std::string signature() const {
             ccColor3B const primary = getUIPrimaryColor();
             ccColor3B const surface = getUISurfaceColor();
             ccColor3B const text = getUITextColor();
+            int modules = inGame() ? 1 : 0;
+            if (m_page == Page::Fps) {
+                for (int index = 0; index < MODULE_COUNT; ++index) {
+                    modules |= moduleOn(index) ? (2 << index) : 0;
+                }
+            }
             return fmt::format(
-                "{}|{}|{}|{}|{}|{}|{}|{}|{:.2f}|{}|{:.2f}|{}|{:02x}{:02x}{:02x}|{:02x}{:02x}{:02x}|{:02x}{:02x}{:02x}",
+                "{}|{}|{}|{}|{}|{}|{}|{}|{:.2f}|{}|{:.2f}|{}|{:02x}{:02x}{:02x}|{:02x}{:02x}{:02x}|{:02x}{:02x}{:02x}|{}",
                 state.stageIndex, stageTotalCount(), state.isEnabled, state.orbBufferEnabled,
                 Mod::get()->getSettingValue<bool>("spam-enabled"), static_cast<int>(m_page), miniStyleIndex(),
                 uiSpanish(), miniOpacity(), getUIGlow(), getUIFontScale(), miniLite(),
-                primary.r, primary.g, primary.b, surface.r, surface.g, surface.b, text.r, text.g, text.b
+                primary.r, primary.g, primary.b, surface.r, surface.g, surface.b, text.r, text.g, text.b, modules
             );
         }
 
@@ -6968,7 +7035,7 @@ finally {
 
             float const innerWidth = width - MINI_PAD * 2.f;
 
-            if (!settingsPage) {
+            if (m_page == Page::Modes) {
                 int const total = stageTotalCount();
                 int const rows = (total + MINI_COLUMNS - 1) / MINI_COLUMNS;
                 float const cellWidth = (innerWidth - MINI_GAP * static_cast<float>(MINI_COLUMNS - 1)) / static_cast<float>(MINI_COLUMNS);
@@ -6988,7 +7055,7 @@ finally {
                 }
                 cursor += static_cast<float>(rows) * (MINI_CELL_H + MINI_GAP) + 3.f;
 
-                float const half = (innerWidth - MINI_GAP) * 0.5f;
+                float const half = (innerWidth - MINI_GAP * 2.f) / 3.f;
                 Item orb;
                 orb.hit = Hit::Orb;
                 orb.look = Look::Toggle;
@@ -7006,6 +7073,14 @@ finally {
                 spam.text = "SPAM";
                 spam.on = Mod::get()->getSettingValue<bool>("spam-enabled");
                 push(spam);
+
+                Item boost;
+                boost.hit = Hit::FpsPage;
+                boost.look = Look::Button;
+                boost.top = cursor;
+                boost.rect = CCRect(MINI_PAD + (half + MINI_GAP) * 2.f, 0.f, half, MINI_CELL_H);
+                boost.text = "FPS";
+                push(boost);
                 cursor += MINI_CELL_H + 8.f;
 
                 Item caption;
@@ -7017,6 +7092,30 @@ finally {
                 caption.warn = !state.isEnabled;
                 push(caption);
                 cursor += 14.f;
+            }
+            else if (m_page == Page::Fps) {
+                float const half = (innerWidth - MINI_GAP) * 0.5f;
+                for (int index = 0; index < MODULE_COUNT; ++index) {
+                    Item module;
+                    module.hit = Hit::Module;
+                    module.look = Look::Toggle;
+                    module.index = index;
+                    module.top = cursor + static_cast<float>(index / 2) * (MINI_CELL_H + MINI_GAP);
+                    module.rect = CCRect(MINI_PAD + static_cast<float>(index % 2) * (half + MINI_GAP), 0.f, half, MINI_CELL_H);
+                    module.text = moduleName(index);
+                    module.on = moduleOn(index);
+                    push(module);
+                }
+                cursor += static_cast<float>((MODULE_COUNT + 1) / 2) * (MINI_CELL_H + MINI_GAP);
+
+                Item back;
+                back.hit = Hit::FpsPage;
+                back.look = Look::Button;
+                back.top = cursor;
+                back.rect = CCRect(MINI_PAD, 0.f, innerWidth, MINI_CELL_H);
+                back.text = tr2("back", "volver");
+                push(back);
+                cursor += MINI_CELL_H + 4.f;
             }
             else {
                 int const styleNow = miniStyleIndex();
@@ -7180,7 +7279,7 @@ finally {
                 return std::clamp(static_cast<int>(static_cast<float>(alpha) * op), 0, 255);
             };
             ccColor4F const none = color4(0, 0, 0, 0);
-            bool const lite = miniLite();
+            bool const lite = miniLite() || inGame();
             int style = miniStyleIndex();
             if (lite && style == 1) {
                 style = 0;
@@ -7332,6 +7431,11 @@ finally {
                 return;
             }
             m_content->removeAllChildrenWithCleanup(true);
+            m_fpsShown = afterflow::turbo::fpsNow();
+            m_fpsLabel = addLabel(
+                fmt::format("{} FPS", m_fpsShown), false, 0.5f, onSurfaceStrong(),
+                CCPoint(MINI_PAD, 9.f), true, 90.f
+            );
             float const headerY = m_height - MINI_HEADER * 0.5f;
             if (auto* mark = makeLogoMark(17.f)) {
                 mark->setPosition(CCPoint(MINI_PAD + 9.f, headerY));
@@ -7340,7 +7444,7 @@ finally {
             }
             std::string title = m_page == Page::Settings
                 ? tr2("settings", "ajustes")
-                : miniUpper(stageLabelAt(state.stageIndex));
+                : (m_page == Page::Fps ? std::string("FPS") : miniUpper(stageLabelAt(state.stageIndex)));
             addLabel(
                 title, true, 0.5f,
                 (m_page == Page::Modes && !state.isEnabled) ? warningColor() : onSurfaceStrong(),
@@ -7420,9 +7524,20 @@ finally {
                     break;
                 case Hit::Gear:
                     playUiSound("afterflow-ui-tab.wav");
-                    m_page = m_page == Page::Modes ? Page::Settings : Page::Modes;
+                    m_page = m_page == Page::Settings ? Page::Modes : Page::Settings;
                     rebuild();
                     refreshBackdrop();
+                    break;
+                case Hit::FpsPage:
+                    playUiSound("afterflow-ui-tab.wav");
+                    m_page = m_page == Page::Fps ? Page::Modes : Page::Fps;
+                    rebuild();
+                    refreshBackdrop();
+                    break;
+                case Hit::Module:
+                    playUiSound("afterflow-ui-tap.wav");
+                    toggleModule(index);
+                    rebuild();
                     break;
                 case Hit::Expand: {
                     Ref<AfterflowOverlay> owner = m_owner;

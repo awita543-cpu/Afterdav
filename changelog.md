@@ -1,3 +1,10 @@
+# 4.1.8-alpha
+
+- New: FPS counter in the mini mode.
+- New: FPS page in the mini mode with quick switches for draw less, lite, particle budget, thin fx, offscreen freeze, auto clean, 16 bit textures, cool mode, 16 bit buffer and dynamic resolution.
+- Change: the mini mode is lighter. During a level it draws without glow, shadow or glass, and it no longer recaptures the glass background on a timer.
+- Update: version number raised to 4.1.8-alpha.
+
 # 4.1.7-alpha
 
 - Fix: a new click is no longer held back behind an older delayed click. If the old press is still waiting a long time and you click again, the new click takes its place.
