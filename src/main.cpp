@@ -3495,6 +3495,7 @@ finally {
         return static_cast<int>(Mod::get()->getSettingValue<int64_t>(key));
     }
 
+    constexpr int PANEL_TOUCH_PRIORITY = -2500;
     constexpr float SIDEBAR_WIDTH = 156.f;
     constexpr float DECK_WIDTH = 860.f + SIDEBAR_WIDTH;
     constexpr float DECK_HEIGHT = 460.f;
@@ -7664,7 +7665,7 @@ finally {
         setAnchorPoint(CCPoint(0.f, 0.f));
         setPosition(CCPoint(0.f, 0.f));
         setTouchMode(kCCTouchesOneByOne);
-        setTouchPriority(-1000);
+        setTouchPriority(PANEL_TOUCH_PRIORITY);
         setTouchEnabled(isMobileHost());
 
         m_scrim = CCLayerColor::create(ccc4(0, 0, 0, 255), winSize.width, winSize.height);
@@ -11588,7 +11589,7 @@ finally {
     }
 
     void AfterflowOverlay::registerWithTouchDispatcher() {
-        CCDirector::get()->getTouchDispatcher()->addTargetedDelegate(this, -1000, true);
+        CCDirector::get()->getTouchDispatcher()->addTargetedDelegate(this, PANEL_TOUCH_PRIORITY, true);
     }
 
     bool AfterflowOverlay::handleScrollWheel(float y) {

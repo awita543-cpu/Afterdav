@@ -1,3 +1,12 @@
+# 4.0.1
+
+Hotfix for 4.0.0. It does not change how the assist, the interface, the fps tools or the resolution behave; it fixes the release and the version information.
+
+- Fix: the project version in the build files said 4.1.6 while the mod said 4.0.0. Every file now reports the same version.
+- Fix: the manual release workflow suggested a very old default version (2.29.0). It now suggests the current one.
+- Check: every setting used by the code exists in the mod settings, every resource listed in the mod exists, and the delay ladder and spam tests pass (delays 1 up to 380 ticks, trigger cps 3 to 50, resolution 20 to 100, dynamic floor 30 to 90).
+- Update: version number is now 4.0.1.
+
 # 4.0.0
 
 First stable release of AfterDav 4.0. It brings together everything from the 4.0 and 4.1 alphas and betas and the 3.0 betas.
@@ -21,6 +30,7 @@ First stable release of AfterDav 4.0. It brings together everything from the 4.0
 - Fix: the stretched interface. The panel now scales evenly in width and height, so the theme colors are real circles again and nothing looks squashed or tall.
 - Fix: the panel is bigger on every screen, using almost all the width and height available without stretching.
 - Fix: the fps pages (extra, boost, simple and spam) no longer overflow their rows when the text size is set high. The panel is now taller instead of stretched, with taller rows and buttons, bigger side tabs, and text that always stays inside its row up to 200%.
+- Fix: while the panel is open, taps and clicks can no longer reach the menus, levels and buttons behind it. The panel now takes touches before everything else in the game.
 - Fix: the letters in the settings page are larger and easier to read, and text still shrinks to fit inside its button.
 - Fix: a missing font could leave a label empty and crash the panel. Labels now fall back to the default font.
 - Fix: the spam assist no longer reads an invalid time window when the trigger cps is above 31.
