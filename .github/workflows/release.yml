@@ -31,7 +31,7 @@ jobs:
       matrix:
         config:
           - name: Windows
-            os: windows-latest
+            os: self-hosted
             id: win
           - name: macOS
             os: macos-latest
@@ -92,7 +92,7 @@ jobs:
       matrix:
         config:
           - name: Windows
-            os: windows-latest
+            os: self-hosted
             id: win
           - name: macOS
             os: macos-latest
