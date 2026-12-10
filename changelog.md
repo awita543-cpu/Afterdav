@@ -20,6 +20,7 @@ First stable release of AfterDav 4.0. It brings together everything from the 4.0
 - Fix: the prediction sees the 2.2 modifier blocks (such as the head collision and flip blocks) and no longer treats a safe ceiling touch as a death. Speed portals work again in practice and normal mode.
 - Fix: the stretched interface. The panel now scales evenly in width and height, so the theme colors are real circles again and nothing looks squashed or tall.
 - Fix: the panel is bigger on every screen, using almost all the width and height available without stretching.
+- Fix: the fps pages (extra, boost, simple and spam) no longer overflow their rows when the text size is set high. The panel is now taller instead of stretched, with taller rows and buttons, bigger side tabs, and text that always stays inside its row up to 200%.
 - Fix: the letters in the settings page are larger and easier to read, and text still shrinks to fit inside its button.
 - Fix: a missing font could leave a label empty and crash the panel. Labels now fall back to the default font.
 - Fix: the spam assist no longer reads an invalid time window when the trigger cps is above 31.

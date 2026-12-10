@@ -3498,7 +3498,8 @@ finally {
     constexpr float SIDEBAR_WIDTH = 156.f;
     constexpr float DECK_WIDTH = 860.f + SIDEBAR_WIDTH;
     constexpr float DECK_HEIGHT = 460.f;
-    constexpr float DECK_BOTTOM = 14.f;
+    constexpr float DECK_EXTRA = 84.f;
+    constexpr float DECK_BOTTOM = 14.f - DECK_EXTRA;
     constexpr float DECK_VIEW_HEIGHT = DECK_HEIGHT - DECK_BOTTOM;
     constexpr float DECK_RADIUS = 17.f;
     constexpr float MARGIN = 24.f;
@@ -3514,15 +3515,15 @@ finally {
     constexpr float SIDEBAR_CARD_TOP = 404.f;
     constexpr float TAB_ITEM_X = MARGIN + 6.f;
     constexpr float TAB_ITEM_W = SIDEBAR_CARD_W - 12.f;
-    constexpr float TAB_ITEM_H = 33.f;
-    constexpr float TAB_PITCH = 38.f;
+    constexpr float TAB_ITEM_H = 42.f;
+    constexpr float TAB_PITCH = 50.f;
     constexpr float TAB_TOP = SIDEBAR_CARD_TOP - 12.f;
     constexpr float TAB_LABEL_SCALE = 0.5f;
     constexpr float TAB_DRAG_SLOP = 9.f;
     constexpr float TAB_IND_WIDTH = 104.f;
 
     constexpr float CARD_TOP = 350.f;
-    constexpr float CARD_BOTTOM = 60.f;
+    constexpr float CARD_BOTTOM = 60.f - DECK_EXTRA;
     constexpr float CARD_HEIGHT = CARD_TOP - CARD_BOTTOM;
     constexpr float CARD_RADIUS = 13.f;
 
@@ -3556,10 +3557,10 @@ finally {
     constexpr float STAGE_CELL_HEIGHT = 28.f;
     constexpr float STAGE_LABEL_Y = STAGE_TRACK_Y + STAGE_TRACK_HEIGHT * 0.5f;
 
-    constexpr float STAGE_TIMING_ALL_Y = 184.f;
-    constexpr float STAGE_TIMING_WAVE_Y = 150.f;
-    constexpr float STAGE_TIMING_ORB_Y = 112.f;
-    constexpr float STAGE_HINT_Y = 70.f;
+    constexpr float STAGE_TIMING_ALL_Y = 172.f;
+    constexpr float STAGE_TIMING_WAVE_Y = 130.f;
+    constexpr float STAGE_TIMING_ORB_Y = 86.f;
+    constexpr float STAGE_HINT_Y = 34.f;
     constexpr float STAGE_BAR_X = CONTENT_X + 406.f;
     constexpr float STAGE_BAR_WIDTH = CONTENT_RIGHT - 22.f - STAGE_BAR_X;
 
@@ -3633,7 +3634,7 @@ finally {
     constexpr float SWATCH_Y = 284.f;
     constexpr float THEME_LABEL_Y = 312.f;
     constexpr float SETTINGS_DIVIDER_TOP = 218.f;
-    constexpr float SETTINGS_DIVIDER_BOTTOM = 119.f;
+    constexpr float SETTINGS_DIVIDER_BOTTOM = 80.f;
 
     constexpr float CREDITS_CARD_WIDTH = 452.f;
     constexpr float CREDITS_CARD_HEIGHT = 442.f;
@@ -3642,7 +3643,7 @@ finally {
     constexpr float SOUND_VOLUME_STEP = 0.05f;
     constexpr int SOUND_COLUMNS = 5;
     constexpr int SOUND_BAR_SLICES = 48;
-    constexpr float SETTINGS_ROW_Y[2] = { 192.f, 144.f };
+    constexpr float SETTINGS_ROW_Y[2] = { 176.f, 116.f };
     constexpr float SETTINGS_NAME_SCALE = 0.40f;
     constexpr float SETTINGS_VALUE_SCALE = 0.40f;
     constexpr float SETTINGS_STEP_SCALE = 0.40f;
@@ -3660,7 +3661,7 @@ finally {
         CONTENT_X + (CONTENT_WIDTH - MODE_ICON_STEP * static_cast<float>(MODE_ICON_COUNT)) * 0.5f;
     constexpr float MODE_ICON_Y = 240.f;
 
-    constexpr float CONFIG_BUTTON_Y = 100.f;
+    constexpr float CONFIG_BUTTON_Y = 56.f;
     constexpr float CONFIG_BUTTON_WIDTH = 120.f;
     constexpr float CONFIG_BUTTON_HEIGHT = 34.f;
     constexpr float CONFIG_BUTTON_X = CONTENT_X + 16.f;
@@ -3671,9 +3672,9 @@ finally {
     constexpr float CHIP_WIDTH = 118.f;
     constexpr float CHIP_HEIGHT = 30.f;
     constexpr float CHIP_GAP = 3.f;
-    constexpr float CHIP_Y = 22.f;
+    constexpr float CHIP_Y = 22.f - DECK_EXTRA;
     constexpr float CHIP_X = CONTENT_X;
-    constexpr float TERMINAL_Y = 22.f;
+    constexpr float TERMINAL_Y = 22.f - DECK_EXTRA;
     constexpr float TERMINAL_WIDTH = 118.f;
     constexpr float TERMINAL_HEIGHT = 30.f;
     constexpr float TERMINAL_X = CONTENT_RIGHT - TERMINAL_WIDTH;
@@ -4880,8 +4881,8 @@ finally {
     constexpr float SPAM_STEP_Y = 240.f;
     constexpr float SPAM_STEP_H = 32.f;
     constexpr float SPAM_HINT_Y = 226.f;
-    constexpr float SPAM_TILE_H = 64.f;
-    constexpr float SPAM_TILE_Y[2] = { 148.f, 80.f };
+    constexpr float SPAM_TILE_H = 84.f;
+    constexpr float SPAM_TILE_Y[2] = { 126.f, 28.f };
 
     float spamColX(int column) {
         return SPAM_INNER_X + static_cast<float>(column) * (SPAM_COL_W + SPAM_COL_GAP);
@@ -4902,21 +4903,21 @@ finally {
     constexpr int FPS_PRESET_COUNT = 8;
     constexpr int FPS_PRESETS[FPS_PRESET_COUNT] = { 20, 30, 40, 50, 60, 70, 80, 100 };
     constexpr float FPS_DESC_Y = 269.f;
-    constexpr float FPS_RES_Y = 204.f;
-    constexpr float FPS_RES_H = 32.f;
-    constexpr float FPS_PRESET_ROW0_Y = 164.f;
-    constexpr float FPS_PRESET_ROW1_Y = 126.f;
-    constexpr float FPS_PRESET_H = 30.f;
-    constexpr float FPS_HINT_Y = 107.f;
-    constexpr float FPS_TIP_Y = 115.f;
-    constexpr float FPS_SWITCH_Y = 82.f;
-    constexpr float FPS_SWITCH_H = 24.f;
+    constexpr float FPS_RES_Y = 192.f;
+    constexpr float FPS_RES_H = 40.f;
+    constexpr float FPS_PRESET_ROW0_Y = 136.f;
+    constexpr float FPS_PRESET_ROW1_Y = 84.f;
+    constexpr float FPS_PRESET_H = 40.f;
+    constexpr float FPS_HINT_Y = 58.f;
+    constexpr float FPS_TIP_Y = 68.f;
+    constexpr float FPS_SWITCH_Y = -10.f;
+    constexpr float FPS_SWITCH_H = 36.f;
     constexpr int SIMPLE_OPT_COUNT = afterflow::simple::OPT_COUNT;
-    constexpr float SIMPLE_TOP_Y = 284.f;
-    constexpr float SIMPLE_TOP_H = 30.f;
-    constexpr float SIMPLE_ROW_Y[3] = { 242.f, 208.f, 174.f };
-    constexpr float SIMPLE_ROW_H = 30.f;
-    constexpr float SIMPLE_INFO_Y[3] = { 158.f, 140.f, 122.f };
+    constexpr float SIMPLE_TOP_Y = 280.f;
+    constexpr float SIMPLE_TOP_H = 38.f;
+    constexpr float SIMPLE_ROW_Y[3] = { 232.f, 186.f, 140.f };
+    constexpr float SIMPLE_ROW_H = 40.f;
+    constexpr float SIMPLE_INFO_Y[3] = { 112.f, 86.f, 60.f };
 
     CCRect fpsChipRect(int index) { return spamChipRect(index); }
     CCRect fpsResRect() { return CCRect(spamColX(0), FPS_RES_Y, SPAM_COL_W * 2.f + SPAM_COL_GAP, FPS_RES_H); }
@@ -4926,8 +4927,8 @@ finally {
     }
     constexpr int FPS_PAGE_COUNT = 4;
     constexpr int BOOST_TILE_COUNT = 11;
-    constexpr float BOOST_ROW_Y[4] = { 284.f, 242.f, 208.f, 174.f };
-    constexpr float BOOST_ROW_H = 30.f;
+    constexpr float BOOST_ROW_Y[4] = { 280.f, 230.f, 180.f, 130.f };
+    constexpr float BOOST_ROW_H = 40.f;
     constexpr int BOOST_ROW[BOOST_TILE_COUNT] = { 0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 3 };
     constexpr int BOOST_COL[BOOST_TILE_COUNT] = { 0, 2, 3, 0, 2, 3, 0, 2, 3, 0, 2 };
     constexpr int BOOST_SPAN[BOOST_TILE_COUNT] = { 2, 1, 1, 2, 1, 1, 2, 1, 1, 2, 2 };
@@ -4935,8 +4936,8 @@ finally {
     constexpr int BOOST_LIMITS[6] = { 4, 8, 16, 32, 64, 128 };
     constexpr int EXTRA_ROW_COUNT = 11;
     constexpr int EXTRA_TILE_COUNT = EXTRA_ROW_COUNT * 2;
-    constexpr float EXTRA_ROW_Y[EXTRA_ROW_COUNT] = { 296.f, 278.f, 260.f, 242.f, 224.f, 206.f, 188.f, 170.f, 152.f, 134.f, 116.f };
-    constexpr float EXTRA_ROW_H = 17.f;
+    constexpr float EXTRA_ROW_Y[EXTRA_ROW_COUNT] = { 306.f, 282.f, 258.f, 234.f, 210.f, 186.f, 162.f, 138.f, 114.f, 90.f, 66.f };
+    constexpr float EXTRA_ROW_H = 23.f;
     constexpr int EXTRA_MIN[EXTRA_ROW_COUNT] = { extra::THIN_MIN, extra::FREEZE_MIN, extra::CLEAN_MIN, fps::DYNAMIC_FLOOR_MIN, turbo::BUDGET_MIN, 0, phone::COOL_MIN, 0, 0, 0, 0 };
     constexpr int EXTRA_MAX[EXTRA_ROW_COUNT] = { extra::THIN_MAX, extra::FREEZE_MAX, extra::CLEAN_MAX, fps::DYNAMIC_FLOOR_MAX, turbo::BUDGET_MAX, 0, phone::COOL_MAX, 0, 0, 0, 0 };
     constexpr int EXTRA_STEP[EXTRA_ROW_COUNT] = { extra::THIN_STEP, extra::FREEZE_STEP, extra::CLEAN_STEP, fps::DYNAMIC_FLOOR_STEP, 2, 1, phone::COOL_STEP, 1, 1, 1, 1 };
@@ -5351,7 +5352,7 @@ finally {
             label->setScale(label->getScale() * maxWidth / width);
         }
     }
-    void spamSetText(CCLabelBMFont* label, std::string const& text, float baseScale, float maxWidth) {
+    void spamSetText(CCLabelBMFont* label, std::string const& text, float baseScale, float maxWidth, float maxHeight = 0.f) {
         if (!label) {
             return;
         }
@@ -5362,6 +5363,12 @@ finally {
         label->setString(shown.c_str());
         label->setScale(baseScale * getUIFontScale());
         fitLabelToWidth(label, maxWidth);
+        if (maxHeight > 0.f) {
+            float const height = label->getContentSize().height * label->getScale();
+            if (height > maxHeight && height > 0.f) {
+                label->setScale(label->getScale() * maxHeight / height);
+            }
+        }
     }
     CCNode* makeDeckButton(CCNode* parent, CCRect const& rect, std::string const& text, bool isFilled, bool useDisplayFont, float fontScale, bool isTinted = false) {
         auto* button = CCNode::create();
@@ -8604,7 +8611,7 @@ finally {
         }
         if (auto* label = makeLabel("-", false, 0.44f, faintTextColor())) {
             label->setAnchorPoint(CCPoint(0.f, 0.5f));
-            label->setPosition(CCPoint(SPAM_INNER_X + 2.f, 110.f));
+            label->setPosition(CCPoint(SPAM_INNER_X + 2.f, 44.f));
             m_extraPane->addChild(label, 2);
             m_extraInfoLabel = label;
         }
@@ -10535,13 +10542,13 @@ finally {
         values[7] = es ? "color 16 bits, sin dither" : "16 bit color, no dither";
         for (int row = 0; row < EXTRA_ROW_COUNT; ++row) {
             float const width = extraTileRect(row * 2).size.width - 12.f;
-            spamSetText(m_extraLabels[row * 2], names[row], 0.46f, width);
+            spamSetText(m_extraLabels[row * 2], names[row], 0.46f, width, EXTRA_ROW_H - 3.f);
             auto const track = extraTileRect(row * 2 + 1);
             if (m_extraLabels[row * 2 + 1]) {
                 bool const bar = EXTRA_MAX[row] > EXTRA_MIN[row];
-                m_extraLabels[row * 2 + 1]->setPosition(CCPoint(track.getMidX(), bar ? track.getMaxY() - 7.f : track.getMidY()));
+                m_extraLabels[row * 2 + 1]->setPosition(CCPoint(track.getMidX(), bar ? track.getMaxY() - 8.f : track.getMidY()));
             }
-            spamSetText(m_extraLabels[row * 2 + 1], values[row], 0.42f, width);
+            spamSetText(m_extraLabels[row * 2 + 1], values[row], 0.42f, width, EXTRA_MAX[row] > EXTRA_MIN[row] ? 14.f : EXTRA_ROW_H - 3.f);
         }
         std::string line;
         if (on[0] || on[1] || on[2]) {
@@ -10558,7 +10565,7 @@ finally {
             line = es ? "toca un módulo para activarlo y arrastra su barra para elegir el valor"
                       : "tap a module to turn it on and drag its bar to pick the value";
         }
-        spamSetText(m_extraInfoLabel, line, 0.44f, SPAM_INNER_W - 4.f);
+        spamSetText(m_extraInfoLabel, line, 0.44f, SPAM_INNER_W - 4.f, 22.f);
         if (m_fpsStatusLabel) {
             int const count = (on[0] ? 1 : 0) + (on[1] ? 1 : 0) + (on[2] ? 1 : 0) + (on[5] ? 1 : 0) + (on[6] ? 1 : 0) + (on[7] ? 1 : 0);
             spamSetText(m_fpsStatusLabel, count > 0 ? fmt::format("extra {}/6", count) : std::string(es ? "extra apagado" : "extra off"), 0.58f, 300.f);
