@@ -9,6 +9,8 @@
 #include "turbo/turbo.hpp"
 #include "turbo/extra.hpp"
 #include "turbo/phone.hpp"
+#include "turbo/boost.hpp"
+#include "versions/versions.hpp"
 #include <Geode/utils/general.hpp>
 #include <Geode/utils/async.hpp>
 #include <Geode/utils/cocos.hpp>
@@ -3506,13 +3508,13 @@ finally {
     constexpr float HEADER_Y = 428.f;
     constexpr float STATUS_HEIGHT = 28.f;
 
-    constexpr int TAB_COUNT = 6;
+    constexpr int TAB_COUNT = 7;
     constexpr float SIDEBAR_CARD_W = SIDEBAR_WIDTH - 12.f;
     constexpr float SIDEBAR_CARD_TOP = 404.f;
     constexpr float TAB_ITEM_X = MARGIN + 6.f;
     constexpr float TAB_ITEM_W = SIDEBAR_CARD_W - 12.f;
-    constexpr float TAB_ITEM_H = 38.f;
-    constexpr float TAB_PITCH = 44.f;
+    constexpr float TAB_ITEM_H = 33.f;
+    constexpr float TAB_PITCH = 38.f;
     constexpr float TAB_TOP = SIDEBAR_CARD_TOP - 12.f;
     constexpr float TAB_LABEL_SCALE = 0.5f;
     constexpr float TAB_DRAG_SLOP = 9.f;
@@ -3863,7 +3865,7 @@ finally {
             {"failed", "falló"}, {"font", "texto"}, {"glass", "cristal"}, {"glow", "brillo"}, {"go straight", "ir recto"},
             {"hold per click", "duración por clic"}, {"idle", "en espera"}, {"import", "importar"},
             {"key capture cancelled", "captura de tecla cancelada"}, {"key tap", "tocar tecla"}, {"key unbound", "tecla sin asignar"},
-            {"level", "nivel"}, {"log", "registro"}, {"match speed", "igualar velocidad"}, {"modes", "modos"}, {"next", "siguiente"},
+            {"level", "nivel"}, {"log", "registro"}, {"match speed", "igualar velocidad"}, {"modes", "modos"}, {"versions", "versiones"}, {"next", "siguiente"},
             {"no known keys found", "no se encontraron teclas"}, {"off", "no"}, {"on", "sí"}, {"orb buffer", "orb buffer"},
             {"panel", "panel"}, {"path", "ruta"}, {"player 1 click", "clic jugador 1"}, {"player 2 click", "clic jugador 2"},
             {"previous stage", "etapa anterior"}, {"quick start", "inicio rápido"},
@@ -4855,7 +4857,7 @@ finally {
     }
 
     char const* tabName(int index) {
-        static char const* names[TAB_COUNT] = { "log", "stage", "settings", "modes", "spam", "fps" };
+        static char const* names[TAB_COUNT] = { "log", "stage", "settings", "modes", "spam", "fps", "versions" };
         if (index < 0 || index >= TAB_COUNT) {
             return "";
         }
@@ -4927,13 +4929,13 @@ finally {
     constexpr int BOOST_SPAN[BOOST_TILE_COUNT] = { 2, 1, 1, 2, 1, 1, 2, 1, 1, 2, 2 };
     constexpr bool BOOST_INFO[BOOST_TILE_COUNT] = { false, false, false, false, false, true, false, false, true, false, true };
     constexpr int BOOST_LIMITS[6] = { 4, 8, 16, 32, 64, 128 };
-    constexpr int EXTRA_ROW_COUNT = 8;
+    constexpr int EXTRA_ROW_COUNT = 11;
     constexpr int EXTRA_TILE_COUNT = EXTRA_ROW_COUNT * 2;
-    constexpr float EXTRA_ROW_Y[EXTRA_ROW_COUNT] = { 292.f, 269.f, 246.f, 223.f, 200.f, 177.f, 154.f, 131.f };
-    constexpr float EXTRA_ROW_H = 21.f;
-    constexpr int EXTRA_MIN[EXTRA_ROW_COUNT] = { extra::THIN_MIN, extra::FREEZE_MIN, extra::CLEAN_MIN, fps::DYNAMIC_FLOOR_MIN, turbo::BUDGET_MIN, 0, phone::COOL_MIN, 0 };
-    constexpr int EXTRA_MAX[EXTRA_ROW_COUNT] = { extra::THIN_MAX, extra::FREEZE_MAX, extra::CLEAN_MAX, fps::DYNAMIC_FLOOR_MAX, turbo::BUDGET_MAX, 0, phone::COOL_MAX, 0 };
-    constexpr int EXTRA_STEP[EXTRA_ROW_COUNT] = { extra::THIN_STEP, extra::FREEZE_STEP, extra::CLEAN_STEP, fps::DYNAMIC_FLOOR_STEP, 2, 1, phone::COOL_STEP, 1 };
+    constexpr float EXTRA_ROW_Y[EXTRA_ROW_COUNT] = { 296.f, 278.f, 260.f, 242.f, 224.f, 206.f, 188.f, 170.f, 152.f, 134.f, 116.f };
+    constexpr float EXTRA_ROW_H = 17.f;
+    constexpr int EXTRA_MIN[EXTRA_ROW_COUNT] = { extra::THIN_MIN, extra::FREEZE_MIN, extra::CLEAN_MIN, fps::DYNAMIC_FLOOR_MIN, turbo::BUDGET_MIN, 0, phone::COOL_MIN, 0, 0, 0, 0 };
+    constexpr int EXTRA_MAX[EXTRA_ROW_COUNT] = { extra::THIN_MAX, extra::FREEZE_MAX, extra::CLEAN_MAX, fps::DYNAMIC_FLOOR_MAX, turbo::BUDGET_MAX, 0, phone::COOL_MAX, 0, 0, 0, 0 };
+    constexpr int EXTRA_STEP[EXTRA_ROW_COUNT] = { extra::THIN_STEP, extra::FREEZE_STEP, extra::CLEAN_STEP, fps::DYNAMIC_FLOOR_STEP, 2, 1, phone::COOL_STEP, 1, 1, 1, 1 };
     constexpr float EXTRA_TRACK_PAD = 12.f;
 
     CCRect extraTileRect(int index) {
@@ -4958,7 +4960,8 @@ finally {
             case 4: return turbo::budgetOn();
             case 5: return phone::texturesOn();
             case 6: return phone::coolOn();
-            default: return phone::bufferOn();
+            case 7: return phone::bufferOn();
+            default: return afterflow::boost::on(row - 8);
         }
     }
 
@@ -4971,7 +4974,8 @@ finally {
             case 4: turbo::setBudget(!turbo::budgetOn()); break;
             case 5: phone::setTextures(!phone::texturesOn()); break;
             case 6: phone::setCool(!phone::coolOn()); break;
-            default: phone::setBuffer(!phone::bufferOn()); break;
+            case 7: phone::setBuffer(!phone::bufferOn()); break;
+            default: afterflow::boost::toggle(row - 8); break;
         }
     }
 
@@ -6333,7 +6337,7 @@ finally {
         float m_logViewDragStartY = 0.f;
         float m_logViewDragBase = 0.f;
         int m_activeTab = 0;
-        int const m_tabOrder[TAB_COUNT] = { 1, 3, 4, 5, 0, 2 };
+        int const m_tabOrder[TAB_COUNT] = { 1, 3, 4, 5, 0, 2, 6 };
         int m_tabDragSlot = -1;
         bool m_tabDragActive = false;
         float m_tabDragStartY = 0.f;
@@ -6704,7 +6708,7 @@ finally {
         CCLabelBMFont* m_fpsLabel = nullptr;
         int m_fpsShown = -1;
 
-        static constexpr int MODULE_COUNT = 10;
+        static constexpr int MODULE_COUNT = 13;
 
         static bool inGame() {
             auto* manager = GameManager::get();
@@ -6713,7 +6717,7 @@ finally {
 
         static char const* moduleName(int index) {
             static char const* const names[MODULE_COUNT] = {
-                "DRAW LESS", "LITE", "BUDGET", "THIN FX", "FREEZE", "CLEAN", "TEX 16", "COOL", "BUFFER 16", "DYN RES"
+                "DRAW LESS", "LITE", "BUDGET", "THIN FX", "FREEZE", "CLEAN", "TEX 16", "COOL", "BUFFER 16", "DYN RES", "NO FX", "NO TRAIL", "NO BG"
             };
             return names[index];
         }
@@ -6730,7 +6734,7 @@ finally {
                 case 7: return afterflow::phone::coolOn();
                 case 8: return afterflow::phone::bufferOn();
                 case 9: return afterflow::fps::dynamicResolution();
-                default: return false;
+                default: return afterflow::boost::on(index - 10);
             }
         }
 
@@ -6747,7 +6751,7 @@ finally {
                 case 7: afterflow::phone::setCool(next); break;
                 case 8: afterflow::phone::setBuffer(next); break;
                 case 9: afterflow::fps::setDynamicResolution(next); break;
-                default: break;
+                default: afterflow::boost::toggle(index - 10); break;
             }
         }
 
@@ -8587,7 +8591,7 @@ finally {
         }
         if (auto* label = makeLabel("-", false, 0.44f, faintTextColor())) {
             label->setAnchorPoint(CCPoint(0.f, 0.5f));
-            label->setPosition(CCPoint(SPAM_INNER_X + 2.f, 119.f));
+            label->setPosition(CCPoint(SPAM_INNER_X + 2.f, 110.f));
             m_extraPane->addChild(label, 2);
             m_extraInfoLabel = label;
         }
@@ -10319,7 +10323,8 @@ finally {
         int const boostCount = (fps::extrapolation() ? 1 : 0) + (fps::dynamicResolution() ? 1 : 0)
             + (turbo::budgetOn() ? 1 : 0) + (turbo::liteOn() ? 1 : 0);
         int const extraCount = (extra::thinOn() ? 1 : 0) + (extra::freezeOn() ? 1 : 0) + (extra::cleanOn() ? 1 : 0)
-            + (phone::texturesOn() ? 1 : 0) + (phone::coolOn() ? 1 : 0) + (phone::bufferOn() ? 1 : 0);
+            + (phone::texturesOn() ? 1 : 0) + (phone::coolOn() ? 1 : 0) + (phone::bufferOn() ? 1 : 0)
+            + (afterflow::boost::on(0) ? 1 : 0) + (afterflow::boost::on(1) ? 1 : 0) + (afterflow::boost::on(2) ? 1 : 0);
         std::string const signature = fmt::format("{}|{}|{}|{}|{}", m_fpsPage, master, es, boostCount, extraCount);
         bool const redraw = signature != m_fpsSwitchSignature;
         if (redraw) {
@@ -10341,7 +10346,7 @@ finally {
             : (master ? "simple mode: on" : "simple mode: off");
         spamSetText(m_fpsSwitchLabels[1], simpleText, 0.54f, switchWidth);
         spamSetText(m_fpsSwitchLabels[2], fmt::format("boost: {}/4", boostCount), 0.54f, switchWidth);
-        spamSetText(m_fpsSwitchLabels[3], fmt::format("extra: {}/6", extraCount), 0.54f, switchWidth);
+        spamSetText(m_fpsSwitchLabels[3], fmt::format("extra: {}/9", extraCount), 0.54f, switchWidth);
     }
 
     void AfterflowOverlay::refreshSimple() {
@@ -10496,7 +10501,13 @@ finally {
         names[5] = std::string(es ? "texturas 16 bits: " : "16 bit textures: ") + onOff(on[5]);
         names[6] = std::string(es ? "modo frío: " : "cool mode: ") + onOff(on[6]);
         names[7] = std::string(es ? "buffer ligero: " : "light buffer: ") + onOff(on[7]);
+        names[8] = std::string(es ? "sin partículas: " : "no particles: ") + onOff(on[8]);
+        names[9] = std::string(es ? "sin estelas: " : "no trails: ") + onOff(on[9]);
+        names[10] = std::string(es ? "sin fondo: " : "no background: ") + onOff(on[10]);
         std::string values[EXTRA_ROW_COUNT];
+        values[8] = es ? "solo dentro del nivel" : "only inside levels";
+        values[9] = es ? "oculta las estelas" : "hides motion trails";
+        values[10] = es ? "oculta el fondo del nivel" : "hides the level background";
         values[0] = fmt::format("{} {}%", es ? "se mantiene" : "kept", value[0]);
         values[1] = fmt::format("{} {}", es ? "distancia" : "distance", value[1]);
         values[2] = fmt::format("{} {} s", es ? "espera" : "delay", value[2]);
@@ -13019,6 +13030,14 @@ finally {
 
         if (target == HitTarget::Tab) {
             if (m_pressedStageSlot >= 0 && m_pressedStageSlot < TAB_COUNT) {
+                if (m_tabOrder[m_pressedStageSlot] == 6) {
+                    bool const spanish = uiSpanish();
+                    Loader::get()->queueInMainThread([spanish] {
+                        toggleAfterflowPanel();
+                        afterflow::versions::open(spanish);
+                    });
+                    return;
+                }
                 m_activeTab = m_tabOrder[m_pressedStageSlot];
                 applyTab();
                 refresh();
@@ -13093,7 +13112,7 @@ finally {
             int const slot = m_pressedStageSlot;
             if (slot >= 0 && slot < EXTRA_ROW_COUNT) {
                 extraRowToggle(slot);
-                say("{} {}", slot == 0 ? "particle density" : (slot == 1 ? "offscreen freeze" : (slot == 2 ? "texture cleaner" : (slot == 3 ? "dynamic resolution" : (slot == 4 ? "particle budget" : (slot == 5 ? "16 bit textures" : (slot == 6 ? "cool mode" : "light buffer")))))), extraRowOn(slot) ? "on" : "off");
+                say("extra {} {}", slot + 1, extraRowOn(slot) ? "on" : "off");
             }
             refreshFps();
             return;

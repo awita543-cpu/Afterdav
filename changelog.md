@@ -1,3 +1,10 @@
+# 4.1.9-alpha
+
+- New: Versions tab. It lists the published releases, "?" shows what each one brings and Download installs it and restarts the game after 3 seconds.
+- New: three FPS options in the extra page and in the mini mode: no particles, no trails and no background.
+- Change: the release workflow also runs for alpha tags.
+- Update: version number raised to 4.1.9-alpha.
+
 # 4.1.8-alpha
 
 - New: FPS counter in the mini mode.
