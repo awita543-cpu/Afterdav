@@ -1,3 +1,8 @@
+# 3.0.6-beta
+
+- Change: the macOS and iOS builds now run on faster Apple Silicon runners instead of the slow Intel ones. The macOS package still contains both arm64 and Intel code.
+- Update: version number is now 3.0.6-beta.
+
 # 3.0.5-beta
 
 - Fix: the Versions window no longer shows thin vertical lines next to its buttons, badges and title bar. They came from duplicated corner points in the rounded shapes of the pill buttons.

@@ -24,10 +24,10 @@ jobs:
             os: windows-latest
             id: win
           - name: macOS
-            os: macos-26-intel
+            os: macos-26
             id: mac
           - name: iOS
-            os: macos-26-intel
+            os: macos-26
             id: ios
             target: iOS
             bindings-ref: d809df8ec8dd138e07fee335c2eba6df8c08acb8
@@ -97,10 +97,10 @@ jobs:
             os: windows-latest
             id: win
           - name: macOS
-            os: macos-26-intel
+            os: macos-26
             id: mac
           - name: iOS
-            os: macos-26-intel
+            os: macos-26
             id: ios
             target: iOS
           - name: Android32
