@@ -1,6 +1,6 @@
 # 4.0.0
 
-First stable release of AfterDav 4.0. It brings together everything from the 4.0 and 4.1 alphas and betas and the 3.0 betas.
+First stable release of AfterDav 4.0. It brings together everything from the 4.0 and 4.1 alphas and betas and the 3.0 betas.(The 3.0s were good storms, they're actually 4.0s)
 
 - New: new logo. The red part follows the selected theme color, and the floating button, the panel logo and the glow change color together with the theme. The red After Dav theme is the default.
 - New: redesigned interface. A wider side menu with taller buttons (stage, modes, spam, fps, log, settings and versions), a bottom row with mini, conf and the language button, larger header buttons, 40 px theme colors in two rows, rounder card corners, and a panel that is lower, centered and has more room between rows. Every button shrinks its text to fit, and the header shows "AfterDav 4.0".
