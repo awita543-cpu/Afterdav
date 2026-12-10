@@ -1,3 +1,8 @@
+# 3.0.1-beta
+
+- Fix: the notes window of the Versions tab ("?") no longer overflows the screen. The text now scrolls inside the window and shows the full release notes instead of cutting them at 600 characters.
+- Update: version number is now 3.0.1-beta.
+
 # 3.0.0-beta
 
 - Hotfix: speed portals work again in practice and normal mode. The prediction was colliding with them as if they were head blocks.

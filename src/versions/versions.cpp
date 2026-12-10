@@ -171,12 +171,12 @@ namespace {
 
         void onInfo(CCObject* sender) {
             auto const& release = m_releases[sender->getTag()];
-            std::string notes = release.notes.substr(0, std::min<size_t>(release.notes.size(), 600));
-            std::erase_if(notes, [](char c) { return c == '*' || c == '`' || c == '#' || c == '\r'; });
+            std::string notes = release.notes;
+            std::erase(notes, '\r');
             if (notes.empty()) {
                 notes = text("No description", "Sin descripción");
             }
-            FLAlertLayer::create(release.tag.c_str(), notes, "OK")->show();
+            MDPopup::create(release.tag.c_str(), notes, "OK")->show();
         }
 
         void onDownload(CCObject* sender) {
