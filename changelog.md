@@ -1,6 +1,6 @@
-# 3.0.0
+# 4.0.0
 
-First stable release, the AfterDav 4.0 line. It brings together everything from the 4.0 and 4.1 alphas and betas and the 3.0 betas.
+First stable release of AfterDav 4.0. It brings together everything from the 4.0 and 4.1 alphas and betas and the 3.0 betas.
 
 - New: new logo. The red part follows the selected theme color, and the floating button, the panel logo and the glow change color together with the theme. The red After Dav theme is the default.
 - New: redesigned interface. A wider side menu with taller buttons (stage, modes, spam, fps, log, settings and versions), a bottom row with mini, conf and the language button, larger header buttons, 40 px theme colors in two rows, rounder card corners, and a panel that is lower, centered and has more room between rows. Every button shrinks its text to fit, and the header shows "AfterDav 4.0".
@@ -11,7 +11,7 @@ First stable release, the AfterDav 4.0 line. It brings together everything from 
 - New: extra page. Particle density, offscreen freeze, texture cleaner, 16 bit textures, cool mode (15 to 60 fps in menus and pause) and a light 16 bit buffer, with sliders and a live readout.
 - New: FPS counter and an FPS page in the mini mode with quick switches, plus three more options: no particles, no trails and no background.
 - New: spam assist trigger cps goes from 3 up to 50.
-- New: official versions win over alpha and beta versions in the update check. The check reads the list of releases from github.com/awita543-cpu/Afterdav, skips drafts and ignores the old 4.x alpha builds. Every new setting also appears in the mod settings.
+- New: official versions win over alpha and beta versions in the update check. The check reads the list of releases from github.com/awita543-cpu/Afterdav, skips drafts and ignores alpha builds. Every new setting also appears in the mod settings.
 - New: the tutorial, the help (?) and the welcome note cover every new page.
 - Fix: the assist at high delay settings. The search now tests every single delay from 1 up to your setting in every mode, the custom stages, the per mode ticks and the orb buffer, and the highest delay is 380 ticks. If the time for a click runs out, the delay that kept you alive the longest is used instead of throwing the click away, and a save found at the last moment is kept.
 - Fix: a new click is no longer held back behind an older delayed click.
@@ -28,7 +28,7 @@ First stable release, the AfterDav 4.0 line. It brings together everything from 
 - Change: releases are published as DavMod, and the macOS and iOS builds run on faster runners.
 - Change: the license no longer allows modifying the mod, or sharing modified versions, without written permission from DavStudio.
 - Performance: the fps render pass, the particle filter and the mod settings are cached and refreshed only when needed, and the render target stays allocated while the level exists.
-- Update: version number is now 3.0.0.
+- Update: version number is now 4.0.0.
 
 # 3.7.1
 

@@ -2703,7 +2703,7 @@ finally {
                         continue;
                     }
                     auto candidate = cleanVersion(tag.unwrap());
-                    if (candidate.empty() || candidate.starts_with("4.") || !isNewerVersion(candidate, installedVersion)) {
+                    if (candidate.empty() || candidate.find("-alpha") != std::string::npos || !isNewerVersion(candidate, installedVersion)) {
                         continue;
                     }
                     if (!latestVersion.empty() && !isNewerVersion(candidate, latestVersion)) {
