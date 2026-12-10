@@ -8719,8 +8719,8 @@ finally {
         m_safeArea = safeArea;
 
         bool const mobile = isMobileHost();
-        float const fitMargin = mobile ? 0.95f : 0.96f;
-        float const comfortCap = mobile ? 1.f : 0.94f;
+        float const fitMargin = mobile ? 0.99f : 0.98f;
+        float const comfortCap = mobile ? 1.4f : 1.f;
         float fitScale = std::min(fitMargin * safeArea.size.width / DECK_WIDTH, fitMargin * safeArea.size.height / DECK_VIEW_HEIGHT);
         float comfortableScale = std::min(fitScale, comfortCap);
         m_deckScale = std::min(std::max(comfortableScale * getUIPanelScale(), 0.2f), fitScale);
