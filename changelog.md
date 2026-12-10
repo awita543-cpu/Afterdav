@@ -5,6 +5,7 @@
 - New: high cps warning with its own card in the spam tab. It opens when a mode goes to 50 cps or more and explains that high numbers can cause lag, mostly on phones or with many mods. Tiles at 50 cps or more show their value in the warning color with a "!".
 - New: random save tick. When a frame perfect can be saved on several ticks in a row, the assist picks one of them at random instead of always the first one, so you are not always glued to the wall. It works with any window size, from 2 ticks up to 120 ticks after the first save (around 30 frames at 60 fps), so short and long frame perfects both get a random save. When the window has 4 ticks or more it stays one tick away from the last safe one. It is on by default and can be turned off with the "random save tick" setting.
 - Change: the help (?) and the hint in the spam tab explain the new range and the 10 by 10 buttons.
+- Fix: the release no longer gets stuck when GitHub has no free Mac. The macOS and iOS builds now have 150 minutes, and if they get cancelled or fail, the release is still published with Windows, Android32 and Android64, with a warning saying which platform is missing. Re-running the failed macOS/iOS jobs later adds them to the release.
 - Update: version number is now 4.0.2.
 
 # 4.0.1

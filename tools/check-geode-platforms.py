@@ -11,10 +11,16 @@ BINARIES = [
 ]
 
 
-def check(path: Path) -> bool:
+APPLE = {"after.dav.dylib", "after.dav.ios.dylib"}
+
+
+def check(path: Path, apple_optional: bool = False) -> bool:
     with zipfile.ZipFile(path) as archive:
         names = set(archive.namelist())
     missing = [binary for binary in BINARIES if binary not in names]
+    if apple_optional and missing and all(binary in APPLE for binary in missing):
+        print(f"::warning::{path}: published without {', '.join(missing)} (the macOS/iOS build did not finish)")
+        return True
     if missing:
         print(f"{path}: BAD - missing {', '.join(missing)}")
         return False
@@ -26,6 +32,8 @@ def main(argv):
     if len(argv) < 2:
         print("usage: check-geode-platforms.py <package-or-directory>")
         return 2
+    apple_optional = "--apple-optional" in argv
+    argv = [argument for argument in argv if argument != "--apple-optional"]
     targets = []
     for argument in argv[1:]:
         path = Path(argument)
@@ -33,7 +41,7 @@ def main(argv):
     if not targets:
         print("no .geode files found")
         return 1
-    results = [check(target) for target in targets if target.exists()]
+    results = [check(target, apple_optional) for target in targets if target.exists()]
     return 0 if all(results) else 1
 
 
