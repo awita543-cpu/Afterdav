@@ -2,7 +2,7 @@
 
 namespace afterflow {
 
-inline constexpr int THEME_COUNT = 24;
+inline constexpr int THEME_COUNT = 28;
 
 struct UITheme {
     char const* name;
@@ -37,6 +37,10 @@ inline constexpr UITheme THEMES[THEME_COUNT] = {
     { "forest",  0x22C55E, 0x86EFAC, 0x0F1A12, 0xE3F2E8 },
     { "cyan",    0x06B6D4, 0x67E8F9, 0x0F1A1D, 0xE2F3F6 },
     { "ember",   0xEA580C, 0xFDBA74, 0x1C1410, 0xF7ECE3 },
+    { "peach",   0xFFA07A, 0xFFD2BF, 0x1C1513, 0xF8ECE6 },
+    { "violet",  0x8B5CF6, 0xC4B5FD, 0x15131F, 0xECE8F7 },
+    { "jade",    0x10B981, 0x6EE7B7, 0x0F1A16, 0xE2F2EB },
+    { "azure",   0x2563EB, 0x93C5FD, 0x0F1420, 0xE5EBF7 },
 };
 
 }

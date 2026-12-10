@@ -3623,7 +3623,7 @@ finally {
     constexpr float LANG_W = TAB_ITEM_W - FOOT_MINI_W - FOOT_CONF_W - FOOT_GAP * 2.f;
     constexpr float LANG_X = TAB_ITEM_X + FOOT_MINI_W + FOOT_CONF_W + FOOT_GAP * 2.f;
 
-    constexpr int THEMES_PER_ROW = 12;
+    constexpr int THEMES_PER_ROW = 14;
     constexpr int THEME_ROW_COUNT = (THEME_COUNT + THEMES_PER_ROW - 1) / THEMES_PER_ROW;
     constexpr float SWATCH_PITCH = 44.f;
     constexpr float SWATCH_RADIUS = 16.f;
@@ -3643,11 +3643,11 @@ finally {
     constexpr int SOUND_COLUMNS = 5;
     constexpr int SOUND_BAR_SLICES = 48;
     constexpr float SETTINGS_ROW_Y[2] = { 192.f, 144.f };
-    constexpr float SETTINGS_NAME_SCALE = 0.32f;
-    constexpr float SETTINGS_VALUE_SCALE = 0.32f;
-    constexpr float SETTINGS_STEP_SCALE = 0.32f;
-    constexpr float SETTINGS_CAPTION_SCALE = 0.18f;
-    constexpr float SETTINGS_BUTTON_SCALE = 0.32f;
+    constexpr float SETTINGS_NAME_SCALE = 0.40f;
+    constexpr float SETTINGS_VALUE_SCALE = 0.40f;
+    constexpr float SETTINGS_STEP_SCALE = 0.40f;
+    constexpr float SETTINGS_CAPTION_SCALE = 0.26f;
+    constexpr float SETTINGS_BUTTON_SCALE = 0.40f;
     constexpr int SETTINGS_CELL_COUNT = 4;
     constexpr float SETTINGS_CELL_GAP = 10.f;
     constexpr float SETTINGS_CELL_WIDTH = (CONTENT_WIDTH - 32.f - SETTINGS_CELL_GAP) * 0.5f;
@@ -3951,7 +3951,7 @@ finally {
             {
                 "A live feed of everything AfterDav does: stage changes, saved clicks, predictions and update checks.\nCOPY puts the log on your clipboard.\nEXPAND opens a bigger log view you can scroll.\nSAFE MODE keeps the levels you pass from counting as completed.\nTERMINAL opens the log in its own window (PC only).",
                 "A stage is how many ticks AfterDav may hold a click back to fix it. 4 ticks is one frame at 60 fps.\nHigher stages fix earlier clicks but cost more performance.\nThe last stage (raw) turns the assist off and sends your clicks untouched.\n+ custom copies the selected stage so you can edit its delay, up to 4 custom stages.",
-                "Theme: 24 colors for the whole panel, red is the default.\nGlow, style (glass, classic or potato), panel size and font size.\nSounds picks your click sound. Click sound, button look and button on/off are in the top row.\nExport copies your setup as text, import loads it back.\nTutorial replays the quick tour. Diagnostics copies version, device, settings and the last log lines for a bug report.\nCredits shows who made the mod.",
+                "Theme: 28 colors for the whole panel, red is the default.\nGlow, style (glass, classic or potato), panel size and font size.\nSounds picks your click sound. Click sound, button look and button on/off are in the top row.\nExport copies your setup as text, import loads it back.\nTutorial replays the quick tour. Diagnostics copies version, device, settings and the last log lines for a bug report.\nCredits shows who made the mod.",
                 "Ticks per mode lets each vehicle (cube, ship, ball, ufo, wave, robot, spider, swing) use its own delay instead of the stage one.\nAuto means that mode follows the stage.\nTop row -5 / +5, bottom row - / +, tap a tile to go back to auto.",
                 "Hold your spam and the mod clicks for you at a steady, even rate. Stop and you get the button back.\nTrigger cps: how fast you must spam to start it (3 to 50).\nQuick start: takes over after 2 clicks instead of 3.\nGo straight: ship, wave, ufo and swing keep their height.\nMatch speed: copies your own spam speed.\nEach mode tile turns it on or off and sets its cps.",
                 "Draws the whole game at a lower resolution to gain fps, then stretches it to your screen. The panel stays sharp.\nResolution goes from 100% (normal) down to 20%. Use - / + or tap a preset.\nBlurry smooths the stretched image. Pixelated keeps hard square pixels. Mixed blends both looks.\nMSAA 4x smooths jagged edges (Windows only).\nBelow the controls you can see how many pixels the game is really drawing.\nThe three buttons at the bottom switch between the resolution, simple mode and boost pages.\nSIMPLE MODE: the big button turns it on or off. Then pick what to remove: player particles, effect particles (portals, pads, orbs), level particles (decoration), icon trail, fade trail, rings, impacts, spawn effect, or hide the wave trail. Each option works alone or together.\nBetter culling skips drawing particles outside the screen. The wave trail stays visible unless you hide it. ALL BUT WAVE picks everything except the wave, NONE clears every option.\nBOOST: FRAME EXTRAPOLATION skips drawing some frames and shows the last one moved with the camera, RATIO says how many frames share one real frame and AUTO does it only when the game is slow. DYNAMIC RES lowers the resolution by itself under load and raises it back, the resolution of the first page is its maximum and FLOOR its minimum. PARTICLE BUDGET draws only LIMIT particle systems per frame and skips the ones far outside the screen. AUTO LITE hides particles, trails, rings, impacts and spawn effects while the game is slow and brings them back after. The wave trail is never touched.",
@@ -3959,7 +3959,7 @@ finally {
             {
                 "Registro en vivo de todo lo que hace AfterDav: cambios de etapa, clics guardados, predicciones y búsqueda de actualizaciones.\nCOPIAR pasa el registro al portapapeles.\nAMPLIAR abre una vista más grande con desplazamiento.\nSAFE MODE evita que los niveles que pases cuenten como completados.\nTERMINAL abre el registro en su propia ventana (solo PC).",
                 "Una etapa es cuántos ticks puede retener AfterDav un clic para corregirlo. 4 ticks es un frame a 60 fps.\nLas etapas altas corrigen clics más adelantados pero gastan más rendimiento.\nLa última etapa (raw) apaga la asistencia y manda tus clics sin tocar.\n+ custom copia la etapa elegida para que edites su retraso, hasta 4 etapas personalizadas.",
-                "Tema: 24 colores para todo el panel, el rojo es el de fábrica.\nBrillo, estilo (cristal, clásico o patata), tamaño del panel y del texto.\nSonidos elige el sonido de tu clic. El sonido de clic, el estilo del botón y el botón flotante están en la fila de arriba.\nExportar copia tu configuración como texto, importar la carga de nuevo.\nTutorial repite el recorrido rápido. Diagnóstico copia versión, dispositivo, ajustes y las últimas líneas del registro para reportar un fallo.\nCréditos muestra quién hizo el mod.",
+                "Tema: 28 colores para todo el panel, el rojo es el de fábrica.\nBrillo, estilo (cristal, clásico o patata), tamaño del panel y del texto.\nSonidos elige el sonido de tu clic. El sonido de clic, el estilo del botón y el botón flotante están en la fila de arriba.\nExportar copia tu configuración como texto, importar la carga de nuevo.\nTutorial repite el recorrido rápido. Diagnóstico copia versión, dispositivo, ajustes y las últimas líneas del registro para reportar un fallo.\nCréditos muestra quién hizo el mod.",
                 "Ticks por modo deja que cada vehículo (cube, ship, ball, ufo, wave, robot, spider, swing) use su propio retraso en vez del de la etapa.\nAuto significa que ese modo sigue la etapa.\nFila de arriba -5 / +5, abajo - / +, toca un recuadro para volver a auto.",
                 "Mantén tu spam y el mod clickea por ti a un ritmo constante y parejo. Cuando paras, recuperas el botón.\nCps de activación: qué tan rápido debes spamear para que empiece (3 a 50).\nInicio rápido: toma el control tras 2 clics en vez de 3.\nIr recto: ship, wave, ufo y swing mantienen su altura.\nIgualar velocidad: copia tu propia velocidad de spam.\nCada recuadro de modo lo activa o apaga y fija sus cps.",
                 "Dibuja todo el juego a menor resolución para ganar fps y lo estira a tu pantalla. El panel se ve nítido igual.\nLa resolución va de 100% (normal) a 20%. Usa - / + o toca un preset.\nBorroso suaviza la imagen estirada. Pixelado deja píxeles cuadrados duros. Mixto combina ambos looks.\nMSAA 4x suaviza los bordes dentados (solo Windows).\nDebajo de los controles ves cuántos píxeles dibuja realmente el juego.\nLos tres botones de abajo cambian entre las páginas de resolución, modo simple y boost.\nMODO SIMPLE: el botón grande lo activa o apaga. Luego elige qué quitar: partículas del jugador, de efectos (portales, pads, orbes), del nivel (decoración), trail del icono, trail fade, anillos, impactos, efecto de spawn, o inclusive ocultar el trail del wave. Cada opción funciona sola o junto a otras.\nMejor culling evita dibujar partículas fuera de la pantalla. El trail del wave se queda visible salvo que lo ocultes. TODO MENOS WAVE elige todo menos el wave, NINGUNO limpia todas las opciones.\nBOOST: EXTRAPOLACIÓN DE FRAMES omite dibujar algunos frames y muestra el último movido con la cámara, RATIO dice cuántos frames comparten un frame real y AUTO lo hace solo cuando el juego va lento. RES DINÁMICA baja la resolución sola bajo carga y la sube de nuevo, la resolución de la primera página es su máximo y MÍNIMO su piso. LÍMITE DE PARTÍCULAS dibuja solo TOPE sistemas por frame y omite los que están lejos de la pantalla. AUTO LITE oculta partículas, trails, anillos, impactos y efectos de spawn mientras el juego va lento y los devuelve después. El trail del wave nunca se toca.",
@@ -3973,6 +3973,9 @@ finally {
 
     CCLabelBMFont* makeLabel(std::string const& text, bool isDisplay, float scale, ccColor3B color) {
         auto* label = CCLabelBMFont::create(loc(text).c_str(), isDisplay ? displayFont() : bodyFont());
+        if (!label) {
+            label = CCLabelBMFont::create(loc(text).c_str(), "bigFont.fnt");
+        }
         if (!label) {
             return nullptr;
         }
@@ -6387,7 +6390,7 @@ finally {
     constexpr float MINI_SCALE_MAX = 2.4f;
     constexpr float MINI_OPACITY_MIN = 0.3f;
     constexpr int MINI_COLUMNS = 4;
-    constexpr int MINI_SWATCH_COLUMNS = 8;
+    constexpr int MINI_SWATCH_COLUMNS = 7;
     constexpr float MINI_PI = 3.14159265f;
     constexpr char const* MINI_MODE_KEY = "mini-mode";
     constexpr char const* MINI_OPACITY_KEY = "mini-opacity";
@@ -7991,6 +7994,7 @@ finally {
         m_deck->addChild(m_statusBeacon, 2);
 
         m_statusLabel = makeLabel("buffer on", false, 0.68f, lightSurface() ? softTextColor() : secondaryColor());
+
         m_statusLabel->setAnchorPoint(CCPoint(0.f, 0.5f));
         m_statusLabel->setPosition(CCPoint(CONTENT_RIGHT - 290.f, HEADER_Y));
         m_deck->addChild(m_statusLabel, 3);
@@ -8012,6 +8016,7 @@ finally {
         m_deck->addChild(m_logHighlight, 1);
 
         m_activityLabel = makeLabel("log", true, 0.68f, logTextColor());
+
         m_activityLabel->setAnchorPoint(CCPoint(0.f, 0.5f));
         m_activityLabel->setPosition(CCPoint(LOG_X + 22.f, LOG_HEADER_Y));
         m_deck->addChild(m_activityLabel, 3);
@@ -8056,16 +8061,19 @@ finally {
         }
 
         m_stageNameLabel = makeLabel("tight", true, 0.62f, onSurfaceStrong());
+
         m_stageNameLabel->setAnchorPoint(CCPoint(0.f, 0.5f));
         m_stageNameLabel->setPosition(CCPoint(LOG_X + 22.f, STAGE_NAME_Y));
         m_deck->addChild(m_stageNameLabel, 3);
 
         m_stageIndexLabel = makeLabel("01/08", true, 0.58f, accentColor());
+
         m_stageIndexLabel->setAnchorPoint(CCPoint(1.f, 0.5f));
         m_stageIndexLabel->setPosition(CCPoint(CONTENT_RIGHT - 22.f, STAGE_NAME_Y));
         m_deck->addChild(m_stageIndexLabel, 3);
 
         m_stageDescriptionLabel = makeLabel("", false, 0.74f, softTextColor());
+
         m_stageDescriptionLabel->setAnchorPoint(CCPoint(0.f, 0.5f));
         m_stageDescriptionLabel->setPosition(CCPoint(LOG_X + 22.f, STAGE_META_Y));
         m_deck->addChild(m_stageDescriptionLabel, 3);
@@ -8181,11 +8189,13 @@ finally {
         }
 
         m_settingsHeaderLabel = makeLabel("appearance", true, 0.58f, faintTextColor());
+
         m_settingsHeaderLabel->setAnchorPoint(CCPoint(0.f, 0.5f));
         m_settingsHeaderLabel->setPosition(CCPoint(LOG_X + 22.f, SETTINGS_HEADER_Y));
         m_deck->addChild(m_settingsHeaderLabel, 3);
 
         m_pageTitleLabel = makeLabel("log", true, PAGE_TITLE_SCALE, faintTextColor());
+
         m_pageTitleLabel->setAnchorPoint(CCPoint(0.f, 0.5f));
         m_pageTitleLabel->setPosition(CCPoint(LOG_X + 22.f, SETTINGS_HEADER_Y));
         fitLabelToWidth(m_pageTitleLabel, TAB_IND_WIDTH);
@@ -8275,6 +8285,7 @@ finally {
         }
 
         m_configStatusLabel = makeLabel("", false, SETTINGS_NAME_SCALE, faintTextColor());
+
         m_configStatusLabel->setAnchorPoint(CCPoint(1.f, 0.5f));
         m_configStatusLabel->setPosition(CCPoint(CONTENT_RIGHT - 18.f, CONFIG_BUTTON_Y));
         m_deck->addChild(m_configStatusLabel, 3);
@@ -8714,7 +8725,8 @@ finally {
         float comfortableScale = std::min(fitScale, comfortCap);
         m_deckScale = std::min(std::max(comfortableScale * getUIPanelScale(), 0.2f), fitScale);
         float const tallScale = fitMargin * safeArea.size.height / DECK_VIEW_HEIGHT;
-        m_deckScaleY = std::max(m_deckScale, std::min(m_deckScale * 1.22f, tallScale));
+        (void)tallScale;
+        m_deckScaleY = m_deckScale;
         m_deck->setScaleX(m_deckScale);
         m_deck->setScaleY(m_deckScaleY);
         m_deck->setPosition(CCPoint(safeArea.getMidX(), safeArea.getMidY() - DECK_BOTTOM * 0.5f * m_deckScaleY));
@@ -9374,15 +9386,15 @@ finally {
             }
         }
         else if (m_prefsPage == 1) {
-            float const pitch = (width - 44.f) / 12.f;
+            float const pitch = (width - 44.f) / static_cast<float>(THEMES_PER_ROW);
             auto const current = getUIPrimaryColor();
             auto* swatches = makeDrawNode();
             if (swatches) {
                 sheet->addChild(swatches, 2);
             }
             for (int index = 0; index < THEME_COUNT; ++index) {
-                int const column = index % 12;
-                int const row = index / 12;
+                int const column = index % THEMES_PER_ROW;
+                int const row = index / THEMES_PER_ROW;
                 CCPoint const center(22.f + pitch * (static_cast<float>(column) + 0.5f), top - 40.f - static_cast<float>(row) * 62.f);
                 auto const color = hexColor(THEMES[index].primary);
                 bool const selected = color.r == current.r && color.g == current.g && color.b == current.b;

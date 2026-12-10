@@ -1,11 +1,12 @@
 # 4.0.0
 
-First stable release of AfterDav 4.0. It brings together everything from the 4.0 and 4.1 alphas and betas and the 3.0 betas.(The 3.0s were good storms, they're actually 4.0s)
+First stable release of AfterDav 4.0. It brings together everything from the 4.0 and 4.1 alphas and betas and the 3.0 betas.
 
 - New: new logo. The red part follows the selected theme color, and the floating button, the panel logo and the glow change color together with the theme. The red After Dav theme is the default.
 - New: redesigned interface. A wider side menu with taller buttons (stage, modes, spam, fps, log, settings and versions), a bottom row with mini, conf and the language button, larger header buttons, 40 px theme colors in two rows, rounder card corners, and a panel that is lower, centered and has more room between rows. Every button shrinks its text to fit, and the header shows "AfterDav 4.0".
 - New: Versions tab in the glass style of the panel. It lists the published releases with LATEST and INSTALLED badges, "?" shows the full release notes in a scrolling window, and Download installs the version and restarts the game after 3 seconds. A Reload button and a Retry button appear when there is no internet or GitHub fails.
 - New: fps tab with resolution, render mode (blurry, pixelated, mixed), msaa and presets of 20, 30, 40, 50, 60, 70, 80 and 100.
+- New: 4 more theme colors (peach, violet, jade and azure), for 28 in total in two rows of 14.
 - New: simple mode with its own switch. Every option works alone: player particles, effect particles, level particles, icon trail, fade trail, wave trail, rings, impacts, spawn effects and better culling. The wave trail stays visible unless you hide it.
 - New: boost page. Frame extrapolation (2x, 3x or 4x, with an auto mode), dynamic resolution (floor from 30% to 90%), particle budget (4 to 128) and auto lite, with a live readout of each one.
 - New: extra page. Particle density, offscreen freeze, texture cleaner, 16 bit textures, cool mode (15 to 60 fps in menus and pause) and a light 16 bit buffer, with sliders and a live readout.
@@ -17,6 +18,9 @@ First stable release of AfterDav 4.0. It brings together everything from the 4.0
 - Fix: a new click is no longer held back behind an older delayed click.
 - Fix: ground jumps get one extra tick of safety margin when there is room, so a save no longer clips a spike by a pixel.
 - Fix: the prediction sees the 2.2 modifier blocks (such as the head collision and flip blocks) and no longer treats a safe ceiling touch as a death. Speed portals work again in practice and normal mode.
+- Fix: the stretched interface. The panel now scales evenly in width and height, so the theme colors are real circles again and nothing looks squashed or tall.
+- Fix: the letters in the settings page are larger and easier to read, and text still shrinks to fit inside its button.
+- Fix: a missing font could leave a label empty and crash the panel. Labels now fall back to the default font.
 - Fix: the spam assist no longer reads an invalid time window when the trigger cps is above 31.
 - Fix: the freezes of about half a second near orbs and blocks, the stutter when a level starts, the lag near the end of a level and the big fps drops when touching effect blocks.
 - Fix: the crash when leaving a level and the black screens when starting, pausing, finishing or leaving a level, when minimizing the game and when entering with a resolution below 100. The lower resolution pass only runs inside a level, restores the screen when it stops, and turns itself off after repeated render errors.
@@ -28,7 +32,7 @@ First stable release of AfterDav 4.0. It brings together everything from the 4.0
 - Change: releases are published as DavMod, and the macOS and iOS builds run on faster runners.
 - Change: the license no longer allows modifying the mod, or sharing modified versions, without written permission from DavStudio.
 - Performance: the fps render pass, the particle filter and the mod settings are cached and refreshed only when needed, and the render target stays allocated while the level exists.
-- Update: version number is now 4.0.0.
+- Update: version number is now 4.0.0. The 3.0 betas were only published so the auto update system would not be disturbed, and 4.0.0 is the real stable release that follows them.
 
 # 3.7.1
 
