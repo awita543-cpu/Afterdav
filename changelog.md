@@ -1,3 +1,12 @@
+# 3.0.2-beta
+
+- Change: the Versions window was redesigned with the glass style of the panel. It has rounded cards, LATEST and INSTALLED badges and clearer buttons.
+- New: Reload button in the Versions window. When there is no internet or GitHub fails, the window shows the error with a Retry button, so you no longer have to leave the whole menu.
+- Fix: the Versions window keeps the correct page and hides the page arrows when there is nothing to page through.
+- Change: the main panel no longer wastes the empty strip at the bottom. It sits lower, centered, with a little more margin to the screen edges.
+- Change: the cards are taller and the stage page has more room between its rows, so the title, the tick rows and the warning line no longer touch.
+- Update: version number is now 3.0.2-beta.
+
 # 3.0.1-beta
 
 - Fix: the notes window of the Versions tab ("?") no longer overflows the screen. The text now scrolls inside the window and shows the full release notes instead of cutting them at 600 characters.

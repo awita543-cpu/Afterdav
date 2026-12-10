@@ -3498,6 +3498,8 @@ finally {
     constexpr float SIDEBAR_WIDTH = 156.f;
     constexpr float DECK_WIDTH = 860.f + SIDEBAR_WIDTH;
     constexpr float DECK_HEIGHT = 460.f;
+    constexpr float DECK_BOTTOM = 14.f;
+    constexpr float DECK_VIEW_HEIGHT = DECK_HEIGHT - DECK_BOTTOM;
     constexpr float DECK_RADIUS = 17.f;
     constexpr float MARGIN = 24.f;
     constexpr float CONTENT_X = MARGIN + SIDEBAR_WIDTH;
@@ -3520,7 +3522,7 @@ finally {
     constexpr float TAB_IND_WIDTH = 104.f;
 
     constexpr float CARD_TOP = 350.f;
-    constexpr float CARD_BOTTOM = 76.f;
+    constexpr float CARD_BOTTOM = 60.f;
     constexpr float CARD_HEIGHT = CARD_TOP - CARD_BOTTOM;
     constexpr float CARD_RADIUS = 13.f;
 
@@ -3536,7 +3538,7 @@ finally {
     constexpr float LOG_LINE_STEP = 44.f;
     constexpr int LOG_LINE_COUNT = 5;
 
-    constexpr float STAGE_NAME_Y = 300.f;
+    constexpr float STAGE_NAME_Y = 308.f;
     constexpr float STAGE_META_Y = 274.f;
 
     constexpr float STAGE_TRACK_X = CONTENT_X + 20.f;
@@ -3557,7 +3559,7 @@ finally {
     constexpr float STAGE_TIMING_ALL_Y = 184.f;
     constexpr float STAGE_TIMING_WAVE_Y = 150.f;
     constexpr float STAGE_TIMING_ORB_Y = 112.f;
-    constexpr float STAGE_HINT_Y = 83.f;
+    constexpr float STAGE_HINT_Y = 70.f;
     constexpr float STAGE_BAR_X = CONTENT_X + 406.f;
     constexpr float STAGE_BAR_WIDTH = CONTENT_RIGHT - 22.f - STAGE_BAR_X;
 
@@ -3602,9 +3604,9 @@ finally {
     constexpr float LOG_VIEW_LINE_STEP = 29.f;
     constexpr float LOG_VIEW_LINE_SCALE = 0.62f;
     constexpr float LOG_VIEW_CARD_X = 14.f;
-    constexpr float LOG_VIEW_CARD_Y = 14.f;
+    constexpr float LOG_VIEW_CARD_Y = DECK_BOTTOM + 14.f;
     constexpr float LOG_VIEW_CARD_WIDTH = DECK_WIDTH - 28.f;
-    constexpr float LOG_VIEW_CARD_HEIGHT = DECK_HEIGHT - 28.f;
+    constexpr float LOG_VIEW_CARD_HEIGHT = DECK_VIEW_HEIGHT - 28.f;
 
     constexpr float DISMISS_X = CONTENT_RIGHT - 34.f;
     constexpr float DISMISS_Y = HEADER_Y - 17.f;
@@ -5119,7 +5121,7 @@ finally {
     CCRect creditsCardRect() {
         return CCRect(
             (DECK_WIDTH - CREDITS_CARD_WIDTH) * 0.5f,
-            (DECK_HEIGHT - CREDITS_CARD_HEIGHT) * 0.5f,
+            DECK_BOTTOM + (DECK_VIEW_HEIGHT - CREDITS_CARD_HEIGHT) * 0.5f,
             CREDITS_CARD_WIDTH,
             CREDITS_CARD_HEIGHT
         );
@@ -5137,7 +5139,7 @@ finally {
     CCRect soundCardRect() {
         return CCRect(
             (DECK_WIDTH - SOUND_CARD_WIDTH) * 0.5f,
-            (DECK_HEIGHT - SOUND_CARD_HEIGHT) * 0.5f,
+            DECK_BOTTOM + (DECK_VIEW_HEIGHT - SOUND_CARD_HEIGHT) * 0.5f,
             SOUND_CARD_WIDTH,
             SOUND_CARD_HEIGHT
         );
@@ -5844,7 +5846,7 @@ finally {
                 float right = std::max(first.getMaxX(), second.getMaxX());
                 return CCRect(left, first.getMinY(), right - left, first.size.height);
             }
-            default: return CCRect(0.f, 0.f, DECK_WIDTH, DECK_HEIGHT);
+            default: return CCRect(0.f, DECK_BOTTOM, DECK_WIDTH, DECK_VIEW_HEIGHT);
         }
     }
 
@@ -5861,9 +5863,9 @@ finally {
     CCPoint tutorialPickCardOrigin(float height, std::vector<CCRect> const& avoid, bool centered) {
         float const xs[3] = { (DECK_WIDTH - TUTORIAL_CARD_W) * 0.5f, 12.f, DECK_WIDTH - 12.f - TUTORIAL_CARD_W };
         if (centered) {
-            return CCPoint(xs[0], (DECK_HEIGHT - height) * 0.5f);
+            return CCPoint(xs[0], DECK_BOTTOM + (DECK_VIEW_HEIGHT - height) * 0.5f);
         }
-        float const ys[2] = { 10.f, DECK_HEIGHT - 10.f - height };
+        float const ys[2] = { DECK_BOTTOM + 10.f, DECK_HEIGHT - 10.f - height };
         CCPoint best(xs[0], ys[0]);
         float bestScore = 1e9f;
         for (float y : ys) {
@@ -5900,7 +5902,7 @@ finally {
     constexpr float PREFS_BUTTON_X = MINI_BUTTON_X + MINI_BUTTON_W + FOOT_GAP;
 
     CCRect prefsCardRect() {
-        return CCRect((DECK_WIDTH - PREFS_W) * 0.5f, (DECK_HEIGHT - PREFS_H) * 0.5f, PREFS_W, PREFS_H);
+        return CCRect((DECK_WIDTH - PREFS_W) * 0.5f, DECK_BOTTOM + (DECK_VIEW_HEIGHT - PREFS_H) * 0.5f, PREFS_W, PREFS_H);
     }
 
     CCRect prefsButtonRect() {
@@ -7933,7 +7935,7 @@ finally {
                 float spread = 3.5f * static_cast<float>(ring);
                 drawCurvedRect(
                     m_glow,
-                    CCRect(-spread, -spread, DECK_WIDTH + spread * 2.f, DECK_HEIGHT + spread * 2.f),
+                    CCRect(-spread, DECK_BOTTOM - spread, DECK_WIDTH + spread * 2.f, DECK_VIEW_HEIGHT + spread * 2.f),
                     DECK_RADIUS + spread,
                     color4(accentColor(), 3),
                     none,
@@ -7944,14 +7946,14 @@ finally {
 
         m_shell = makeDrawNode();
         m_deck->addChild(m_shell, 1);
-        drawCurvedRectFlat(m_shell, CCRect(-12.f, -22.f, DECK_WIDTH + 24.f, DECK_HEIGHT + 22.f), DECK_RADIUS + 6.f, color4(0, 0, 0, 72), none, 0.f);
+        drawCurvedRectFlat(m_shell, CCRect(-12.f, DECK_BOTTOM - 22.f, DECK_WIDTH + 24.f, DECK_VIEW_HEIGHT + 22.f), DECK_RADIUS + 6.f, color4(0, 0, 0, 72), none, 0.f);
         if (getUIGlass()) {
-            drawCurvedRect(m_shell, CCRect(0.f, 0.f, DECK_WIDTH, DECK_HEIGHT), DECK_RADIUS, color4(shellTint, 198), color4(255, 255, 255, 80), 1.f);
+            drawCurvedRect(m_shell, CCRect(0.f, DECK_BOTTOM, DECK_WIDTH, DECK_VIEW_HEIGHT), DECK_RADIUS, color4(shellTint, 198), color4(255, 255, 255, 80), 1.f);
             drawCurvedRect(m_shell, CCRect(CONTENT_X, CARD_BOTTOM, CONTENT_WIDTH, CARD_HEIGHT), CARD_RADIUS, color4(surface, lightSurface() ? 228 : 210), panelTint(48), 1.f);
             drawCurvedRect(m_shell, CCRect(MARGIN, CARD_BOTTOM, SIDEBAR_CARD_W, SIDEBAR_CARD_TOP - CARD_BOTTOM), CARD_RADIUS, color4(surface, lightSurface() ? 228 : 210), panelTint(48), 1.f);
         }
         else {
-            drawCurvedRect(m_shell, CCRect(0.f, 0.f, DECK_WIDTH, DECK_HEIGHT), DECK_RADIUS, color4(shellTint, 252), panelTint(26), 1.f);
+            drawCurvedRect(m_shell, CCRect(0.f, DECK_BOTTOM, DECK_WIDTH, DECK_VIEW_HEIGHT), DECK_RADIUS, color4(shellTint, 252), panelTint(26), 1.f);
             drawCurvedRect(m_shell, CCRect(CONTENT_X, CARD_BOTTOM, CONTENT_WIDTH, CARD_HEIGHT), CARD_RADIUS, color4(surface, 255), panelTint(18), 1.f);
             drawCurvedRect(m_shell, CCRect(MARGIN, CARD_BOTTOM, SIDEBAR_CARD_W, SIDEBAR_CARD_TOP - CARD_BOTTOM), CARD_RADIUS, color4(surface, 255), panelTint(18), 1.f);
         }
@@ -8706,16 +8708,16 @@ finally {
         m_safeArea = safeArea;
 
         bool const mobile = isMobileHost();
-        float const fitMargin = mobile ? 1.0f : 0.98f;
+        float const fitMargin = mobile ? 0.95f : 0.96f;
         float const comfortCap = mobile ? 1.f : 0.94f;
-        float fitScale = std::min(fitMargin * safeArea.size.width / DECK_WIDTH, fitMargin * safeArea.size.height / DECK_HEIGHT);
+        float fitScale = std::min(fitMargin * safeArea.size.width / DECK_WIDTH, fitMargin * safeArea.size.height / DECK_VIEW_HEIGHT);
         float comfortableScale = std::min(fitScale, comfortCap);
         m_deckScale = std::min(std::max(comfortableScale * getUIPanelScale(), 0.2f), fitScale);
-        float const tallScale = fitMargin * safeArea.size.height / DECK_HEIGHT;
+        float const tallScale = fitMargin * safeArea.size.height / DECK_VIEW_HEIGHT;
         m_deckScaleY = std::max(m_deckScale, std::min(m_deckScale * 1.22f, tallScale));
         m_deck->setScaleX(m_deckScale);
         m_deck->setScaleY(m_deckScaleY);
-        m_deck->setPosition(CCPoint(safeArea.getMidX(), safeArea.getMidY()));
+        m_deck->setPosition(CCPoint(safeArea.getMidX(), safeArea.getMidY() - DECK_BOTTOM * 0.5f * m_deckScaleY));
 
         m_launcherScale = std::clamp(getUIPanelScale(), 0.75f, 1.25f) * launcherSize();
         if (m_launcher) {
@@ -8881,7 +8883,7 @@ finally {
 
         if (auto* shade = makeDrawNode()) {
             shade->drawRect(
-                CCRect(0.f, 0.f, DECK_WIDTH, DECK_HEIGHT),
+                CCRect(0.f, DECK_BOTTOM, DECK_WIDTH, DECK_VIEW_HEIGHT),
                 color4(4, 5, 8, getUIGlass() ? 120 : 196),
                 0.f,
                 color4(0, 0, 0, 0)
@@ -9206,7 +9208,7 @@ finally {
 
         if (auto* shade = makeDrawNode()) {
             shade->drawRect(
-                CCRect(0.f, 0.f, DECK_WIDTH, DECK_HEIGHT),
+                CCRect(0.f, DECK_BOTTOM, DECK_WIDTH, DECK_VIEW_HEIGHT),
                 color4(4, 5, 8, getUIGlass() ? 120 : 196),
                 0.f,
                 color4(0, 0, 0, 0)
@@ -9488,7 +9490,7 @@ finally {
 
         if (auto* shade = makeDrawNode()) {
             shade->drawRect(
-                CCRect(0.f, 0.f, DECK_WIDTH, DECK_HEIGHT),
+                CCRect(0.f, DECK_BOTTOM, DECK_WIDTH, DECK_VIEW_HEIGHT),
                 color4(4, 5, 8, getUIGlass() ? 120 : 196),
                 0.f,
                 color4(0, 0, 0, 0)
@@ -9828,7 +9830,7 @@ finally {
 
         if (auto* shade = makeDrawNode()) {
             shade->drawRect(
-                CCRect(0.f, 0.f, DECK_WIDTH, DECK_HEIGHT),
+                CCRect(0.f, DECK_BOTTOM, DECK_WIDTH, DECK_VIEW_HEIGHT),
                 color4(4, 5, 8, 196),
                 0.f,
                 color4(0, 0, 0, 0)
@@ -11580,7 +11582,7 @@ finally {
         }
         CCPoint const mouse = geode::cocos::getMousePos();
         CCPoint const deckPoint = m_deck->convertToNodeSpace(mouse);
-        bool const overDeck = CCRect(0.f, 0.f, DECK_WIDTH, DECK_HEIGHT).containsPoint(deckPoint);
+        bool const overDeck = CCRect(0.f, DECK_BOTTOM, DECK_WIDTH, DECK_VIEW_HEIGHT).containsPoint(deckPoint);
         if (m_logLayer) {
             if (!overDeck || logViewListRect().containsPoint(deckPoint)) {
                 m_logViewScroll += steps;
@@ -11650,7 +11652,7 @@ finally {
                 }
                 return true;
             }
-            if (!CCRect(0.f, 0.f, DECK_WIDTH, DECK_HEIGHT).containsPoint(deckPoint)) {
+            if (!CCRect(0.f, DECK_BOTTOM, DECK_WIDTH, DECK_VIEW_HEIGHT).containsPoint(deckPoint)) {
                 endTickEdit();
                 m_pressedTarget = HitTarget::Outside;
                 m_pressedStageSlot = -1;
@@ -12407,8 +12409,8 @@ finally {
         CCRect lit = padRect(m_tutSpot, 7.f);
         float x0 = std::clamp(lit.getMinX(), 0.f, DECK_WIDTH);
         float x1 = std::clamp(lit.getMaxX(), 0.f, DECK_WIDTH);
-        float y0 = std::clamp(lit.getMinY(), 0.f, DECK_HEIGHT);
-        float y1 = std::clamp(lit.getMaxY(), 0.f, DECK_HEIGHT);
+        float y0 = std::clamp(lit.getMinY(), DECK_BOTTOM, DECK_HEIGHT);
+        float y1 = std::clamp(lit.getMaxY(), DECK_BOTTOM, DECK_HEIGHT);
         ccColor4F shadeColor = color4(0, 0, 0, static_cast<int>(168.f * std::clamp(m_tutAlpha, 0.f, 1.f)));
         ccColor4F clearColor = color4(0, 0, 0, 0);
         auto fillBlock = [&](float ax, float ay, float bx, float by) {
@@ -12418,7 +12420,7 @@ finally {
             CCPoint points[4] = { CCPoint(ax, ay), CCPoint(bx, ay), CCPoint(bx, by), CCPoint(ax, by) };
             m_tutShade->drawPolygon(points, 4, shadeColor, 0.f, clearColor);
         };
-        fillBlock(0.f, 0.f, DECK_WIDTH, y0);
+        fillBlock(0.f, DECK_BOTTOM, DECK_WIDTH, y0);
         fillBlock(0.f, y1, DECK_WIDTH, DECK_HEIGHT);
         fillBlock(0.f, y0, x0, y1);
         fillBlock(x1, y0, DECK_WIDTH, y1);
@@ -12534,7 +12536,7 @@ finally {
             if (!isMobileHost() && m_deck) {
                 glass::steerLight(
                     geode::cocos::getMousePos(),
-                    m_deck->convertToWorldSpace(CCPoint(DECK_WIDTH * 0.5f, DECK_HEIGHT * 0.5f)),
+                    m_deck->convertToWorldSpace(CCPoint(DECK_WIDTH * 0.5f, DECK_BOTTOM + DECK_VIEW_HEIGHT * 0.5f)),
                     dt
                 );
             }
@@ -13036,9 +13038,10 @@ finally {
             if (m_pressedStageSlot >= 0 && m_pressedStageSlot < TAB_COUNT) {
                 if (m_tabOrder[m_pressedStageSlot] == 6) {
                     bool const spanish = uiSpanish();
-                    Loader::get()->queueInMainThread([spanish] {
+                    ccColor3B const accent = accentColor();
+                    Loader::get()->queueInMainThread([spanish, accent] {
                         toggleAfterflowPanel();
-                        afterflow::versions::open(spanish);
+                        afterflow::versions::open(spanish, accent);
                     });
                     return;
                 }
