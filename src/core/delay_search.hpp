@@ -19,13 +19,8 @@ inline std::vector<int> makeDelayLadder(int maxDelayTicks) {
     int const limit = std::clamp(maxDelayTicks, 0, MAX_DELAY_TICKS);
     std::vector<int> ladder;
     ladder.reserve(static_cast<std::size_t>(limit));
-    int tick = 1;
-    while (tick <= limit) {
+    for (int tick = 1; tick <= limit; ++tick) {
         ladder.push_back(tick);
-        tick += tick <= DENSE_DELAY_TICKS ? 1 : delayLadderStride(tick);
-    }
-    if (limit > 0 && ladder.back() != limit) {
-        ladder.push_back(limit);
     }
     return ladder;
 }

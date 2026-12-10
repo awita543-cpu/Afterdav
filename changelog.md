@@ -1,3 +1,16 @@
+# 4.1.6-alpha
+
+- Change: the highest delay is 380 ticks again, like before 4.1.5.
+- Fix: every tick of the delay now counts. Since 4.0.9 the search tested every delay one by one only up to 63 ticks and then jumped in steps of 2 to 6, so most values above 63 were never really tested and 380 did not reach 380. The search now tests every single delay from 1 up to your setting, in every mode, the custom stages, the per mode ticks and the orb buffer.
+- Fix: when the time for one click runs out before the search ends, the click is no longer thrown away. The delay that kept you alive the longest is used instead, so high settings still help even on a slow frame. This applies to the normal search and to the wave.
+- Change: at high delay settings one click may now search up to about two and a half frames (around 42 ms at 60 fps, 45 ms at most) so the search can actually reach the top of the range. Below 60 ticks nothing changes.
+- Update: version number raised to 4.1.6-alpha in the mod, the readme and the update check.
+
+# 4.1.5-alpha
+
+- Change: the highest delay is now 360 ticks again, instead of 380. The custom stages, the per mode ticks and the orb buffer all go up to 360, and the assist strength is spread over 0 to 360 so the top of the bar is the strongest setting.
+- Update: version number raised to 4.1.5-alpha in the mod, the readme and the update check.
+
 # 4.1.4-alpha
 
 - Change: the update check now uses the new repository, github.com/awita543-cpu/Afterdav. The old repository is no longer read.

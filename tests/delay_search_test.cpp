@@ -19,10 +19,9 @@ int main() {
 
     auto const full = makeDelayLadder(380);
     assert(full.back() == 380);
-    assert(full.size() < 200);
+    assert(full.size() == 380);
     for (std::size_t index = 1; index < full.size(); ++index) {
-        int const gap = full[index] - full[index - 1];
-        assert(gap >= 1 && gap <= afterflow::MAX_LADDER_STRIDE);
+        assert(full[index] - full[index - 1] == 1);
     }
 
     auto const clamped = makeDelayLadder(999);
