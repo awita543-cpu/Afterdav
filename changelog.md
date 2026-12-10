@@ -4,7 +4,7 @@ Hotfix for 4.0.0. It does not change how the assist, the interface, the fps tool
 
 - Fix: the project version in the build files said 4.1.6 while the mod said 4.0.0. Every file now reports the same version.
 - Fix: the manual release workflow suggested a very old default version (2.29.0). It now suggests the current one.
-- Fix: the macOS and iOS builds (GD 2.2091 and 2.2081) were cancelled by the 40 minute limit. They now have 90 minutes, build without LTO, and reuse compiler output between runs with ccache. The release workflow no longer runs twice at once, and the test build only runs by hand so it does not compete with the release for macOS runners.
+- Fix: the macOS and iOS builds (GD 2.2091 and 2.2081) were cancelled by the 40 minute limit. They now have 90 minutes, build without LTO, and reuse compiler output between runs with ccache. The macOS and iOS jobs use the macos-latest runners, which have more free capacity than macos-26, where the jobs waited in the queue for a long time. The release workflow no longer runs twice at once, and the test build only runs by hand so it does not compete with the release for macOS runners.
 - Check: every setting used by the code exists in the mod settings, every resource listed in the mod exists, and the delay ladder and spam tests pass (delays 1 up to 380 ticks, trigger cps 3 to 50, resolution 20 to 100, dynamic floor 30 to 90).
 - Update: version number is now 4.0.1.
 
