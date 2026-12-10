@@ -1,3 +1,12 @@
+# 4.1.4-alpha
+
+- Change: the update check now uses the new repository, github.com/awita543-cpu/Afterdav. The old repository is no longer read.
+- Change: the update check reads the list of releases instead of only the latest one, picks the newest version for you and downloads the file from that exact release.
+- New: official versions win over alpha versions. While you are on an alpha, any official release (like 3.0.0) is offered as an update even if its number is lower. Once you are on an official version, only higher official versions are offered (3.0.1, 3.0.2 and so on), and alpha releases are ignored.
+- Change: draft releases are skipped.
+- Note: nothing in this version touches ticks, prediction, spam assist or the fps tab.
+- Update: version number raised to 4.1.4-alpha in the mod, the readme and the update check.
+
 # 4.1.3-alpha
 
 - Fix: the mod did not compile on windows. The particle table of offscreen freeze had a field named "far", and windows.h turns that word into an empty macro, so the line was left broken and the build failed. The field has a new name and the build works again. Nothing changes on android, ios or macos.

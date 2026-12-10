@@ -1849,17 +1849,21 @@ finally {
         });
     }
 
-    constexpr char const* LATEST_RELEASE_API_URL =
-        "https://api.github.com/repos/davstudiotm-sketch/afterflow/releases/latest";
+    constexpr char const* RELEASES_API_URL =
+        "https://api.github.com/repos/awita543-cpu/Afterdav/releases?per_page=30";
     constexpr char const* RELEASE_URL_PREFIX =
-        "https://github.com/davstudiotm-sketch/afterflow/releases/tag/";
+        "https://github.com/awita543-cpu/Afterdav/releases/tag/";
+    constexpr char const* RELEASE_DOWNLOAD_PREFIX =
+        "https://github.com/awita543-cpu/Afterdav/releases/download/";
+    constexpr char const* RELEASE_LATEST_DOWNLOAD =
+        "https://github.com/awita543-cpu/Afterdav/releases/latest/download/";
 #if GEODE_COMP_GD_VERSION >= 22091
-    constexpr char const* UPDATE_ASSET_URL =
-        "https://github.com/davstudiotm-sketch/afterflow/releases/latest/download/after.dav.geode";
+    constexpr char const* UPDATE_ASSET_NAME = "after.dav.geode";
 #else
-    constexpr char const* UPDATE_ASSET_URL =
-        "https://github.com/davstudiotm-sketch/afterflow/releases/latest/download/after.dav-2.2081.geode";
+    constexpr char const* UPDATE_ASSET_NAME = "after.dav-2.2081.geode";
 #endif
+
+    std::string g_updateTag;
 
     std::string cleanVersion(std::string versionText) {
         auto isWhitespace = [](char character) {
@@ -1890,6 +1894,11 @@ finally {
     }
 
     bool isNewerVersion(std::string const& latestVersion, std::string const& installedVersion) {
+        bool const latestOfficial = latestVersion.find('-') == std::string::npos;
+        bool const installedOfficial = installedVersion.find('-') == std::string::npos;
+        if (latestOfficial != installedOfficial) {
+            return latestOfficial;
+        }
         auto parsedLatestVersion = VersionInfo::parse(padVersion(latestVersion));
         auto parsedInstalledVersion = VersionInfo::parse(padVersion(installedVersion));
         if (!parsedLatestVersion.isOk() || !parsedInstalledVersion.isOk()) {
@@ -2098,7 +2107,9 @@ finally {
         updateOverlay.startTime = std::chrono::steady_clock::now();
         showUpdateOverlay();
 
-        std::string assetUrl = UPDATE_ASSET_URL;
+        std::string assetUrl = g_updateTag.empty()
+            ? fmt::format("{}{}", RELEASE_LATEST_DOWNLOAD, UPDATE_ASSET_NAME)
+            : fmt::format("{}{}/{}", RELEASE_DOWNLOAD_PREFIX, g_updateTag, UPDATE_ASSET_NAME);
         say("downloading update from {} (target v{})", assetUrl, latestVersion);
 
         auto request = web::WebRequest();
@@ -2610,7 +2621,7 @@ finally {
             say("update {} is available but you skipped it", latestVersion);
             return;
         }
-        auto updateUrlText = fmt::format("{}{}", RELEASE_URL_PREFIX, latestVersion);
+        auto updateUrlText = fmt::format("{}{}", RELEASE_URL_PREFIX, g_updateTag.empty() ? latestVersion : g_updateTag);
         say("out of date: v{} installed, latest is {}", installedVersion, latestVersion);
         say("update at {}", updateUrlText);
         log::warn("after dav is out of date: v{} installed, latest is {}", installedVersion, latestVersion);
@@ -2651,7 +2662,7 @@ finally {
             web::WebRequest()
                 .header("Accept", "application/vnd.github+json")
                 .userAgent("Afterflow-Updater")
-                .get(LATEST_RELEASE_API_URL),
+                .get(RELEASES_API_URL),
             [isLoud, installedVersion](web::WebResponse webResponse) {
                 if (!webResponse.ok()) {
                     if (isLoud) {
@@ -2669,23 +2680,44 @@ finally {
                     return;
                 }
 
-                auto tag = json.unwrap()["tag_name"].asString();
-                if (!tag.isOk()) {
+                auto list = json.unwrap().asArray();
+                if (!list.isOk()) {
                     if (isLoud) {
-                        say("version check failed: release has no tag");
+                        say("version check failed: bad release list");
                     }
                     return;
                 }
 
-                auto latestVersion = cleanVersion(tag.unwrap());
-                if (latestVersion.empty()) {
-                    return;
+                std::string latestVersion;
+                std::string latestTag;
+                std::string notes;
+                for (auto const& release : list.unwrap()) {
+                    auto draft = release["draft"].asBool();
+                    if (draft.isOk() && draft.unwrap()) {
+                        continue;
+                    }
+                    auto tag = release["tag_name"].asString();
+                    if (!tag.isOk()) {
+                        continue;
+                    }
+                    auto candidate = cleanVersion(tag.unwrap());
+                    if (candidate.empty() || !isNewerVersion(candidate, installedVersion)) {
+                        continue;
+                    }
+                    if (!latestVersion.empty() && !isNewerVersion(candidate, latestVersion)) {
+                        continue;
+                    }
+                    latestVersion = candidate;
+                    latestTag = tag.unwrap();
+                    auto body = release["body"].asString();
+                    notes = body.isOk() ? body.unwrap() : std::string();
                 }
 
-                std::string notes;
-                auto body = json.unwrap()["body"].asString();
-                if (body.isOk()) {
-                    notes = body.unwrap();
+                if (latestVersion.empty()) {
+                    if (isLoud) {
+                        say("version check: up to date (v{})", installedVersion);
+                    }
+                    return;
                 }
 
                 if (!isNewerVersion(latestVersion, installedVersion)) {
@@ -2695,7 +2727,8 @@ finally {
                     return;
                 }
 
-                geode::queueInMainThread([isLoud, installedVersion, latestVersion, notes] {
+                geode::queueInMainThread([isLoud, installedVersion, latestVersion, latestTag, notes] {
+                    g_updateTag = latestTag;
                     announceUpdate(isLoud, installedVersion, latestVersion, notes);
                 });
             }
