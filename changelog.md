@@ -1,3 +1,10 @@
+# 3.0.0-beta
+
+- Hotfix: speed portals work again in practice and normal mode. The prediction was colliding with them as if they were head blocks.
+- Hotfix: the update check no longer offers the old 4.x alpha builds as newer versions.
+- Change: the panel is up to 22% taller when the screen has room, so buttons are easier to press.
+- Update: version number is now 3.0.0-beta.
+
 # 4.1.9-alpha
 
 - New: Versions tab. It lists the published releases, "?" shows what each one brings and Download installs it and restarts the game after 3 seconds.

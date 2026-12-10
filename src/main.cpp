@@ -117,8 +117,7 @@ namespace {
     }
 
     constexpr uint64_t COLLIDING_OBJECT_TYPES = typeBit(GameObjectType::Solid) | typeBit(GameObjectType::Hazard) | typeBit(GameObjectType::Slope) |
-                                         typeBit(GameObjectType::CollisionObject) | typeBit(GameObjectType::AnimatedHazard) |
-                                         typeBit(GameObjectType::Modifier);
+                                         typeBit(GameObjectType::CollisionObject) | typeBit(GameObjectType::AnimatedHazard);
 
     constexpr uint64_t HAZARD_OBJECT_TYPES = typeBit(GameObjectType::Hazard) | typeBit(GameObjectType::AnimatedHazard);
 
@@ -2704,7 +2703,7 @@ finally {
                         continue;
                     }
                     auto candidate = cleanVersion(tag.unwrap());
-                    if (candidate.empty() || !isNewerVersion(candidate, installedVersion)) {
+                    if (candidate.empty() || candidate.starts_with("4.") || !isNewerVersion(candidate, installedVersion)) {
                         continue;
                     }
                     if (!latestVersion.empty() && !isNewerVersion(candidate, latestVersion)) {
@@ -6358,6 +6357,7 @@ finally {
         CCPoint m_launcherDragStart;
         CCPoint m_launcherDragOffset;
         float m_deckScale = 1.f;
+        float m_deckScaleY = 1.f;
         float m_launcherScale = 1.f;
         bool m_isOpen = false;
         bool m_popupHidden = false;
@@ -8711,7 +8711,10 @@ finally {
         float fitScale = std::min(fitMargin * safeArea.size.width / DECK_WIDTH, fitMargin * safeArea.size.height / DECK_HEIGHT);
         float comfortableScale = std::min(fitScale, comfortCap);
         m_deckScale = std::min(std::max(comfortableScale * getUIPanelScale(), 0.2f), fitScale);
-        m_deck->setScale(m_deckScale);
+        float const tallScale = fitMargin * safeArea.size.height / DECK_HEIGHT;
+        m_deckScaleY = std::max(m_deckScale, std::min(m_deckScale * 1.22f, tallScale));
+        m_deck->setScaleX(m_deckScale);
+        m_deck->setScaleY(m_deckScaleY);
         m_deck->setPosition(CCPoint(safeArea.getMidX(), safeArea.getMidY()));
 
         m_launcherScale = std::clamp(getUIPanelScale(), 0.75f, 1.25f) * launcherSize();
@@ -11375,8 +11378,9 @@ finally {
 
         m_deck->stopAllActions();
         m_deck->setVisible(true);
-        m_deck->setScale(m_deckScale * 0.88f);
-        m_deck->runAction(CCEaseBackOut::create(CCScaleTo::create(0.3f, m_deckScale)));
+        m_deck->setScaleX(m_deckScale * 0.88f);
+        m_deck->setScaleY(m_deckScaleY * 0.88f);
+        m_deck->runAction(CCEaseBackOut::create(CCScaleTo::create(0.3f, m_deckScale, m_deckScaleY)));
 
         if (m_tutorialStep < 0 && !Mod::get()->getSavedValue<bool>(TUTORIAL_DONE_KEY, false)) {
             startTutorial();
@@ -11406,7 +11410,7 @@ finally {
 
         m_deck->stopAllActions();
         m_deck->runAction(CCSequence::create(
-            CCEaseIn::create(CCScaleTo::create(0.12f, m_deckScale * 0.96f), 1.5f),
+            CCEaseIn::create(CCScaleTo::create(0.12f, m_deckScale * 0.96f, m_deckScaleY * 0.96f), 1.5f),
             CallFuncExt::create([this] {
                 if (!m_isOpen && m_deck) {
                     m_deck->setVisible(false);
@@ -16976,7 +16980,10 @@ class $modify(BufBaseGameLayer, GJBaseGameLayer) {
             }
             auto objectType = static_cast<unsigned>(gameObject->m_objectType);
             uint64_t typeBitMask = objectType < 64 ? (1ull << objectType) : 0;
-            if (keptTypesMask & typeBitMask) {
+            int const objectId = gameObject->m_objectID;
+            bool const isHeadBlock = gameObject->m_objectType == GameObjectType::Modifier &&
+                (objectId == 1755 || objectId == 1813 || objectId == 1829 || objectId == 1859 || objectId == 2866);
+            if (isHeadBlock || (keptTypesMask & typeBitMask)) {
 
                 if (!state.simulationDisabledObjects.empty() && state.simulationDisabledObjects.contains(gameObject)) {
                     continue;
