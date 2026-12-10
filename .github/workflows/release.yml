@@ -17,11 +17,15 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   build-2091:
     name: ${{ matrix.config.name }} (GD 2.2091)
     runs-on: ${{ matrix.config.os }}
-    timeout-minutes: 40
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
@@ -50,15 +54,25 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Cache compiler output (macOS and iOS)
+        if: runner.os == 'macOS'
+        uses: hendrikmuhs/ccache-action@v1.2
+        with:
+          key: ccache-${{ matrix.config.id }}-${{ github.job }}
+          max-size: 1G
+
       - name: Build the mod
         id: build
         uses: geode-sdk/build-geode-mod@main
+        env:
+          CMAKE_C_COMPILER_LAUNCHER: ${{ runner.os == 'macOS' && 'ccache' || '' }}
+          CMAKE_CXX_COMPILER_LAUNCHER: ${{ runner.os == 'macOS' && 'ccache' || '' }}
         with:
           sdk: given
           cli: latest
           combine: false
           target: ${{ matrix.config.target }}
-          use-lto: ${{ matrix.config.id != 'mac' }}
+          use-lto: ${{ matrix.config.id != 'mac' && matrix.config.id != 'ios' }}
           bindings-ref: ${{ matrix.config.bindings-ref }}
           configure-args: ${{ matrix.config.configure-args }}
 
@@ -72,7 +86,7 @@ jobs:
   build-2081:
     name: ${{ matrix.config.name }} (GD 2.2081)
     runs-on: ${{ matrix.config.os }}
-    timeout-minutes: 40
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
@@ -103,15 +117,25 @@ jobs:
         shell: bash
         run: python tools/retarget-gd-version.py 2.2081 5.11.2
 
+      - name: Cache compiler output (macOS and iOS)
+        if: runner.os == 'macOS'
+        uses: hendrikmuhs/ccache-action@v1.2
+        with:
+          key: ccache-${{ matrix.config.id }}-${{ github.job }}
+          max-size: 1G
+
       - name: Build the mod
         id: build
         uses: geode-sdk/build-geode-mod@main
+        env:
+          CMAKE_C_COMPILER_LAUNCHER: ${{ runner.os == 'macOS' && 'ccache' || '' }}
+          CMAKE_CXX_COMPILER_LAUNCHER: ${{ runner.os == 'macOS' && 'ccache' || '' }}
         with:
           sdk: 5.11.2
           cli: latest
           combine: false
           target: ${{ matrix.config.target }}
-          use-lto: ${{ matrix.config.id != 'mac' }}
+          use-lto: ${{ matrix.config.id != 'mac' && matrix.config.id != 'ios' }}
           configure-args: ${{ matrix.config.configure-args }}
 
       - name: Upload the GD 2.2081 build
