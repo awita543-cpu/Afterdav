@@ -115,7 +115,8 @@ namespace {
     }
 
     constexpr uint64_t COLLIDING_OBJECT_TYPES = typeBit(GameObjectType::Solid) | typeBit(GameObjectType::Hazard) | typeBit(GameObjectType::Slope) |
-                                         typeBit(GameObjectType::CollisionObject) | typeBit(GameObjectType::AnimatedHazard);
+                                         typeBit(GameObjectType::CollisionObject) | typeBit(GameObjectType::AnimatedHazard) |
+                                         typeBit(GameObjectType::Modifier);
 
     constexpr uint64_t HAZARD_OBJECT_TYPES = typeBit(GameObjectType::Hazard) | typeBit(GameObjectType::AnimatedHazard);
 
@@ -15217,6 +15218,12 @@ finally {
             return false;
         }
 
+        if (isDown && !hasWave && !hasShip && !state.hasAppliedInput && state.queuedInputs.size() >= 2 && state.queuedInputs.front().isDown &&
+            !state.queuedInputs.back().isDown && state.queuedInputs.front().ticksRemaining > st(24)) {
+            resetPending();
+            state.releaseShiftTicks = 0;
+        }
+
         if (!state.queuedInputs.empty()) {
             int afterTicks = state.queuedInputs.back().ticksRemaining;
             queueInput(std::max(state.inputShiftTicks - earlyTicks, afterTicks), isDown);
@@ -15384,6 +15391,18 @@ finally {
                 debugBestDelay, debugBestResult, horizonTicks);
             state.hasAppliedInput = isDown;
             return false;
+        }
+
+        if (isGroundPress && savedTick + 2 <= maxDelayTicks && landingTick > 0) {
+            g_simulationTimedOut = false;
+            searchStartTime = std::chrono::steady_clock::now();
+            SimEnd firstEnd, secondEnd;
+            int const firstResult = simulateOrbs(playLayer, player1, player2, isDual, savedTick + 1, isDown, horizonTicks, releaseAfterTicks, landingTick, &firstEnd);
+            if (firstResult >= landingTick &&
+                simulateOrbs(playLayer, player1, player2, isDual, savedTick + 2, isDown, horizonTicks, releaseAfterTicks, landingTick, &secondEnd) >= landingTick) {
+                ++savedTick;
+            }
+            g_simulationTimedOut = false;
         }
 
         if (isDown && !state.skipPressHandling) {

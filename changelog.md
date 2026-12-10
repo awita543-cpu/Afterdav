@@ -1,3 +1,10 @@
+# 4.1.7-alpha
+
+- Fix: a new click is no longer held back behind an older delayed click. If the old press is still waiting a long time and you click again, the new click takes its place.
+- Fix: ground jumps now get one extra tick of safety margin when there is room, so a save no longer clips a spike by a pixel.
+- Fix: the prediction now sees the 2.2 modifier blocks (such as the head collision and flip blocks), so it no longer treats a safe ceiling touch as a death.
+- Update: version number raised to 4.1.7-alpha.
+
 # 4.1.6-alpha
 
 - Change: the highest delay is 380 ticks again, like before 4.1.5.
