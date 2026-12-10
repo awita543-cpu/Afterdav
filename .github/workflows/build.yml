@@ -1,4 +1,4 @@
-name: Build Afterflow
+name: Build DavMod
 
 on:
   workflow_dispatch:
@@ -186,5 +186,5 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Afterflow-GD-2.2081
+          name: DavMod-GD-2.2081
           path: out

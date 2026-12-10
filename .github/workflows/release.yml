@@ -1,4 +1,4 @@
-name: Release Afterflow
+name: Release DavMod
 
 on:
   push:
@@ -218,7 +218,7 @@ jobs:
           set -euo pipefail
           tag="${{ steps.tag.outputs.tag }}"
           {
-            echo "**Afterflow V${tag}**"
+            echo "**DavMod V${tag}**"
             echo
             awk '/^# /{ if (seen) exit; seen=1; next } seen { print }' changelog.md
             echo
@@ -246,15 +246,15 @@ jobs:
           if git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null 2>&1; then
             echo "tag $tag already exists"
           else
-            git tag -a "$tag" -m "Afterflow v$tag" "${{ github.sha }}"
+            git tag -a "$tag" -m "DavMod v$tag" "${{ github.sha }}"
             git push origin "$tag"
           fi
 
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" --clobber packages/*.geode
-            gh release edit "$tag" --title "Afterflow V$tag" --notes-file notes.md --latest
+            gh release edit "$tag" --title "DavMod V$tag" --notes-file notes.md --latest
           else
-            gh release create "$tag" --title "Afterflow V$tag" --notes-file notes.md packages/*.geode
+            gh release create "$tag" --title "DavMod V$tag" --notes-file notes.md packages/*.geode
           fi
 
           gh release view "$tag"

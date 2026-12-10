@@ -1,3 +1,8 @@
+# 3.0.3-beta
+
+- Fix: releases are now published as "DavMod" instead of "Afterflow". The release title, the release notes header, the tag message and the workflow names use the new name.
+- Update: version number is now 3.0.3-beta.
+
 # 3.0.2-beta
 
 - Change: the Versions window was redesigned with the glass style of the panel. It has rounded cards, LATEST and INSTALLED badges and clearer buttons.
