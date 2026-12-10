@@ -1,3 +1,8 @@
+# 3.0.4-beta
+
+- Fix: the Versions window drew as a white block with broken lines. Its shapes now use the same alpha blending as the main panel, so the glass, the cards, the badges and the buttons show correctly.
+- Update: version number is now 3.0.4-beta.
+
 # 3.0.3-beta
 
 - Fix: releases are now published as "DavMod" instead of "Afterflow". The release title, the release notes header, the tag message and the workflow names use the new name.

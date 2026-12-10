@@ -49,6 +49,14 @@ namespace {
         return font;
     }
 
+    CCDrawNode* makeDraw() {
+        auto node = CCDrawNode::create();
+        if (node) {
+            node->setBlendFunc({ GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA });
+        }
+        return node;
+    }
+
     void roundRect(CCDrawNode* node, CCRect const& rect, float radius, ccColor4F fill, ccColor4F border, float borderWidth) {
         if (!node || rect.size.width <= 0.f || rect.size.height <= 0.f) {
             return;
@@ -87,7 +95,7 @@ namespace {
         auto root = CCNode::create();
         root->setContentSize({ width, height });
         root->setAnchorPoint({ 0.5f, 0.5f });
-        auto draw = CCDrawNode::create();
+        auto draw = makeDraw();
         if (style == 2) {
             roundRect(draw, CCRect(-1.f, -2.f, width + 2.f, height + 3.f), radius + 1.f, rgba(accent, 34), rgba(0, 0, 0, 0), 0.f);
             roundRect(draw, CCRect(0.f, 0.f, width, height), radius, rgba(accent, 214), rgba(255, 255, 255, 110), 1.f);
@@ -174,7 +182,7 @@ namespace {
             m_mainLayer = CCLayer::create();
             this->addChild(m_mainLayer);
 
-            auto frame = CCDrawNode::create();
+            auto frame = makeDraw();
             float const left = center.x - PANEL_W * 0.5f;
             float const bottom = center.y - PANEL_H * 0.5f;
             for (int ring = 4; ring >= 1; --ring) {
@@ -194,7 +202,7 @@ namespace {
             title->setPosition({ left + 24.f, center.y + 123.f });
             m_mainLayer->addChild(title);
 
-            auto accentBar = CCDrawNode::create();
+            auto accentBar = makeDraw();
             roundRect(accentBar, CCRect(left + 24.f, center.y + 107.f, 34.f, 3.f), 1.5f, rgba(m_accent, 230), rgba(0, 0, 0, 0), 0.f);
             m_mainLayer->addChild(accentBar);
 
@@ -331,7 +339,7 @@ namespace {
                 auto const& release = m_releases[index];
                 bool const installed = cleanTag(release.tag) == m_installed;
 
-                auto card = CCDrawNode::create();
+                auto card = makeDraw();
                 roundRect(card, CCRect(left, y - ROW_H * 0.5f, ROW_W, ROW_H), 12.f, rgba(255, 255, 255, installed ? 20 : 12), rgba(installed ? ccColor3B(m_accent) : ccColor3B(255, 255, 255), installed ? 120 : 44), 1.f);
                 roundRect(card, CCRect(left + 2.f, y, ROW_W - 4.f, ROW_H * 0.5f - 2.f), 10.f, rgba(255, 255, 255, 8), rgba(0, 0, 0, 0), 0.f);
                 m_rows->addChild(card);
@@ -349,7 +357,7 @@ namespace {
                     label->setColor(color);
                     fitLabel(label, 8.f, 0.f);
                     float const width = label->getScaledContentSize().width + 12.f;
-                    auto badge = CCDrawNode::create();
+                    auto badge = makeDraw();
                     roundRect(badge, CCRect(badgeX, y - 7.f, width, 14.f), 7.f, rgba(color, 38), rgba(color, 150), 1.f);
                     m_rows->addChild(badge);
                     label->setPosition({ badgeX + width * 0.5f, y });
