@@ -1,4 +1,5 @@
 #include <Geode/Geode.hpp>
+#include <random>
 #include "spam/spam.hpp"
 #include "core/afterflow.hpp"
 #include "core/delay_search.hpp"
@@ -3877,6 +3878,7 @@ finally {
             {"spam assist", "asistente de spam"}, {"stage", "etapa"}, {"style", "estilo"}, {"theme", "tema"},
             {"tap + custom to make an editable copy of this stage", "toca + custom para crear una copia editable de esta etapa"},
             {"tap a mode to turn it on or off, - / + sets its cps", "toca un modo para activarlo o apagarlo, - / + cambia sus cps"},
+            {"tap a mode to turn it on or off, -10 - + +10 set its cps", "toca un modo para activarlo o apagarlo, -10 - + +10 cambian sus cps"},
             {"tap a sound to hear it and pick it", "toca un sonido para oírlo y elegirlo"},
             {"tap a stage above to apply it", "toca una etapa arriba para aplicarla"},
             {"ticks per mode", "ticks por modo"}, {"toggle click sound", "activar sonido de clic"},
@@ -4895,10 +4897,22 @@ finally {
         return CCRect(plus ? cell.getMaxX() - 34.f : cell.getMinX() + 4.f, cell.getMinY() + 3.f, 30.f, SPAM_STEP_H - 6.f);
     }
     CCRect spamTileRect(int index) { return CCRect(spamColX(index % 4), SPAM_TILE_Y[index / 4], SPAM_COL_W, SPAM_TILE_H); }
+    CCRect spamTileStepRect(int index, int which) {
+        auto tile = spamTileRect(index);
+        float const gap = 4.f;
+        float const width = (tile.size.width - 12.f - gap * 3.f) / 4.f;
+        return CCRect(tile.getMinX() + 6.f + static_cast<float>(which) * (width + gap), tile.getMinY() + 6.f, width, 24.f);
+    }
     CCRect spamTileBtnRect(int index, bool plus) {
         auto tile = spamTileRect(index);
-        return CCRect(plus ? tile.getMaxX() - 40.f : tile.getMinX() + 6.f, tile.getMinY() + 6.f, 34.f, 24.f);
+        return spamTileStepRect(index, plus ? 2 : 1);
     }
+    constexpr int SPAM_TILE_STEPS = 4;
+    constexpr int SPAM_TILE_STEP_SIZE[SPAM_TILE_STEPS] = { -10, -1, 1, 10 };
+    constexpr char const* SPAM_TILE_STEP_TEXT[SPAM_TILE_STEPS] = { "-10", "-", "+", "+10" };
+    constexpr int SPAM_LAG_CPS = 50;
+    CCRect spamWarnRect() { return CCRect(CONTENT_X + CONTENT_WIDTH * 0.5f - 250.f, 36.f, 500.f, 176.f); }
+    CCRect spamWarnOkRect() { auto card = spamWarnRect(); return CCRect(card.getMidX() - 90.f, card.getMinY() + 14.f, 180.f, 32.f); }
 
     constexpr int FPS_CHIP_COUNT = 4;
     constexpr int FPS_PRESET_COUNT = 8;
@@ -6048,6 +6062,8 @@ finally {
             SpamStep,
             SpamTile,
             SpamTileStep,
+            SpamWarnOk,
+            SpamWarnCard,
             FpsChip,
             FpsRes,
             FpsPreset,
@@ -6226,7 +6242,15 @@ finally {
         CCLabelBMFont* m_spamTileNames[SM_COUNT] = {};
         CCLabelBMFont* m_spamTileStates[SM_COUNT] = {};
         CCLabelBMFont* m_spamTileValues[SM_COUNT] = {};
-        CCLabelBMFont* m_spamTileGlyphs[SM_COUNT * 2] = {};
+        CCLabelBMFont* m_spamTileGlyphs[SM_COUNT * 4] = {};
+        CCNode* m_spamWarn = nullptr;
+        CCDrawNode* m_spamWarnBar = nullptr;
+        CCLabelBMFont* m_spamWarnTitle = nullptr;
+        CCLabelBMFont* m_spamWarnLines[4] = {};
+        CCLabelBMFont* m_spamWarnOk = nullptr;
+        bool m_spamWarnOpen = false;
+        void openSpamWarn(int cps);
+        void closeSpamWarn();
         CCDrawNode* m_modeTicksBar = nullptr;
         CCLabelBMFont* m_modeTicksHeaderLabel = nullptr;
         CCLabelBMFont* m_modeTicksHintLabel = nullptr;
@@ -7831,9 +7855,14 @@ finally {
             m_spamTileNames[index] = nullptr;
             m_spamTileStates[index] = nullptr;
             m_spamTileValues[index] = nullptr;
-            m_spamTileGlyphs[index * 2] = nullptr;
-            m_spamTileGlyphs[index * 2 + 1] = nullptr;
+            for (int which = 0; which < 4; ++which) { m_spamTileGlyphs[index * 4 + which] = nullptr; }
         }
+        m_spamWarn = nullptr;
+        m_spamWarnBar = nullptr;
+        m_spamWarnTitle = nullptr;
+        for (auto*& line : m_spamWarnLines) { line = nullptr; }
+        m_spamWarnOk = nullptr;
+        m_spamWarnOpen = false;
         m_modeTicksBar = nullptr;
         m_modeTicksHeaderLabel = nullptr;
         m_modeTicksHintLabel = nullptr;
@@ -8414,7 +8443,7 @@ finally {
             m_spamPane->addChild(status, 2);
             m_spamStatusLabel = status;
         }
-        if (auto* hint = makeLabel("tap a mode to turn it on or off, - / + sets its cps", false, 0.56f, faintTextColor())) {
+        if (auto* hint = makeLabel("tap a mode to turn it on or off, -10 - + +10 set its cps", false, 0.56f, faintTextColor())) {
             fitLabelToWidth(hint, SPAM_INNER_W);
             hint->setAnchorPoint(CCPoint(0.f, 0.5f));
             hint->setPosition(CCPoint(SPAM_INNER_X + 2.f, SPAM_HINT_Y));
@@ -8464,19 +8493,45 @@ finally {
                 m_spamPane->addChild(stateLabel, 2);
                 m_spamTileStates[index] = stateLabel;
             }
-            auto mid = spamTileBtnRect(index, false);
             if (auto* value = makeLabel("10 cps", false, 0.54f, onSurfaceStrong())) {
-                value->setPosition(CCPoint(tile.getMidX(), mid.getMidY()));
+                value->setPosition(CCPoint(tile.getMidX(), tile.getMinY() + 41.f));
                 m_spamPane->addChild(value, 2);
                 m_spamTileValues[index] = value;
             }
-            for (int which = 0; which < 2; ++which) {
-                auto rect = spamTileBtnRect(index, which == 1);
-                if (auto* glyph = makeLabel(which == 1 ? "+" : "-", false, 0.62f, accentColor())) {
+            for (int which = 0; which < SPAM_TILE_STEPS; ++which) {
+                auto rect = spamTileStepRect(index, which);
+                if (auto* glyph = makeLabel(SPAM_TILE_STEP_TEXT[which], false, which == 0 || which == 3 ? 0.46f : 0.62f, accentColor())) {
                     glyph->setPosition(CCPoint(rect.getMidX(), rect.getMidY()));
+                    fitLabelToWidth(glyph, rect.size.width - 4.f);
                     m_spamPane->addChild(glyph, 2);
-                    m_spamTileGlyphs[index * 2 + which] = glyph;
+                    m_spamTileGlyphs[index * 4 + which] = glyph;
                 }
+            }
+        }
+        m_spamWarn = CCNode::create();
+        m_spamWarn->setVisible(false);
+        m_spamPane->addChild(m_spamWarn, 20);
+        m_spamWarnBar = makeDrawNode();
+        m_spamWarn->addChild(m_spamWarnBar, 1);
+        {
+            auto card = spamWarnRect();
+            if (auto* title = makeLabel("-", true, 0.62f, warningColor())) {
+                title->setPosition(CCPoint(card.getMidX(), card.getMaxY() - 24.f));
+                m_spamWarn->addChild(title, 2);
+                m_spamWarnTitle = title;
+            }
+            for (int line = 0; line < 4; ++line) {
+                if (auto* text = makeLabel("-", false, 0.48f, line == 3 ? faintTextColor() : softTextColor())) {
+                    text->setPosition(CCPoint(card.getMidX(), card.getMaxY() - 54.f - static_cast<float>(line) * 19.f));
+                    m_spamWarn->addChild(text, 2);
+                    m_spamWarnLines[line] = text;
+                }
+            }
+            auto ok = spamWarnOkRect();
+            if (auto* text = makeLabel("-", false, 0.56f, onSurfaceStrong())) {
+                text->setPosition(CCPoint(ok.getMidX(), ok.getMidY()));
+                m_spamWarn->addChild(text, 2);
+                m_spamWarnOk = text;
             }
         }
 
@@ -10111,6 +10166,51 @@ finally {
         if (m_terminalButton) { m_terminalButton->setVisible(false); }
     }
 
+    void AfterflowOverlay::openSpamWarn(int cps) {
+        if (!m_spamWarn || !m_spamWarnBar) {
+            return;
+        }
+        bool const es = Mod::get()->getSettingValue<std::string>("ui-language") == "es";
+        glass::clear(m_spamWarnBar);
+        auto card = spamWarnRect();
+        drawCurvedRect(m_spamWarnBar, CCRect(CONTENT_X + 6.f, 20.f, CONTENT_WIDTH - 12.f, 300.f), 12.f, color4(0, 0, 0, 120), color4(0, 0, 0, 0), 0.f);
+        drawCurvedRect(m_spamWarnBar, card, 14.f, color4(warningColor(), 40), color4(warningColor(), 200), 1.5f);
+        drawCurvedRect(m_spamWarnBar, CCRect(card.getMinX() + 18.f, card.getMaxY() - 40.f, card.size.width - 36.f, 1.f), 0.5f, color4(warningColor(), 120), color4(warningColor(), 0), 0.f);
+        drawCurvedRect(m_spamWarnBar, spamWarnOkRect(), 9.f, color4(accentColor(), 70), color4(accentColor(), 210), 1.f);
+        std::string const lines[4] = {
+            es ? fmt::format("pusiste {} cps. desde {} cps en adelante el juego puede dar lag.", cps, SPAM_LAG_CPS)
+               : fmt::format("you set {} cps. from {} cps and up the game can lag.", cps, SPAM_LAG_CPS),
+            es ? "los números altos meten muchos clics por segundo y pueden bajar los fps,"
+               : "high numbers push a lot of clicks per second and can drop your fps,",
+            es ? "sobre todo en teléfonos o con muchos mods. si notas tirones, bájalo."
+               : "mostly on phones or with many mods. if it stutters, turn it down.",
+            es ? fmt::format("el límite es {} cps. los botones -10 / +10 cambian de 10 en 10.", SPAM_CPS_MAX)
+               : fmt::format("the limit is {} cps. the -10 / +10 buttons change it by 10.", SPAM_CPS_MAX),
+        };
+        if (m_spamWarnTitle) {
+            m_spamWarnTitle->setString(es ? "cuidado: cps altos" : "careful: high cps");
+            fitLabelToWidth(m_spamWarnTitle, card.size.width - 40.f);
+        }
+        for (int line = 0; line < 4; ++line) {
+            if (m_spamWarnLines[line]) {
+                m_spamWarnLines[line]->setString(lines[line].c_str());
+                fitLabelToWidth(m_spamWarnLines[line], card.size.width - 36.f);
+            }
+        }
+        if (m_spamWarnOk) {
+            m_spamWarnOk->setString(es ? "entendido" : "got it");
+        }
+        m_spamWarn->setVisible(true);
+        m_spamWarnOpen = true;
+    }
+
+    void AfterflowOverlay::closeSpamWarn() {
+        m_spamWarnOpen = false;
+        if (m_spamWarn) {
+            m_spamWarn->setVisible(false);
+        }
+    }
+
     void AfterflowOverlay::refreshSpam() {
         if (!m_spamBar || !m_spamPane || m_activeTab != 4) {
             return;
@@ -10175,8 +10275,9 @@ finally {
             if (redraw) {
                 drawCurvedRect(m_spamBar, spamTileRect(index), 8.f,
                     on ? color4(accentColor(), 30) : panelTint(7), on ? color4(accentColor(), 120) : panelTint(26), 1.f);
-                for (int which = 0; which < 2; ++which) {
-                    drawCurvedRect(m_spamBar, spamTileBtnRect(index, which == 1), 6.f, color4(accentColor(), 34), color4(accentColor(), 130), 1.f);
+                for (int which = 0; which < SPAM_TILE_STEPS; ++which) {
+                    bool const big = which == 0 || which == 3;
+                    drawCurvedRect(m_spamBar, spamTileStepRect(index, which), 6.f, color4(accentColor(), big ? 52 : 34), color4(accentColor(), big ? 170 : 130), 1.f);
                 }
             }
             if (m_spamTileNames[index] && redraw) {
@@ -10186,7 +10287,11 @@ finally {
                 locSet(m_spamTileStates[index], on ? "helping" : "off");
                 m_spamTileStates[index]->setColor(on ? accentColor() : faintTextColor());
             }
-            spamSetText(m_spamTileValues[index], fmt::format("{} cps", spamIntSetting(spamKey("spam-cps-", mode).c_str())), 0.54f, SPAM_COL_W - 90.f);
+            int const tileCps = spamIntSetting(spamKey("spam-cps-", mode).c_str());
+            spamSetText(m_spamTileValues[index], tileCps >= SPAM_LAG_CPS ? fmt::format("{} cps !", tileCps) : fmt::format("{} cps", tileCps), 0.54f, SPAM_COL_W - 20.f);
+            if (m_spamTileValues[index] && redraw) {
+                m_spamTileValues[index]->setColor(tileCps >= SPAM_LAG_CPS ? warningColor() : onSurfaceStrong());
+            }
         }
 
         if (m_spamStatusLabel) {
@@ -12716,6 +12821,12 @@ finally {
                 return HitTarget::Tab;
             }
         }
+        if (m_activeTab == 4 && m_spamWarnOpen) {
+            if (spamWarnOkRect().containsPoint(point)) {
+                return HitTarget::SpamWarnOk;
+            }
+            return HitTarget::SpamWarnCard;
+        }
         if (m_activeTab == 4) {
             for (int index = 0; index < SPAM_CHIP_COUNT; ++index) {
                 if (spamChipRect(index).containsPoint(point)) {
@@ -12732,9 +12843,9 @@ finally {
                 }
             }
             for (int index = 0; index < SM_COUNT; ++index) {
-                for (int which = 0; which < 2; ++which) {
-                    if (spamTileBtnRect(index, which == 1).containsPoint(point)) {
-                        if (stageSlot) { *stageSlot = index * 2 + which; }
+                for (int which = 0; which < SPAM_TILE_STEPS; ++which) {
+                    if (spamTileStepRect(index, which).containsPoint(point)) {
+                        if (stageSlot) { *stageSlot = index * 4 + which; }
                         return HitTarget::SpamTileStep;
                     }
                 }
@@ -13095,6 +13206,13 @@ finally {
             return;
         }
 
+        if (target == HitTarget::SpamWarnOk) {
+            closeSpamWarn();
+            return;
+        }
+        if (target == HitTarget::SpamWarnCard) {
+            return;
+        }
         if (target == HitTarget::SpamChip || target == HitTarget::SpamStep || target == HitTarget::SpamTile || target == HitTarget::SpamTileStep) {
             auto* mod = Mod::get();
             int const slot = m_pressedStageSlot;
@@ -13125,10 +13243,14 @@ finally {
                 auto key = spamKey("spam-mode-", static_cast<SpamMode>(slot));
                 mod->setSettingValue<bool>(key, !mod->getSettingValue<bool>(key));
             }
-            else if (target == HitTarget::SpamTileStep && slot >= 0 && slot < SM_COUNT * 2) {
-                auto key = spamKey("spam-cps-", static_cast<SpamMode>(slot / 2));
-                int value = spamIntSetting(key.c_str()) + ((slot % 2) == 1 ? 1 : -1);
-                mod->setSettingValue<int64_t>(key, std::clamp(value, SPAM_CPS_MIN, SPAM_CPS_MAX));
+            else if (target == HitTarget::SpamTileStep && slot >= 0 && slot < SM_COUNT * SPAM_TILE_STEPS) {
+                auto key = spamKey("spam-cps-", static_cast<SpamMode>(slot / SPAM_TILE_STEPS));
+                int const before = spamIntSetting(key.c_str());
+                int const after = std::clamp(before + SPAM_TILE_STEP_SIZE[slot % SPAM_TILE_STEPS], SPAM_CPS_MIN, SPAM_CPS_MAX);
+                mod->setSettingValue<int64_t>(key, after);
+                if (before < SPAM_LAG_CPS && after >= SPAM_LAG_CPS) {
+                    openSpamWarn(after);
+                }
             }
             spamReadSettings();
             refreshSpam();
@@ -14999,6 +15121,41 @@ finally {
         return makeDelayLadder(maxDelayTicks);
     }
 
+    constexpr int SAVE_WINDOW_MAX_TICKS = 120;
+
+    bool randomSaveTickOn() {
+        return Mod::get()->getSettingValue<bool>("random-save-tick");
+    }
+
+    int pickSaveTick(int firstDelay, int firstResult, int maxDelayTicks, int* landingTick, std::function<int(int)> const& safeResult,
+        std::function<bool()> const& outOfTime) {
+        *landingTick = firstResult;
+        if (!randomSaveTickOn()) {
+            return firstDelay;
+        }
+        std::vector<std::pair<int, int>> window;
+        window.emplace_back(firstDelay, firstResult);
+        int const limit = std::min(maxDelayTicks, firstDelay + SAVE_WINDOW_MAX_TICKS);
+        for (int delay = firstDelay + 1; delay <= limit && !outOfTime(); ++delay) {
+            int const result = safeResult(delay);
+            if (result < 0) {
+                break;
+            }
+            window.emplace_back(delay, result);
+        }
+        if (window.size() >= 4) {
+            window.pop_back();
+        }
+        static std::mt19937 generator(std::random_device{}());
+        std::uniform_int_distribution<std::size_t> pick(0, window.size() - 1);
+        auto const& chosen = window[pick(generator)];
+        if (window.size() > 1) {
+            say("save window {} ticks, picked +{}", window.size(), chosen.first);
+        }
+        *landingTick = chosen.second;
+        return chosen.first;
+    }
+
     int searchSmallest(int horizonTicks, int maxDelayTicks, int baseDelay, int* landingTick, std::function<int(int, int, SimEnd*)> const& scoreFunction,
         double budgetMilliseconds = -1.0, bool isQuiet = false, bool needsFullSearch = false) {
         if (budgetMilliseconds < 0.0) {
@@ -15033,8 +15190,13 @@ finally {
                         break;
                     }
                 }
-                *landingTick = candidateResult;
-                return candidateDelay;
+                return pickSaveTick(candidateDelay, candidateResult, maxDelayTicks, landingTick,
+                    [&](int delay) {
+                        SimEnd end;
+                        int result = scoreFunction(delay, targetTick, &end);
+                        return end == SimEnd::StopSearch || result < targetTick ? -1 : result;
+                    },
+                    [&] { return std::chrono::duration<double, std::milli>(clock::now() - startTime).count() > budgetMilliseconds; });
             }
             previousDelay = candidateDelay;
             if (std::chrono::duration<double, std::milli>(clock::now() - startTime).count() > budgetMilliseconds) {
@@ -15152,6 +15314,15 @@ finally {
                     }
                 }
                 *landingTick = candidateResult;
+                if (randomSaveTickOn()) {
+                    return pickSaveTick(candidateDelay, candidateResult, maxDelayTicks, landingTick,
+                        [&](int delay) {
+                            SimEnd end;
+                            int result = waveScore(gameLayer, player1, player2, isDual, delay, isDown, horizonTicks, targetTick, &end);
+                            return end == SimEnd::StopSearch || result < targetTick ? -1 : result;
+                        },
+                        [&] { return std::chrono::duration<double, std::milli>(clock::now() - startTime).count() > state.budgetMilliseconds; });
+                }
                 if (state.waveMarginEnabled && candidateDelay + 2 <= maxDelayTicks) {
                     SimEnd firstSimulationEnd, secondSimulationEnd;
                     if (waveScore(gameLayer, player1, player2, isDual, candidateDelay + 1, isDown, horizonTicks, targetTick, &firstSimulationEnd) >= targetTick &&
@@ -15244,8 +15415,14 @@ finally {
                         }
                     }
                 }
-                *landingTick = candidateResult;
-                return candidateDelay;
+                int const need = candidateResult >= horizonTicks ? horizonTicks : targetTick;
+                return pickSaveTick(candidateDelay, candidateResult, maxDelayTicks, landingTick,
+                    [&](int delay) {
+                        SimEnd end;
+                        int result = simulateOrbs(gameLayer, player1, player2, isDual, delay, isDown, horizonTicks, releaseAfterTicks, need, &end);
+                        return end == SimEnd::StopSearch || result < need ? -1 : result;
+                    },
+                    hasExceededBudget);
             }
             if (hasExceededBudget()) {
                 say("prediction budget hit at +{} ticks", candidateDelay);

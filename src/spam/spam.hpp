@@ -83,7 +83,7 @@ struct Pulse {
     }
 
     int step(unsigned tick, double cps, double holdFraction) {
-        double const period = TICKS_PER_SECOND / std::clamp(cps, 1.0, 120.0);
+        double const period = TICKS_PER_SECOND / std::clamp(cps, 1.0, 150.0);
         if (held && tick >= releaseAt) {
             held = false;
             return -1;

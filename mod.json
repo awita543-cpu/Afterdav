@@ -8,7 +8,7 @@
   },
   "id": "after.dav",
   "name": "DavMod",
-  "version": "4.0.1",
+  "version": "4.0.2",
   "developer": "DavStudio",
   "description": "a predictive input assist with spam assist, a clean control panel in english and spanish, built in help and optional interface sounds.",
   "tags": [
@@ -374,6 +374,12 @@
       "name": "spam assist",
       "description": "hold your spam and the mod takes over, clicking at a steady rate you choose. the same options live in the spam tab of the panel"
     },
+    "random-save-tick": {
+      "type": "bool",
+      "name": "random save tick",
+      "description": "when a jump can be saved on several ticks in a row, pick one of them at random instead of always the first one, so you are not always glued to the wall",
+      "default": true
+    },
     "spam-enabled": {
       "type": "bool",
       "name": "spam assist",
@@ -457,10 +463,10 @@
     "spam-cps-cube": {
       "type": "int",
       "name": "cube cps",
-      "description": "clicks per second in cube",
+      "description": "clicks per second (from 50 up it can lag) in cube",
       "default": 30,
       "min": 2,
-      "max": 60
+      "max": 150
     },
     "spam-mode-ship": {
       "type": "bool",
@@ -471,10 +477,10 @@
     "spam-cps-ship": {
       "type": "int",
       "name": "ship cps",
-      "description": "clicks per second in ship",
+      "description": "clicks per second (from 50 up it can lag) in ship",
       "default": 20,
       "min": 2,
-      "max": 60
+      "max": 150
     },
     "spam-mode-ball": {
       "type": "bool",
@@ -485,10 +491,10 @@
     "spam-cps-ball": {
       "type": "int",
       "name": "ball cps",
-      "description": "clicks per second in ball",
+      "description": "clicks per second (from 50 up it can lag) in ball",
       "default": 30,
       "min": 2,
-      "max": 60
+      "max": 150
     },
     "spam-mode-ufo": {
       "type": "bool",
@@ -499,10 +505,10 @@
     "spam-cps-ufo": {
       "type": "int",
       "name": "ufo cps",
-      "description": "clicks per second in ufo",
+      "description": "clicks per second (from 50 up it can lag) in ufo",
       "default": 24,
       "min": 2,
-      "max": 60
+      "max": 150
     },
     "spam-mode-wave": {
       "type": "bool",
@@ -513,10 +519,10 @@
     "spam-cps-wave": {
       "type": "int",
       "name": "wave cps",
-      "description": "clicks per second in wave",
+      "description": "clicks per second (from 50 up it can lag) in wave",
       "default": 15,
       "min": 2,
-      "max": 60
+      "max": 150
     },
     "spam-mode-robot": {
       "type": "bool",
@@ -527,10 +533,10 @@
     "spam-cps-robot": {
       "type": "int",
       "name": "robot cps",
-      "description": "clicks per second in robot",
+      "description": "clicks per second (from 50 up it can lag) in robot",
       "default": 30,
       "min": 2,
-      "max": 60
+      "max": 150
     },
     "spam-mode-spider": {
       "type": "bool",
@@ -541,10 +547,10 @@
     "spam-cps-spider": {
       "type": "int",
       "name": "spider cps",
-      "description": "clicks per second in spider",
+      "description": "clicks per second (from 50 up it can lag) in spider",
       "default": 30,
       "min": 2,
-      "max": 60
+      "max": 150
     },
     "spam-mode-swing": {
       "type": "bool",
@@ -555,10 +561,10 @@
     "spam-cps-swing": {
       "type": "int",
       "name": "swing cps",
-      "description": "clicks per second in swing",
+      "description": "clicks per second (from 50 up it can lag) in swing",
       "default": 30,
       "min": 2,
-      "max": 60
+      "max": 150
     },
     "updates-title": {
       "type": "title",

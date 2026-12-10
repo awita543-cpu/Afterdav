@@ -1,3 +1,12 @@
+# 4.0.2
+
+- New: spam assist cps per mode now goes from 2 up to 150 (it was 60).
+- New: every mode tile in the spam tab has -10 and +10 buttons next to - and +, so you can move the cps 10 at a time.
+- New: high cps warning with its own card in the spam tab. It opens when a mode goes to 50 cps or more and explains that high numbers can cause lag, mostly on phones or with many mods. Tiles at 50 cps or more show their value in the warning color with a "!".
+- New: random save tick. When a frame perfect can be saved on several ticks in a row, the assist picks one of them at random instead of always the first one, so you are not always glued to the wall. It works with any window size, from 2 ticks up to 120 ticks after the first save (around 30 frames at 60 fps), so short and long frame perfects both get a random save. When the window has 4 ticks or more it stays one tick away from the last safe one. It is on by default and can be turned off with the "random save tick" setting.
+- Change: the help (?) and the hint in the spam tab explain the new range and the 10 by 10 buttons.
+- Update: version number is now 4.0.2.
+
 # 4.0.1
 
 Hotfix for 4.0.0. It does not change how the assist, the interface, the fps tools or the resolution behave; it fixes the release and the version information.
