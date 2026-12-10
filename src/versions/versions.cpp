@@ -80,7 +80,19 @@ namespace {
         arc(right - radius, top - radius, 0.f, PI * 0.5f);
         arc(left + radius, top - radius, PI * 0.5f, PI);
         arc(left + radius, bottom + radius, PI, PI * 1.5f);
-        node->drawPolygon(points, count, fill, borderWidth, border);
+        CCPoint filtered[4 * (SEGMENTS + 1)];
+        int kept = 0;
+        for (int index = 0; index < count; ++index) {
+            if (kept == 0 || std::abs(points[index].x - filtered[kept - 1].x) > 0.05f || std::abs(points[index].y - filtered[kept - 1].y) > 0.05f) {
+                filtered[kept++] = points[index];
+            }
+        }
+        if (kept > 1 && std::abs(filtered[0].x - filtered[kept - 1].x) <= 0.05f && std::abs(filtered[0].y - filtered[kept - 1].y) <= 0.05f) {
+            --kept;
+        }
+        if (kept >= 3) {
+            node->drawPolygon(filtered, kept, fill, borderWidth, border);
+        }
     }
 
     void fitLabel(CCLabelBMFont* label, float lineHeight, float maxWidth) {

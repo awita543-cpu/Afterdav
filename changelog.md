@@ -1,3 +1,8 @@
+# 3.0.5-beta
+
+- Fix: the Versions window no longer shows thin vertical lines next to its buttons, badges and title bar. They came from duplicated corner points in the rounded shapes of the pill buttons.
+- Update: version number is now 3.0.5-beta.
+
 # 3.0.4-beta
 
 - Fix: the Versions window drew as a white block with broken lines. Its shapes now use the same alpha blending as the main panel, so the glass, the cards, the badges and the buttons show correctly.
