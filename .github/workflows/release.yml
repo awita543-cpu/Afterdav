@@ -245,6 +245,8 @@ jobs:
           if git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null 2>&1; then
             echo "tag $tag already exists"
           else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git tag -a "$tag" -m "DavMod v$tag" "${{ github.sha }}"
             git push origin "$tag" || echo "tag $tag was pushed by the other job"
           fi
@@ -386,6 +388,8 @@ jobs:
           if git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null 2>&1; then
             echo "tag $tag already exists"
           else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git tag -a "$tag" -m "DavMod v$tag" "${{ github.sha }}"
             git push origin "$tag" || echo "tag $tag was pushed by the other job"
           fi
