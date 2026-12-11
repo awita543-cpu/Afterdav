@@ -30,6 +30,7 @@
 #include <Geode/cocos/shaders/CCGLProgram.h>
 #include <Geode/cocos/kazmath/include/kazmath/kazmath.h>
 #include <Geode/modify/MenuLayer.hpp>
+#include <Geode/modify/AppDelegate.hpp>
 #include <Geode/modify/EffectGameObject.hpp>
 #include <Geode/modify/GJBaseGameLayer.hpp>
 #include <Geode/modify/GameObject.hpp>
@@ -4482,6 +4483,39 @@ finally {
                 source = blurB->getSprite()->getTexture();
             }
             keepBackdrop(blurB);
+        }
+
+        void dropTargets(bool contextAlive) {
+            CachedTarget* slots[3] = { &g_snapshotTarget, &g_blurTargetA, &g_blurTargetB };
+            if (contextAlive) {
+                if (g_backdrop) {
+                    g_backdrop->release();
+                }
+                for (auto* slot : slots) {
+                    if (slot->texture) {
+                        slot->texture->release();
+                    }
+                }
+            }
+            g_backdrop = nullptr;
+            for (auto* slot : slots) {
+                *slot = CachedTarget();
+            }
+        }
+
+        void enterBackground() {
+            dropTargets(true);
+        }
+
+        void enterForeground() {
+#if defined(GEODE_IS_ANDROID) || defined(GEODE_IS_IOS)
+            dropTargets(false);
+            g_lensProgram = 0;
+            g_blurProgram = 0;
+#else
+            dropTargets(true);
+#endif
+            g_programsFailed = false;
         }
 
         bool ready() {
