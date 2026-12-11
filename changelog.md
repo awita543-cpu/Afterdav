@@ -1,3 +1,15 @@
+# 4.0.6
+
+- Fix: dying by one pixel after an early click or an early release that the assist saved. The 4.0.4 fix only kept one safe tick on each side of the save, and that was not enough because the obstacles are moving, so a tiny difference between the prediction and the real game still killed you. Now the assist picks a tick in the middle of the save window and checks that two ticks on each side are safe too (scaled with your ticks).
+- Fix: with random save tick turned off, the assist now picks the middle of the save window instead of staying one tick from the edge. With random save tick on, the random pick only happens in the safe middle part of the window.
+- Fix: the wave save follows the same rule, so it no longer stays right next to the wall.
+- Fix: frame extrapolation made the cube look split, with its background cut off and sitting beside it. The patch that redraws the player now only covers the player (sized to the icon instead of a fixed big square) and its edges fade out softly, so there is no hard cut line.
+- Fix: parts of the interface shook with frame extrapolation on. The game interface (progress bar, percent, pause button, attempts) used to be shifted with the camera in the skipped frames and then jumped back. Now it is drawn on its own, so it stays still and sharp.
+- Fix: the spider looked very glitchy when teleporting or clicking with frame extrapolation on. When the player teleports, flips gravity or jumps far in one frame, that frame is drawn normally instead of being guessed, and the camera limit for guessed frames is now much smaller.
+- If the save window is too small for two ticks of margin, it uses the biggest margin that fits, and if the save only fits in one or two ticks it keeps the first one like before.
+- Works the same on PC, Android and iOS. The window size, how long the assist helps and the single time budget from 4.0.5 did not change.
+- Update: version number is now 4.0.6.
+
 # 4.0.5
 
 - Fix: big lag spike on low end phones and PCs when clicking way too early with the ticks at max. After finding the save, the assist ran a couple of extra checks and each one got a brand new time budget, so one click could freeze the game for two or three times longer than it should. Now all those checks share a single budget, so the worst freeze per click is much shorter.

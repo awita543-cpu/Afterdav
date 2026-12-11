@@ -33,8 +33,11 @@ constexpr int DYNAMIC_CALM_MIN = 150;
 constexpr int DYNAMIC_CALM_MAX = 2400;
 constexpr int DYNAMIC_PIN_FRAMES = 300;
 constexpr int DYNAMIC_HOLD_FRAMES = 1800;
-constexpr float EXTRAP_MAX_SHIFT = 0.35f;
-constexpr float PLAYER_PATCH = 36.f;
+constexpr float EXTRAP_MAX_SHIFT = 0.15f;
+constexpr float EXTRAP_MAX_PLAYER_JUMP = 42.f;
+constexpr float PLAYER_PATCH_MIN = 22.f;
+constexpr float PLAYER_PATCH_MAX = 46.f;
+constexpr float PLAYER_FEATHER = 7.f;
 constexpr int MSAA_SAMPLES = 4;
 constexpr GLuint DEPTH_STENCIL_FORMAT = 0x88F0;
 constexpr double RESUME_GAP_SECONDS = 0.25;
@@ -58,10 +61,18 @@ char const* const QUAD_FRAGMENT =
     "uniform vec2 u_scale;\n"
     "uniform vec2 u_shift;\n"
     "uniform vec4 u_bounds;\n"
+    "uniform vec4 u_box;\n"
+    "uniform float u_feather;\n"
     "void main() {\n"
     "    vec2 uv = clamp(v_uv + u_shift, 0.0, 1.0) * u_scale;\n"
     "    uv = clamp(uv, u_bounds.xy, u_bounds.zw);\n"
-    "    gl_FragColor = vec4(texture2D(u_texture, uv).rgb, u_alpha);\n"
+    "    float mask = 1.0;\n"
+    "    if (u_feather > 0.0) {\n"
+    "        vec2 edge = min(gl_FragCoord.xy - u_box.xy, u_box.zw - gl_FragCoord.xy);\n"
+    "        mask = clamp(min(edge.x, edge.y) / u_feather, 0.0, 1.0);\n"
+    "        mask = mask * mask * (3.0 - 2.0 * mask);\n"
+    "    }\n"
+    "    gl_FragColor = vec4(texture2D(u_texture, uv).rgb, u_alpha * mask);\n"
     "}\n";
 
 struct State {
@@ -76,9 +87,13 @@ struct State {
     GLint uniformScale = -1;
     GLint uniformShift = -1;
     GLint uniformBounds = -1;
+    GLint uniformBox = -1;
+    GLint uniformFeather = -1;
     int smooth = -1;
     bool programFailed = false;
     CCNode* hidden = nullptr;
+    CCNode* hiddenUi = nullptr;
+    bool uiSplit = false;
     bool drawing = false;
     GLint targetFbo = 0;
     bool msaaActive = false;
@@ -120,6 +135,9 @@ struct State {
     CCPoint camAtFrame = CCPoint(0.f, 0.f);
     CCPoint playerAt[2] = { CCPoint(0.f, 0.f), CCPoint(0.f, 0.f) };
     bool playerValid[2] = { false, false };
+    bool playerFlip[2] = { false, false };
+    bool playerSpider[2] = { false, false };
+    float playerRadius[2] = { 30.f, 30.f };
     unsigned sceneKids = 0;
     float share = 0.f;
 
@@ -265,6 +283,8 @@ bool ensureProgram() {
     g.uniformScale = glGetUniformLocation(program, "u_scale");
     g.uniformShift = glGetUniformLocation(program, "u_shift");
     g.uniformBounds = glGetUniformLocation(program, "u_bounds");
+    g.uniformBox = glGetUniformLocation(program, "u_box");
+    g.uniformFeather = glGetUniformLocation(program, "u_feather");
     return true;
 }
 
@@ -435,6 +455,10 @@ void abortPass() {
         g.hidden->setVisible(true);
         g.hidden = nullptr;
     }
+    if (g.hiddenUi) {
+        g.hiddenUi->setVisible(true);
+        g.hiddenUi = nullptr;
+    }
     g.smooth = -1;
     restoreWindow();
 }
@@ -486,11 +510,13 @@ void forgetProgram() {
     g.uniformScale = -1;
     g.uniformShift = -1;
     g.uniformBounds = -1;
+    g.uniformBox = -1;
+    g.uniformFeather = -1;
     g.programFailed = false;
     g.smooth = -1;
 }
 
-void drawTarget(float alpha, bool smooth, float shiftU = 0.f, float shiftV = 0.f) {
+void drawTarget(float alpha, bool smooth, float shiftU = 0.f, float shiftV = 0.f, float feather = 0.f, float const* box = nullptr) {
     auto* texture = g.target->getSprite()->getTexture();
     int const wantSmooth = smooth ? 1 : 0;
     if (g.smooth != wantSmooth) {
@@ -512,10 +538,12 @@ void drawTarget(float alpha, bool smooth, float shiftU = 0.f, float shiftV = 0.f
     glUniform4f(g.uniformBounds,
         0.5f / g.texW, 0.5f / g.texH,
         std::max(0.5f / g.texW, g.frameU - 0.5f / g.texW), std::max(0.5f / g.texH, g.frameV - 0.5f / g.texH));
+    glUniform1f(g.uniformFeather, box ? feather : 0.f);
+    glUniform4f(g.uniformBox, box ? box[0] : 0.f, box ? box[1] : 0.f, box ? box[2] : 0.f, box ? box[3] : 0.f);
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, texture->getName());
     ccGLBindTexture2D(texture->getName());
-    if (alpha >= 1.f) {
+    if (alpha >= 1.f && !(box && feather > 0.f)) {
         glBlendFunc(GL_ONE, GL_ZERO);
         ccGLBlendFunc(GL_ONE, GL_ZERO);
     }
@@ -553,6 +581,55 @@ bool playerPoint(int slot, CCPoint& out) {
     return std::isfinite(out.x) && std::isfinite(out.y);
 }
 
+void playerTraits(int slot, bool& flip, bool& spider, float& radius) {
+    flip = false;
+    spider = false;
+    radius = 30.f;
+    auto* layer = PlayLayer::get();
+    if (!layer) {
+        return;
+    }
+    PlayerObject* const player = slot == 0 ? layer->m_player1 : layer->m_player2;
+    if (!player) {
+        return;
+    }
+    flip = player->m_isUpsideDown;
+    spider = player->m_isSpider;
+    CCSize const size = player->getScaledContentSize();
+    float const body = std::max(size.width, size.height);
+    if (std::isfinite(body) && body > 0.f) {
+        radius = std::clamp(body * 0.75f + 6.f, PLAYER_PATCH_MIN, PLAYER_PATCH_MAX);
+    }
+}
+
+CCNode* separableUi() {
+    auto* layer = PlayLayer::get();
+    if (!layer || !layer->m_uiLayer || !layer->m_uiLayer->getParent() || !layer->m_uiLayer->isVisible()) {
+        return nullptr;
+    }
+    return layer->m_uiLayer;
+}
+
+void visitLive(CCNode* node) {
+    if (!node) {
+        return;
+    }
+    CCNode* chain[10];
+    int count = 0;
+    for (CCNode* parent = node->getParent(); parent; parent = parent->getParent()) {
+        if (count >= 10) {
+            return;
+        }
+        chain[count++] = parent;
+    }
+    kmGLPushMatrix();
+    for (int index = count - 1; index >= 0; --index) {
+        chain[index]->transform();
+    }
+    node->visit();
+    kmGLPopMatrix();
+}
+
 float snapShift(float shift, float pixels) {
     if (pixels < 1.f) {
         return shift;
@@ -560,20 +637,42 @@ float snapShift(float shift, float pixels) {
     return std::round(shift * pixels) / pixels;
 }
 
-void drawFiltered(float shiftU, float shiftV) {
+void drawFiltered(float shiftU, float shiftV, float feather = 0.f, float const* box = nullptr) {
     bool const full = g.percent >= RESOLUTION_MAX && g.viewRatio >= 1.f;
     switch (full ? Filter::Pixelated : g.filter) {
         case Filter::Pixelated:
-            drawTarget(1.f, false, shiftU, shiftV);
+            drawTarget(1.f, false, shiftU, shiftV, feather, box);
             break;
         case Filter::Mixed:
-            drawTarget(1.f, false, shiftU, shiftV);
-            drawTarget(0.5f, true, shiftU, shiftV);
+            drawTarget(1.f, false, shiftU, shiftV, feather, box);
+            drawTarget(0.5f, true, shiftU, shiftV, feather, box);
             break;
         default:
-            drawTarget(1.f, true, shiftU, shiftV);
+            drawTarget(1.f, true, shiftU, shiftV, feather, box);
             break;
     }
+}
+
+bool playerJumped(CCSize const& win) {
+    (void)win;
+    for (int slot = 0; slot < 2; ++slot) {
+        CCPoint now = CCPointZero;
+        if (!g.playerValid[slot] || !playerPoint(slot, now)) {
+            continue;
+        }
+        bool flip = false;
+        bool spider = false;
+        float radius = 0.f;
+        playerTraits(slot, flip, spider, radius);
+        if (flip != g.playerFlip[slot] || spider != g.playerSpider[slot]) {
+            return true;
+        }
+        float const limit = spider ? EXTRAP_MAX_PLAYER_JUMP * 0.5f : EXTRAP_MAX_PLAYER_JUMP;
+        if (std::abs(now.x - g.playerAt[slot].x) > limit || std::abs(now.y - g.playerAt[slot].y) > limit) {
+            return true;
+        }
+    }
+    return false;
 }
 
 void drawPlayerPatches(CCSize const& win, CCPoint const& camMove, GLint const* viewport) {
@@ -590,10 +689,11 @@ void drawPlayerPatches(CCSize const& win, CCPoint const& camMove, GLint const* v
         }
         CCPoint const at = g.playerAt[slot];
         CCPoint const ghost = CCPoint(at.x + camMove.x, at.y + camMove.y);
-        float const minX = std::min(std::min(now.x, ghost.x), at.x) - PLAYER_PATCH;
-        float const maxX = std::max(std::max(now.x, ghost.x), at.x) + PLAYER_PATCH;
-        float const minY = std::min(std::min(now.y, ghost.y), at.y) - PLAYER_PATCH;
-        float const maxY = std::max(std::max(now.y, ghost.y), at.y) + PLAYER_PATCH;
+        float const pad = g.playerRadius[slot];
+        float const minX = std::min(now.x, ghost.x) - pad;
+        float const maxX = std::max(now.x, ghost.x) + pad;
+        float const minY = std::min(now.y, ghost.y) - pad;
+        float const maxY = std::max(now.y, ghost.y) + pad;
         int const x0 = std::max(viewport[0], viewport[0] + static_cast<int>(std::floor(minX * scaleX)));
         int const y0 = std::max(viewport[1], viewport[1] + static_cast<int>(std::floor(minY * scaleY)));
         int const x1 = std::min(viewport[0] + viewport[2], viewport[0] + static_cast<int>(std::ceil(maxX * scaleX)));
@@ -602,9 +702,11 @@ void drawPlayerPatches(CCSize const& win, CCPoint const& camMove, GLint const* v
             continue;
         }
         glScissor(x0, y0, x1 - x0, y1 - y0);
+        float const box[4] = { static_cast<float>(x0), static_cast<float>(y0), static_cast<float>(x1), static_cast<float>(y1) };
+        float const feather = std::min(PLAYER_FEATHER * std::max(scaleX, scaleY), 0.5f * static_cast<float>(std::min(x1 - x0, y1 - y0)));
         float const shiftU = snapShift(-(now.x - at.x) / win.width, static_cast<float>(viewport[2]));
         float const shiftV = snapShift(-(now.y - at.y) / win.height, static_cast<float>(viewport[3]));
-        drawFiltered(shiftU, shiftV);
+        drawFiltered(shiftU, shiftV, feather, box);
     }
     if (scissorWas) {
         glScissor(previousBox[0], previousBox[1], previousBox[2], previousBox[3]);
@@ -869,11 +971,21 @@ bool extrapolate(CCNode* scene) {
     if (std::abs(rawU) > EXTRAP_MAX_SHIFT || std::abs(rawV) > EXTRAP_MAX_SHIFT) {
         return false;
     }
+    if (playerJumped(win)) {
+        return false;
+    }
     float const shiftU = snapShift(rawU, static_cast<float>(viewport[2]));
     float const shiftV = snapShift(rawV, static_cast<float>(viewport[3]));
 
     drawFiltered(shiftU, shiftV);
     drawPlayerPatches(win, CCPoint(current.x - g.camAtFrame.x, current.y - g.camAtFrame.y), viewport);
+    if (g.uiSplit) {
+        if (auto* ui = PlayLayer::get() ? PlayLayer::get()->m_uiLayer : nullptr) {
+            if (ui->getParent() && ui->isVisible()) {
+                visitLive(ui);
+            }
+        }
+    }
     if (auto* overlay = scene->getChildByTag(OVERLAY_TAG)) {
         if (overlay->isVisible()) {
             overlay->visit();
@@ -917,6 +1029,10 @@ void enterForeground() {
     if (g.hidden) {
         g.hidden->setVisible(true);
         g.hidden = nullptr;
+    }
+    if (g.hiddenUi) {
+        g.hiddenUi->setVisible(true);
+        g.hiddenUi = nullptr;
     }
 #if defined(GEODE_IS_ANDROID) || defined(GEODE_IS_IOS)
     g.target = nullptr;
@@ -1078,10 +1194,16 @@ bool begin(CCNode* scene) {
     else {
         g.hidden = nullptr;
     }
+    g.hiddenUi = separableUi();
+    g.uiSplit = g.hiddenUi != nullptr;
+    if (g.hiddenUi) {
+        g.hiddenUi->setVisible(false);
+    }
     g.extrapRun = 0;
     g.camKnown = cameraOrigin(g.camAtFrame);
     for (int slot = 0; slot < 2; ++slot) {
         g.playerValid[slot] = playerPoint(slot, g.playerAt[slot]);
+        playerTraits(slot, g.playerFlip[slot], g.playerSpider[slot], g.playerRadius[slot]);
     }
     g.sceneKids = scene->getChildrenCount();
     g.drawing = true;
@@ -1133,6 +1255,11 @@ void finish(CCNode* scene) {
             break;
     }
 
+    if (g.hiddenUi) {
+        g.hiddenUi->setVisible(true);
+        visitLive(g.hiddenUi);
+        g.hiddenUi = nullptr;
+    }
     if (g.hidden) {
         g.hidden->setVisible(true);
         g.hidden->visit();

@@ -15183,11 +15183,13 @@ finally {
     int pickSaveTick(int firstDelay, int firstResult, int maxDelayTicks, int* landingTick, std::function<int(int)> const& safeResult,
         std::function<bool()> const& outOfTime) {
         *landingTick = firstResult;
-        int const limit = std::min(maxDelayTicks, firstDelay + SAVE_WINDOW_MAX_TICKS);
+        bool const randomPick = randomSaveTickOn();
+        int const wantedMargin = std::max(2, st(2));
+        int const limit = std::min(maxDelayTicks, firstDelay + (randomPick ? SAVE_WINDOW_MAX_TICKS : wantedMargin * 4 + 2));
         if (limit <= firstDelay) {
             return firstDelay;
         }
-        std::array<std::pair<int, int>, 24> seen {};
+        std::array<std::pair<int, int>, 48> seen {};
         std::size_t seenCount = 0;
         auto probe = [&](int delay) {
             for (std::size_t index = 0; index < seenCount; ++index) {
@@ -15201,17 +15203,6 @@ finally {
             }
             return result;
         };
-        if (!randomSaveTickOn()) {
-            if (firstDelay + 2 > limit || outOfTime()) {
-                return firstDelay;
-            }
-            int const inner = probe(firstDelay + 1);
-            if (inner < 0 || outOfTime() || probe(firstDelay + 2) < 0) {
-                return firstDelay;
-            }
-            *landingTick = inner;
-            return firstDelay + 1;
-        }
         int good = firstDelay;
         int bad = limit + 1;
         int step = 1;
@@ -15237,18 +15228,39 @@ finally {
         if (size < 3) {
             return firstDelay;
         }
-        int const bottom = firstDelay + 1;
-        int const top = good - 1;
         static std::mt19937 generator(std::random_device{}());
-        std::uniform_int_distribution<int> pick(bottom, std::max(bottom, top));
-        int const chosen = pick(generator);
-        int const chosenResult = probe(chosen);
-        if (chosenResult < 0 || probe(chosen - 1) < 0 || probe(chosen + 1) < 0) {
-            return firstDelay;
+        for (int margin = std::min(wantedMargin, (size - 1) / 2); margin >= 1; --margin) {
+            int const bottom = firstDelay + margin;
+            int const top = good - margin;
+            if (top < bottom) {
+                continue;
+            }
+            int chosen = bottom + (top - bottom) / 2;
+            if (randomPick) {
+                std::uniform_int_distribution<int> pick(bottom, top);
+                chosen = pick(generator);
+            }
+            if (outOfTime()) {
+                break;
+            }
+            int const chosenResult = probe(chosen);
+            if (chosenResult < 0) {
+                continue;
+            }
+            bool isRobust = true;
+            for (int offset = 1; offset <= margin && isRobust; ++offset) {
+                if (probe(chosen - offset) < 0 || probe(chosen + offset) < 0) {
+                    isRobust = false;
+                }
+            }
+            if (!isRobust) {
+                continue;
+            }
+            say("save window {} ticks, picked +{} with {} safe ticks on each side", size, chosen, margin);
+            *landingTick = chosenResult;
+            return chosen;
         }
-        say("save window {} ticks, picked +{}", size, chosen);
-        *landingTick = chosenResult;
-        return chosen;
+        return firstDelay;
     }
 
     int searchSmallest(int horizonTicks, int maxDelayTicks, int baseDelay, int* landingTick, std::function<int(int, int, SimEnd*)> const& scoreFunction,
@@ -15409,24 +15421,17 @@ finally {
                     }
                 }
                 *landingTick = candidateResult;
-                if (randomSaveTickOn()) {
-                    return pickSaveTick(candidateDelay, candidateResult, maxDelayTicks, landingTick,
-                        [&](int delay) {
-                            SimEnd end;
-                            int result = waveScore(gameLayer, player1, player2, isDual, delay, isDown, horizonTicks, targetTick, &end);
-                            return end == SimEnd::StopSearch || result < targetTick ? -1 : result;
-                        },
-                        [&] { return std::chrono::duration<double, std::milli>(clock::now() - startTime).count() > state.budgetMilliseconds; });
+                int const pickedDelay = pickSaveTick(candidateDelay, candidateResult, maxDelayTicks, landingTick,
+                    [&](int delay) {
+                        SimEnd end;
+                        int result = waveScore(gameLayer, player1, player2, isDual, delay, isDown, horizonTicks, targetTick, &end);
+                        return end == SimEnd::StopSearch || result < targetTick ? -1 : result;
+                    },
+                    [&] { return std::chrono::duration<double, std::milli>(clock::now() - startTime).count() > state.budgetMilliseconds; });
+                if (pickedDelay != candidateDelay) {
+                    isMarginUsed = true;
                 }
-                if (state.waveMarginEnabled && candidateDelay + 2 <= maxDelayTicks) {
-                    SimEnd firstSimulationEnd, secondSimulationEnd;
-                    if (waveScore(gameLayer, player1, player2, isDual, candidateDelay + 1, isDown, horizonTicks, targetTick, &firstSimulationEnd) >= targetTick &&
-                        waveScore(gameLayer, player1, player2, isDual, candidateDelay + 2, isDown, horizonTicks, targetTick, &secondSimulationEnd) >= targetTick) {
-                        isMarginUsed = true;
-                        return candidateDelay + 1;
-                    }
-                }
-                return candidateDelay;
+                return pickedDelay;
             }
             previousDelay = candidateDelay;
             if (std::chrono::duration<double, std::milli>(clock::now() - startTime).count() > state.budgetMilliseconds) {
