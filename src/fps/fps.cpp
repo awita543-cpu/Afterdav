@@ -1,6 +1,7 @@
 #include "fps.hpp"
 
 #include "turbo/turbo.hpp"
+#include "lift.hpp"
 #include "turbo/phone.hpp"
 
 #include <Geode/modify/CCNode.hpp>
@@ -932,6 +933,7 @@ void tickFrame() {
     g.tickSeen = true;
     g.lastTick = now;
     g.lastReal = true;
+    lift::tick();
     turbo::beginFrame();
 }
 

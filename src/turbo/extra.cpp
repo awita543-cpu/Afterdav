@@ -1,6 +1,7 @@
 #include "extra.hpp"
 
 #include "simple/simple.hpp"
+#include "fps/lift.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -250,7 +251,7 @@ void beginFrame() {
         }
     }
     g.wasInLevel = inLevel;
-    if (g.cleanPending && std::chrono::steady_clock::now() >= g.cleanAt) {
+    if (g.cleanPending && !lift::switching() && std::chrono::steady_clock::now() >= g.cleanAt) {
         g.cleanPending = false;
         if (auto* cache = CCTextureCache::sharedTextureCache()) {
             cache->removeUnusedTextures();

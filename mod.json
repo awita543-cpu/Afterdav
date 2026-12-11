@@ -26,6 +26,21 @@
       "resources/afterflow-logo-base.png",
       "resources/afterflow-logo-detail.png",
       "resources/afterflow-click.wav",
+      "resources/afterdav-click-01.wav",
+      "resources/afterdav-click-02.wav",
+      "resources/afterdav-click-03.wav",
+      "resources/afterdav-click-04.wav",
+      "resources/afterdav-click-05.wav",
+      "resources/afterdav-click-06.wav",
+      "resources/afterdav-click-07.wav",
+      "resources/afterdav-click-08.wav",
+      "resources/afterdav-click-09.wav",
+      "resources/afterdav-click-10.wav",
+      "resources/afterdav-click-11.wav",
+      "resources/afterdav-click-12.wav",
+      "resources/afterdav-click-13.wav",
+      "resources/afterdav-click-14.wav",
+      "resources/afterdav-click-15.wav",
       "resources/afterflow-touch-21.wav",
       "resources/afterflow-touch-21-up.wav",
       "resources/afterflow-touch-21-hot.wav",
@@ -635,6 +650,17 @@
       "description": "color used for all panel text",
       "default": "#F7E6E6"
     },
+    "ui-panel-position": {
+      "type": "string",
+      "name": "panel position",
+      "description": "center is the classic panel. left and right open a half screen side panel with its own look and slide in animation",
+      "default": "center",
+      "one-of": [
+        "left",
+        "center",
+        "right"
+      ]
+    },
     "ui-glow": {
       "type": "bool",
       "name": "glow",
@@ -1020,10 +1046,72 @@
       "description": "draws the reduced resolution frame into a 16 bit color buffer and turns off dithering. less memory bandwidth per frame on phones. the buffer part works while the resolution is below 100%, dynamic resolution or extrapolation is on, and not with msaa",
       "default": false
     },
+    "lift-title": {
+      "type": "title",
+      "name": "lift",
+      "description": "extra fps features that trim wasted work without changing how the level plays"
+    },
+    "lift-hud": {
+      "type": "bool",
+      "name": "hud stride",
+      "description": "refreshes the progress bar and percent only every few frames instead of every frame",
+      "default": true
+    },
+    "lift-particles": {
+      "type": "bool",
+      "name": "particle stride",
+      "description": "when the game runs behind, particle systems simulate every other frame with the full elapsed time so they look the same for half the cpu",
+      "default": true
+    },
+    "lift-streak": {
+      "type": "bool",
+      "name": "trail stride",
+      "description": "when the game runs behind, motion trails update every other frame with the full elapsed time",
+      "default": true
+    },
+    "lift-sprite": {
+      "type": "bool",
+      "name": "skip invisible sprites",
+      "description": "does not draw sprites that are fully transparent inside a level",
+      "default": true
+    },
+    "lift-label": {
+      "type": "bool",
+      "name": "label cache",
+      "description": "ignores text updates that set the same text again so the label is not rebuilt every frame",
+      "default": true
+    },
+    "fast-switch-title": {
+      "type": "title",
+      "name": "fast start pos switch",
+      "description": "removes the freeze when you switch start positions or reset a level"
+    },
+    "fast-switch": {
+      "type": "bool",
+      "name": "fast switch",
+      "description": "for a short moment after a reset the mod defers particles, cleanup and performance sampling so the switch loads as fast as possible. it may look like it loads, that is expected",
+      "default": true
+    },
+    "fast-switch-frames": {
+      "type": "int",
+      "name": "fast switch length",
+      "description": "how many frames the fast switch window lasts. raise it on slow devices",
+      "default": 40,
+      "min": 10,
+      "max": 150,
+      "control": {
+        "slider": true,
+        "arrows": true,
+        "input": true,
+        "arrow-step": 5,
+        "big-arrows": true,
+        "big-arrow-step": 20
+      }
+    },
     "click-sound": {
       "type": "int",
       "name": "click sound choice",
-      "description": "which of the 41 click sounds plays on any device (1 to 20 are the pc style sounds, 21 to 40 the touch style sounds, 41 is the new click). also picked from the sounds button in the panel",
+      "description": "which click sound plays on any device (1 to 20 are pc style, 21 to 40 are touch style, 41 randomly picks from fifteen click variations cut exactly at the click). also picked from the sounds button in the panel",
       "default": 41,
       "min": 1,
       "max": 41

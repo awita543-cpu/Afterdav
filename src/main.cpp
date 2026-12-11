@@ -7,6 +7,7 @@
 #include "customization/themes.hpp"
 #include "spam/spam_config.hpp"
 #include "fps/fps.hpp"
+#include "fps/lift.hpp"
 #include "simple/simple.hpp"
 #include "turbo/turbo.hpp"
 #include "turbo/extra.hpp"
@@ -6093,6 +6094,7 @@ finally {
         void refreshExtra();
         void setExtraFromX(float x);
         void rebuildDeck();
+        void restyle();
         void rebuildLauncher();
         void openPanel();
         void closePanel();
@@ -6213,6 +6215,7 @@ finally {
         void updateModeIcons();
         void setConfigStatus(std::string const& text, bool ok);
         void layout();
+        void animateSide(bool show);
         CCPoint defaultLauncherPosition() const;
         CCPoint clampLauncherPosition(CCPoint const& position) const;
         void saveLauncherPosition();
@@ -6254,6 +6257,9 @@ finally {
         void popupTick(float dt);
 
         CCLayerColor* m_scrim = nullptr;
+        CCLayerColor* m_sideBack = nullptr;
+        CCLayerColor* m_sideEdge = nullptr;
+        std::string m_sideStyle;
         CCNodeRGBA* m_deck = nullptr;
         CCNode* m_launcher = nullptr;
         CCDrawNode* m_launcherGlass = nullptr;
@@ -8872,13 +8878,51 @@ finally {
         float const comfortCap = mobile ? 1.4f : 0.82f;
         float fitScale = std::min(fitMargin * safeArea.size.width / DECK_WIDTH, fitMargin * safeArea.size.height / DECK_VIEW_HEIGHT);
         float comfortableScale = std::min(fitScale, comfortCap);
-        m_deckScale = std::min(std::max(comfortableScale * getUIPanelScale(), 0.2f), fitScale);
+        auto const alignment = Mod::get()->getSettingValue<std::string>("ui-panel-position");
+        bool const sideStyle = alignment == "left" || alignment == "right";
+        float const halfWidth = safeArea.size.width * 0.5f;
+        if (sideStyle) {
+            float const sideFit = std::min(0.98f * (halfWidth - 14.f) / DECK_WIDTH, fitScale);
+            m_deckScale = std::min(std::max(sideFit * getUIPanelScale(), 0.15f), fitScale);
+        }
+        else {
+            m_deckScale = std::min(std::max(comfortableScale * getUIPanelScale(), 0.2f), fitScale);
+        }
         float const tallScale = fitMargin * safeArea.size.height / DECK_VIEW_HEIGHT;
         (void)tallScale;
         m_deckScaleY = m_deckScale;
-        m_deck->setScaleX(m_deckScale);
-        m_deck->setScaleY(m_deckScaleY);
-        m_deck->setPosition(CCPoint(safeArea.getMidX(), safeArea.getMidY() - DECK_BOTTOM * 0.5f * m_deckScaleY));
+        bool const styleChanged = m_sideStyle != alignment;
+        if (styleChanged && m_isOpen && !m_sideStyle.empty()) {
+            m_deck->stopActionByTag(7411042);
+            auto* rescale = CCEaseExponentialOut::create(CCScaleTo::create(animTime(0.28f), m_deckScale, m_deckScaleY));
+            rescale->setTag(7411042);
+            m_deck->runAction(rescale);
+        }
+        else if (!m_deck->getActionByTag(7411042)) {
+            m_deck->setScaleX(m_deckScale);
+            m_deck->setScaleY(m_deckScaleY);
+        }
+        m_sideStyle = alignment;
+        float deckX = safeArea.getMidX();
+        if (alignment == "left") {
+            deckX = safeArea.getMinX() + halfWidth * 0.5f;
+        }
+        else if (alignment == "right") {
+            deckX = safeArea.getMaxX() - halfWidth * 0.5f;
+        }
+        CCPoint const deckTarget(deckX, safeArea.getMidY() - DECK_BOTTOM * 0.5f * m_deckScaleY);
+        CCPoint const deckCurrent = m_deck->getPosition();
+        if (std::abs(deckCurrent.x - deckTarget.x) > 0.5f || std::abs(deckCurrent.y - deckTarget.y) > 0.5f) {
+            m_deck->stopActionByTag(7411041);
+            if (m_isOpen && deckCurrent.x > 0.f && deckCurrent.y > 0.f) {
+                auto* move = CCEaseExponentialOut::create(CCMoveTo::create(animTime(0.22f), deckTarget));
+                move->setTag(7411041);
+                m_deck->runAction(move);
+            }
+            else {
+                m_deck->setPosition(deckTarget);
+            }
+        }
 
         m_launcherScale = std::clamp(getUIPanelScale(), 0.75f, 1.25f) * launcherSize();
         if (m_launcher) {
@@ -8901,6 +8945,87 @@ finally {
         if (m_launcher) {
             m_launcher->setPosition(m_launcherPosition);
         }
+    }
+
+    void AfterflowOverlay::animateSide(bool show) {
+        auto const winSize = CCDirector::get()->getWinSize();
+        auto const alignment = Mod::get()->getSettingValue<std::string>("ui-panel-position");
+        bool const left = alignment == "left";
+        bool const side = left || alignment == "right";
+        constexpr float edgeWidth = 3.f;
+        float const panelWidth = winSize.width * 0.5f;
+        if (!m_sideBack) {
+            m_sideBack = CCLayerColor::create(ccc4(0, 0, 0, 255), panelWidth, winSize.height);
+            m_sideBack->setVisible(false);
+            addChild(m_sideBack, 0);
+            m_sideEdge = CCLayerColor::create(ccc4(255, 255, 255, 255), edgeWidth, winSize.height);
+            m_sideEdge->setVisible(false);
+            addChild(m_sideEdge, 0);
+        }
+        m_sideBack->changeWidthAndHeight(panelWidth, winSize.height);
+        m_sideEdge->changeWidthAndHeight(edgeWidth, winSize.height);
+        m_sideBack->setColor(getUISurfaceColor());
+        m_sideEdge->setColor(getUIPrimaryColor());
+        float const backOn = left ? 0.f : panelWidth;
+        float const backOff = left ? -panelWidth : winSize.width;
+        float const edgeOn = left ? panelWidth - edgeWidth : panelWidth;
+        float const edgeOff = left ? -edgeWidth : winSize.width;
+        m_sideBack->stopAllActions();
+        m_sideEdge->stopAllActions();
+        if (!show || !side) {
+            if (!m_sideBack->isVisible()) {
+                return;
+            }
+            m_sideBack->runAction(CCSequence::create(
+                CCEaseIn::create(CCMoveTo::create(animTime(0.14f), CCPoint(backOff, 0.f)), 1.5f),
+                CallFuncExt::create([this] {
+                    if (m_sideBack) {
+                        m_sideBack->setVisible(false);
+                    }
+                }),
+                nullptr
+            ));
+            m_sideEdge->runAction(CCSequence::create(
+                CCEaseIn::create(CCMoveTo::create(animTime(0.14f), CCPoint(edgeOff, 0.f)), 1.5f),
+                CallFuncExt::create([this] {
+                    if (m_sideEdge) {
+                        m_sideEdge->setVisible(false);
+                    }
+                }),
+                nullptr
+            ));
+            return;
+        }
+        m_sideBack->setVisible(true);
+        m_sideEdge->setVisible(true);
+        m_sideBack->setOpacity(238);
+        m_sideEdge->setOpacity(255);
+        if (m_sideBack->getPositionX() == backOn && m_sideEdge->getPositionX() == edgeOn) {
+            return;
+        }
+        float const startBack = m_sideBack->getPositionX() > -panelWidth * 0.5f && m_sideBack->getPositionX() < winSize.width * 0.9f && m_sideStyle == alignment ? m_sideBack->getPositionX() : backOff;
+        float const startEdge = startBack == backOff ? edgeOff : m_sideEdge->getPositionX();
+        m_sideBack->setPosition(CCPoint(startBack, 0.f));
+        m_sideEdge->setPosition(CCPoint(startEdge, 0.f));
+        m_sideBack->runAction(CCEaseExponentialOut::create(CCMoveTo::create(animTime(0.3f), CCPoint(backOn, 0.f))));
+        m_sideEdge->runAction(CCEaseExponentialOut::create(CCMoveTo::create(animTime(0.3f), CCPoint(edgeOn, 0.f))));
+    }
+
+    void AfterflowOverlay::restyle() {
+        if (!m_deck) {
+            return;
+        }
+        if (m_isOpen) {
+            if (m_sideBack) {
+                m_sideBack->setPosition(CCPoint(-4000.f, 0.f));
+            }
+            if (m_sideEdge) {
+                m_sideEdge->setPosition(CCPoint(-4000.f, 0.f));
+            }
+        }
+        layout();
+        animateSide(m_isOpen);
+        refresh();
     }
 
     void AfterflowOverlay::rebuildLauncher() {
@@ -11644,6 +11769,7 @@ finally {
         }
         pauseForPanel();
         layout();
+        animateSide(true);
         refresh();
         runAction(CCSequence::create(
             CCDelayTime::create(0.03f),
@@ -11709,6 +11835,7 @@ finally {
             nullptr
         ));
 
+        animateSide(false);
         m_scrim->stopAllActions();
         m_scrim->runAction(CCSequence::create(
             CCFadeTo::create(animTime(0.12f), 0),
@@ -16089,9 +16216,6 @@ finally {
         }
         applyStage();
         rearmAssist();
-        if (gameLayer) {
-            ensureGhosts(gameLayer);
-        }
         refreshAfterflowOverlay();
         if (didChange) {
             say("stage set -> {}", stageBanner());
@@ -16369,6 +16493,11 @@ $on_mod(Loaded) {
             overlay->rebuildDeck();
         }
     });
+    static auto panelPositionListener = listenForSettingChanges<std::string>("ui-panel-position", [](std::string) {
+        if (auto* overlay = activeAfterflowOverlay()) {
+            overlay->restyle();
+        }
+    });
     static auto panelScaleListener = listenForSettingChanges<double>("ui-panel-scale", [](double) {
         if (auto* overlay = activeAfterflowOverlay()) {
             overlay->rebuildDeck();
@@ -16626,22 +16755,7 @@ class $modify(BufPlayLayer, PlayLayer) {
         dropGhosts();
         readSettings();
         applyStage();
-        auto* ghost1 = makeGhost(this);
-        auto* ghost2 = makeGhost(this);
-        if (!ghost1 || !ghost2 || !state.ghostRenderLayer) {
-            dropGhosts();
-            log::warn("after dav: could not create buffer players, buffering disabled for this level");
-        }
-        else {
-            state.ghostPlayer1 = ghost1;
-            state.ghostPlayer2 = ghost2;
-            state.ghostOwner = this;
-            if (auto* sentinel = GhostSentinel::create(this)) {
-                this->addChild(sentinel);
-            }
-            state.ghostLayerBaseIndex = state.ghostRenderLayer->getChildrenCount();
-            say("buffer ready | {} | {} cycles", stageText(), stageKey());
-        }
+        say("buffer players will initialize on first buffered input");
         checkForUpdates(false);
         state.hasRealInput = false;
         state.hasAppliedInput = false;
@@ -16667,6 +16781,7 @@ class $modify(BufPlayLayer, PlayLayer) {
     }
 
     void resetLevel() {
+        lift::beginSwitch();
         spamReset();
         resetPending();
         forgetPress();
@@ -16714,7 +16829,6 @@ class $modify(BufPlayLayer, PlayLayer) {
         forgetPress();
         sweepGhostLayer();
         PlayLayer::resume();
-        ensureGhosts(this);
     }
 
     void playEndAnimationToPos(CCPoint targetPosition) {

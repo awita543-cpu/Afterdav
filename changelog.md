@@ -1,10 +1,12 @@
 # 4.1.1
 
-- New click sound ("new click"), with press and release, available for every device. It is the default on new installs; if you already had the mod, pick it in the sounds menu.
+- Performance: buffer players are now created only when the prediction buffer is first used. Level startup and stage changes no longer create two hidden PlayerObjects unnecessarily.
+- UI: the main panel can be aligned left, center or right from the Geode settings. Position changes animate while the panel is open.
+- New click sound: five randomized variations are built from the supplied click sample. The audio is trimmed to the audible click, removing the long silent lead-in and tail.
 - Every click now plays with a slightly higher or deeper pitch, so it never sounds the same twice in a row.
 - The pitch variation also applies to the other 40 click sounds and to the interface sounds.
-- Sounds menu: new button for the new click.
-- Update: version number is now 4.1.1.
+- Sounds menu: the new random click pack remains available as option 41.
+- Update: version number remains 4.1.1.
 
 # 4.1.0 Stable
 

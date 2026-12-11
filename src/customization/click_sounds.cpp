@@ -1,6 +1,7 @@
 #include "core/afterflow.hpp"
 #include <Geode/utils/cocos.hpp>
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <random>
 #include <unordered_map>
@@ -99,7 +100,7 @@ void dropUiSound(std::string const& path) {
 float randomPitch() {
     static std::mt19937 generator{std::random_device{}()};
     static float last = 1.f;
-    std::uniform_real_distribution<float> range(0.90f, 1.12f);
+    std::uniform_real_distribution<float> range(0.94f, 1.08f);
     float pitch = range(generator);
     for (int attempt = 0; attempt < 6 && std::abs(pitch - last) < 0.04f; ++attempt) {
         pitch = range(generator);
@@ -149,7 +150,38 @@ void playSoundVariant(bool touchSet, int variant, float volume, bool release) {
             return;
         }
         bool const boosted = volume > 1.f;
-        std::string const soundPath = clickSoundPath(touchSet, variant, boosted, release);
+        std::string soundPath;
+        if (touchSet && variant == 21) {
+            static std::array<char const*, 15> const randomPack = {
+                "afterdav-click-01.wav",
+                "afterdav-click-02.wav",
+                "afterdav-click-03.wav",
+                "afterdav-click-04.wav",
+                "afterdav-click-05.wav",
+                "afterdav-click-06.wav",
+                "afterdav-click-07.wav",
+                "afterdav-click-08.wav",
+                "afterdav-click-09.wav",
+                "afterdav-click-10.wav",
+                "afterdav-click-11.wav",
+                "afterdav-click-12.wav",
+                "afterdav-click-13.wav",
+                "afterdav-click-14.wav",
+                "afterdav-click-15.wav",
+            };
+            static std::mt19937 generator{std::random_device{}()};
+            static size_t last = randomPack.size();
+            std::uniform_int_distribution<size_t> pick(0, randomPack.size() - 1);
+            size_t chosen = pick(generator);
+            if (chosen == last) {
+                chosen = (chosen + 1 + pick(generator) % (randomPack.size() - 1)) % randomPack.size();
+            }
+            last = chosen;
+            soundPath = resolveSoundFile(randomPack[chosen]);
+        }
+        if (soundPath.empty()) {
+            soundPath = clickSoundPath(touchSet, variant, boosted, release);
+        }
         if (soundPath.empty()) {
             static bool warned = false;
             if (!warned) {

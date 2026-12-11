@@ -1,6 +1,7 @@
 #include "turbo.hpp"
 
 #include "extra.hpp"
+#include "fps/lift.hpp"
 #include "phone.hpp"
 #include "simple/simple.hpp"
 
@@ -128,6 +129,9 @@ double target() {
 }
 
 void sample(double seconds, bool real) {
+    if (lift::switching()) {
+        return;
+    }
     if (!(seconds > 0.0) || seconds > SAMPLE_MAX_SECONDS || !std::isfinite(seconds)) {
         return;
     }
