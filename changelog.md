@@ -1,3 +1,10 @@
+# 4.0.4
+
+- Fix: dying by one pixel of hitbox after an early click or an early release that the assist saved. The assist used to pick the very first tick that saved you (or the last one of the window), which is right on the edge of the hitbox, so any tiny difference between the prediction and the real game killed you. Now it always keeps at least one safe tick on each side of the one it picks. If the save only fits in one or two ticks it keeps the first one like before.
+- Fix: with random save tick turned off, the save also moves one tick away from the edge when the next two ticks are safe too.
+- Works the same on PC, Android and iOS. The window size and how long the assist helps did not change.
+- Update: version number is now 4.0.4.
+
 # 4.0.3
 
 - Fix: the game no longer freezes after leaving the app and coming back. The image stayed stuck while the clicks kept sounding. The fps tools and the glass effect now let go of their screen buffers when the game goes to the background and build new ones when it comes back.

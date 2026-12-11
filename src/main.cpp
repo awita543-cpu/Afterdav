@@ -15183,9 +15183,6 @@ finally {
     int pickSaveTick(int firstDelay, int firstResult, int maxDelayTicks, int* landingTick, std::function<int(int)> const& safeResult,
         std::function<bool()> const& outOfTime) {
         *landingTick = firstResult;
-        if (!randomSaveTickOn()) {
-            return firstDelay;
-        }
         int const limit = std::min(maxDelayTicks, firstDelay + SAVE_WINDOW_MAX_TICKS);
         if (limit <= firstDelay) {
             return firstDelay;
@@ -15204,6 +15201,17 @@ finally {
             }
             return result;
         };
+        if (!randomSaveTickOn()) {
+            if (firstDelay + 2 > limit || outOfTime()) {
+                return firstDelay;
+            }
+            int const inner = probe(firstDelay + 1);
+            if (inner < 0 || outOfTime() || probe(firstDelay + 2) < 0) {
+                return firstDelay;
+            }
+            *landingTick = inner;
+            return firstDelay + 1;
+        }
         int good = firstDelay;
         int bad = limit + 1;
         int step = 1;
@@ -15225,24 +15233,20 @@ finally {
                 good = middle;
             }
         }
-        int top = good;
-        if (top - firstDelay + 1 >= 4) {
-            --top;
-        }
-        if (top <= firstDelay) {
+        int const size = good - firstDelay + 1;
+        if (size < 3) {
             return firstDelay;
         }
+        int const bottom = firstDelay + 1;
+        int const top = good - 1;
         static std::mt19937 generator(std::random_device{}());
-        std::uniform_int_distribution<int> pick(firstDelay, top);
+        std::uniform_int_distribution<int> pick(bottom, std::max(bottom, top));
         int const chosen = pick(generator);
-        if (chosen == firstDelay) {
-            return firstDelay;
-        }
         int const chosenResult = probe(chosen);
-        if (chosenResult < 0) {
+        if (chosenResult < 0 || probe(chosen - 1) < 0 || probe(chosen + 1) < 0) {
             return firstDelay;
         }
-        say("save window {} ticks, picked +{}", top - firstDelay + 1, chosen);
+        say("save window {} ticks, picked +{}", size, chosen);
         *landingTick = chosenResult;
         return chosen;
     }
