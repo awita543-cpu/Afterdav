@@ -1,3 +1,18 @@
+# 4.0.3
+
+- Fix: the game no longer freezes after leaving the app and coming back. The image stayed stuck while the clicks kept sounding. The fps tools and the glass effect now let go of their screen buffers when the game goes to the background and build new ones when it comes back.
+- Fix: a click held right before leaving the app no longer stays queued when you come back.
+- Fix: cool mode gives the normal frame rate back when the game goes to the background or comes back, so it can't stay capped.
+- Performance: big stutter drop with high ticks. Random save tick used to test every tick of the save window one by one (up to 120 extra tests per click) and could use the whole time budget on every saved click. It now finds the edge of the window in a few jumps and only checks the tick it picks. Same window, same random pick, same help.
+- Performance: the object list used by the prediction keeps its memory between clicks instead of allocating it again each time.
+- Performance: release builds for Android, iOS and Mac use stronger compiler optimization. Windows builds too.
+- Fix (PC): the stage cycle watcher works out its file path once instead of every time it checks, and checks 4 times per second instead of 10.
+- PC: the panel looks like a desktop window now. It opens smaller and centered instead of filling the screen like on a phone, and the corners are sharper. Phones keep the same look as before.
+- PC: Esc closes the panel.
+- PC: the glass effect in the menus refreshes 8 times per second instead of 15, which helps a lot on weak integrated graphics.
+- PC: on Windows the game asks for a 1 ms system timer and a slightly higher process priority. Frames come out more even and clicks get read on time on slow PCs (tested with 4 GB of RAM in mind).
+- Update: version number is now 4.0.3.
+
 # 4.0.2
 
 - New: spam assist cps per mode now goes from 2 up to 150 (it was 60).

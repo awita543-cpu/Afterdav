@@ -53,6 +53,8 @@ bool extrapolate(cocos2d::CCNode* scene);
 void setReporter(Reporter reporter);
 void reset();
 void markStale();
+void enterBackground();
+void enterForeground();
 
 void suspend(bool enabled);
 void restoreViewport();

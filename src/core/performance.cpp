@@ -1,6 +1,14 @@
 #include "core/afterflow.hpp"
 #include <algorithm>
 
+#ifdef GEODE_IS_WINDOWS
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <Windows.h>
+#include <timeapi.h>
+#endif
+
 using namespace geode::prelude;
 
 namespace afterflow {
@@ -48,3 +56,11 @@ void sampleFrameGuard() {
 }
 
 }
+
+#ifdef GEODE_IS_WINDOWS
+$on_mod(Loaded) {
+    timeBeginPeriod(1);
+    SetPriorityClass(GetCurrentProcess(), ABOVE_NORMAL_PRIORITY_CLASS);
+    SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_ABOVE_NORMAL);
+}
+#endif

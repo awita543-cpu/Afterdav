@@ -11,7 +11,7 @@ if (APPLE)
 endif()
 set(CMAKE_CXX_VISIBILITY_PRESET hidden)
 
-project(Afterflow VERSION 4.0.2)
+project(Afterflow VERSION 4.0.3)
 
 file(GLOB_RECURSE SOURCES CONFIGURE_DEPENDS src/*.cpp)
 
@@ -22,7 +22,9 @@ target_include_directories(${PROJECT_NAME} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/s
 set_target_properties(${PROJECT_NAME} PROPERTIES CXX_SCAN_FOR_MODULES OFF)
 
 if (CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
-    target_compile_options(${PROJECT_NAME} PRIVATE /bigobj /Gy /utf-8)
+    target_compile_options(${PROJECT_NAME} PRIVATE /bigobj /Gy /utf-8 /O2 /Oi)
+elseif (CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+    target_compile_options(${PROJECT_NAME} PRIVATE -O3 -fno-math-errno -fomit-frame-pointer)
 endif()
 
 if (NOT DEFINED ENV{GEODE_SDK})
@@ -34,6 +36,10 @@ endif()
 add_subdirectory($ENV{GEODE_SDK} ${CMAKE_CURRENT_BINARY_DIR}/geode)
 
 setup_geode_mod(${PROJECT_NAME})
+
+if (WIN32)
+    target_link_libraries(${PROJECT_NAME} winmm)
+endif()
 
 if (GEODE_VERSION VERSION_LESS 6.0.0)
     message(STATUS "Afterflow: building against the legacy Geode ${GEODE_VERSION} api")

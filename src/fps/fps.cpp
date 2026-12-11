@@ -900,6 +900,50 @@ void markStale() {
     g.seenFrame = false;
 }
 
+void enterBackground() {
+    if (g.drawing) {
+        abortPass();
+    }
+    if (g.target) {
+        releaseTarget();
+    }
+    g.seenFrame = false;
+    g.windowKnown = false;
+    g.verify = true;
+}
+
+void enterForeground() {
+    g.drawing = false;
+    if (g.hidden) {
+        g.hidden->setVisible(true);
+        g.hidden = nullptr;
+    }
+#if defined(GEODE_IS_ANDROID) || defined(GEODE_IS_IOS)
+    g.target = nullptr;
+    g.width = 0;
+    g.height = 0;
+    g.targetFbo = 0;
+    g.fresh = false;
+    g.msaaFbo = 0;
+    g.msaaColor = 0;
+    g.msaaDepth = 0;
+    forgetProgram();
+#else
+    if (g.target) {
+        releaseTarget();
+    }
+#endif
+    g.smooth = -1;
+    g.haveFrame = false;
+    g.extrapRun = 0;
+    g.camKnown = false;
+    g.seenFrame = false;
+    g.windowKnown = false;
+    g.verify = true;
+    g.faults = 0;
+    g.healthyFrames = 0;
+}
+
 void restoreViewport() {
     if (g.drawing) {
         applyTargetViewport();
@@ -939,6 +983,7 @@ bool begin(CCNode* scene) {
             restoreWindow();
         }
         g.seenFrame = false;
+        g.verify = true;
         return false;
     }
     if (g.drawing) {

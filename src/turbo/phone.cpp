@@ -217,6 +217,16 @@ void setBuffer(bool enabled) {
     writeBool(KEY_BUFFER, enabled);
 }
 
+void enterBackground() {
+    releaseCap(CCDirector::sharedDirector());
+}
+
+void enterForeground() {
+    releaseCap(CCDirector::sharedDirector());
+    g.ditherOff = false;
+    g.configLoaded = false;
+}
+
 void beginFrame() {
     refreshConfig(false);
     updateCool();

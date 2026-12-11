@@ -22,5 +22,7 @@ bool bufferOn();
 void setBuffer(bool enabled);
 
 void beginFrame();
+void enterBackground();
+void enterForeground();
 
 }

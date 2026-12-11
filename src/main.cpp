@@ -1,3 +1,4 @@
+#include <array>
 #include <Geode/Geode.hpp>
 #include <random>
 #include "spam/spam.hpp"
@@ -3503,7 +3504,11 @@ finally {
     constexpr float DECK_EXTRA = 84.f;
     constexpr float DECK_BOTTOM = 14.f - DECK_EXTRA;
     constexpr float DECK_VIEW_HEIGHT = DECK_HEIGHT - DECK_BOTTOM;
+#ifdef GEODE_IS_MOBILE
     constexpr float DECK_RADIUS = 17.f;
+#else
+    constexpr float DECK_RADIUS = 9.f;
+#endif
     constexpr float MARGIN = 24.f;
     constexpr float CONTENT_X = MARGIN + SIDEBAR_WIDTH;
     constexpr float CONTENT_WIDTH = DECK_WIDTH - MARGIN * 2.f - SIDEBAR_WIDTH;
@@ -3527,7 +3532,11 @@ finally {
     constexpr float CARD_TOP = 350.f;
     constexpr float CARD_BOTTOM = 60.f - DECK_EXTRA;
     constexpr float CARD_HEIGHT = CARD_TOP - CARD_BOTTOM;
+#ifdef GEODE_IS_MOBILE
     constexpr float CARD_RADIUS = 13.f;
+#else
+    constexpr float CARD_RADIUS = 6.f;
+#endif
 
     constexpr float LOG_X = CONTENT_X;
     constexpr float LOG_Y = CARD_BOTTOM;
@@ -6027,6 +6036,11 @@ finally {
         void ccTouchCancelled(CCTouch* touch, CCEvent* event) override;
         void registerWithTouchDispatcher() override;
         bool handleScrollWheel(float y);
+        void keyBackClicked() override {
+            if (m_isOpen && !isMobileHost()) {
+                closePanel();
+            }
+        }
 #ifdef AFTERFLOW_LEGACY_GEODE
         void scrollWheel(float y, float x) override;
 #else
@@ -8783,7 +8797,7 @@ finally {
 
         bool const mobile = isMobileHost();
         float const fitMargin = mobile ? 0.99f : 0.98f;
-        float const comfortCap = mobile ? 1.4f : 1.f;
+        float const comfortCap = mobile ? 1.4f : 0.82f;
         float fitScale = std::min(fitMargin * safeArea.size.width / DECK_WIDTH, fitMargin * safeArea.size.height / DECK_VIEW_HEIGHT);
         float comfortableScale = std::min(fitScale, comfortCap);
         m_deckScale = std::min(std::max(comfortableScale * getUIPanelScale(), 0.2f), fitScale);
@@ -11478,6 +11492,7 @@ finally {
         if (!isMobileHost()) {
             setTouchEnabled(true);
             setMouseEnabled(true);
+            setKeypadEnabled(true);
         }
         if (m_launcher) {
             m_launcher->setVisible(false);
@@ -11517,6 +11532,9 @@ finally {
     void AfterflowOverlay::closePanel() {
         if (!m_isOpen) {
             return;
+        }
+        if (!isMobileHost()) {
+            setKeypadEnabled(false);
         }
         glass::release();
         closeCreditsLayer();
@@ -12667,7 +12685,7 @@ finally {
             }
             if (auto* manager = GameManager::get(); manager && !manager->m_playLayer) {
                 glass::g_liveTimer += dt;
-                float const backdropInterval = isMobileHost() ? (1.f / 8.f) : (1.f / 15.f);
+                float const backdropInterval = 1.f / 8.f;
                 if (glass::g_liveTimer >= backdropInterval) {
                     glass::g_liveTimer = 0.f;
                     glass::captureBackdrop(this);
@@ -14449,8 +14467,9 @@ finally {
     }
 
     void restoreObjects() {
-        auto snapshots = std::move(state.objectSnapshots);
-        state.objectSnapshots.clear();
+        static std::vector<ObjSnapshot> snapshots;
+        snapshots.clear();
+        snapshots.swap(state.objectSnapshots);
         for (auto const& snapshot : snapshots) {
             if (!snapshot.gameObject) {
                 continue;
@@ -15133,27 +15152,65 @@ finally {
         if (!randomSaveTickOn()) {
             return firstDelay;
         }
-        std::vector<std::pair<int, int>> window;
-        window.emplace_back(firstDelay, firstResult);
         int const limit = std::min(maxDelayTicks, firstDelay + SAVE_WINDOW_MAX_TICKS);
-        for (int delay = firstDelay + 1; delay <= limit && !outOfTime(); ++delay) {
+        if (limit <= firstDelay) {
+            return firstDelay;
+        }
+        std::array<std::pair<int, int>, 24> seen {};
+        std::size_t seenCount = 0;
+        auto probe = [&](int delay) {
+            for (std::size_t index = 0; index < seenCount; ++index) {
+                if (seen[index].first == delay) {
+                    return seen[index].second;
+                }
+            }
             int const result = safeResult(delay);
-            if (result < 0) {
+            if (seenCount < seen.size()) {
+                seen[seenCount++] = { delay, result };
+            }
+            return result;
+        };
+        int good = firstDelay;
+        int bad = limit + 1;
+        int step = 1;
+        while (good < limit && !outOfTime()) {
+            int const delay = std::min(limit, good + step);
+            if (probe(delay) < 0) {
+                bad = delay;
                 break;
             }
-            window.emplace_back(delay, result);
+            good = delay;
+            step *= 2;
         }
-        if (window.size() >= 4) {
-            window.pop_back();
+        while (bad - good > 1 && bad <= limit && !outOfTime()) {
+            int const middle = good + (bad - good) / 2;
+            if (probe(middle) < 0) {
+                bad = middle;
+            }
+            else {
+                good = middle;
+            }
+        }
+        int top = good;
+        if (top - firstDelay + 1 >= 4) {
+            --top;
+        }
+        if (top <= firstDelay) {
+            return firstDelay;
         }
         static std::mt19937 generator(std::random_device{}());
-        std::uniform_int_distribution<std::size_t> pick(0, window.size() - 1);
-        auto const& chosen = window[pick(generator)];
-        if (window.size() > 1) {
-            say("save window {} ticks, picked +{}", window.size(), chosen.first);
+        std::uniform_int_distribution<int> pick(firstDelay, top);
+        int const chosen = pick(generator);
+        if (chosen == firstDelay) {
+            return firstDelay;
         }
-        *landingTick = chosen.second;
-        return chosen.first;
+        int const chosenResult = probe(chosen);
+        if (chosenResult < 0) {
+            return firstDelay;
+        }
+        say("save window {} ticks, picked +{}", top - firstDelay + 1, chosen);
+        *landingTick = chosenResult;
+        return chosen;
     }
 
     int searchSmallest(int horizonTicks, int maxDelayTicks, int baseDelay, int* landingTick, std::function<int(int, int, SimEnd*)> const& scoreFunction,
@@ -15947,12 +16004,12 @@ finally {
 
     void startCycleWatcher() {
         std::error_code errorCode;
-        std::filesystem::remove(cycleTriggerPath(), errorCode);
+        auto const triggerPath = cycleTriggerPath();
+        std::filesystem::remove(triggerPath, errorCode);
         try {
-            std::thread([] {
+            std::thread([triggerPath] {
                 while (true) {
-                    std::this_thread::sleep_for(std::chrono::milliseconds(100));
-                    auto triggerPath = cycleTriggerPath();
+                    std::this_thread::sleep_for(std::chrono::milliseconds(250));
                     std::error_code errorCode;
                     if (!std::filesystem::exists(triggerPath, errorCode) || errorCode) {
                         continue;
@@ -16298,6 +16355,27 @@ namespace {
         return true;
     }
 }
+
+class $modify(AfterflowAppDelegate, AppDelegate) {
+    void applicationDidEnterBackground() {
+        fps::enterBackground();
+        afterflow::phone::enterBackground();
+        glass::enterBackground();
+        resetPending();
+        forgetPress();
+        AppDelegate::applicationDidEnterBackground();
+    }
+
+    void applicationWillEnterForeground() {
+        fps::enterForeground();
+        afterflow::phone::enterForeground();
+        glass::enterForeground();
+        AppDelegate::applicationWillEnterForeground();
+        geode::queueInMainThread([] {
+            fps::markStale();
+        });
+    }
+};
 
 class $modify(BufPlayLayer, PlayLayer) {
     static void onModify(auto& self) {

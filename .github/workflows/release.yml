@@ -12,7 +12,7 @@ on:
       tag:
         description: 'Version to publish, without the v (creates the tag and the release)'
         required: true
-        default: '4.0.2'
+        default: '4.0.3'
 
 permissions:
   contents: write
@@ -31,7 +31,7 @@ jobs:
       matrix:
         config:
           - name: Windows
-            os: self-hosted
+            os: windows-latest
             id: win
           - name: macOS
             os: macos-latest
@@ -92,7 +92,7 @@ jobs:
       matrix:
         config:
           - name: Windows
-            os: self-hosted
+            os: windows-latest
             id: win
           - name: macOS
             os: macos-latest
