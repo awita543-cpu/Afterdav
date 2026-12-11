@@ -11,6 +11,7 @@
 - PC: Esc closes the panel.
 - PC: the glass effect in the menus refreshes 8 times per second instead of 15, which helps a lot on weak integrated graphics.
 - PC: on Windows the game asks for a 1 ms system timer and a slightly higher process priority. Frames come out more even and clicks get read on time on slow PCs (tested with 4 GB of RAM in mind).
+- Release: the 2.2091 and 2.2081 packages are published on their own. Whichever finishes building first goes up to the release right away, and the other one gets added when it's done, so you don't have to wait for both.
 - Update: version number is now 4.0.3.
 
 # 4.0.2
