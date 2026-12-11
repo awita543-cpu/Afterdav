@@ -7,7 +7,7 @@
 namespace afterflow {
 
 constexpr float SOUND_VOLUME_MAX = 2.f;
-constexpr int SOUND_VARIANTS = 20;
+constexpr int SOUND_VARIANTS = 40;
 
 constexpr double POTATO_BUDGET_MS = 2.5;
 constexpr double POTATO_CEILING_MS = 4.0;
@@ -24,7 +24,8 @@ bool safeModeOn();
 void setSafeMode(bool enabled);
 char const* safeModeText();
 bool perfProtectionOn();
-void sampleFrameGuard();
+void sampleFrameGuard(int currentTickWindow = 0);
+double tickBudgetScale(int tick);
 
 extern std::chrono::steady_clock::time_point g_silentUntil;
 extern bool g_soundHeld;

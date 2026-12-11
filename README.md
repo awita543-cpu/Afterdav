@@ -1,6 +1,6 @@
-# DAV MOD 4.0.7
+# DAV MOD 4.2.0
 
-Frame extrapolation, dynamic resolution, particle budget and auto lite: fps modules for heavy levels on every platform. 4.1.2 adds fast start pos switching, five lift modules and side panels. 4.1.1 added the extra page with particle density, offscreen freeze and texture cleaner, all with sliders.
+Frame extrapolation, dynamic resolution, particle budget and auto lite: fps modules for heavy levels on every platform. 4.2.0 adds 40 new click sounds, Russian language, spam CPS up to 200, 10 new FPS Turbo modules, wave assist scaled at every tick 0–380, mobile optimizations, and redesigned Versions page.
 
 # DavMod
 
@@ -8,7 +8,7 @@ by DavStudio
 
 a predictive input cheat that fixes your early clicks and makes them accurate.
 
-built for **geometry dash 2.2** (gd 2.209, geode 6.0.0) on windows, macos, android and ios. **f6** cycles stages anywhere. **f9** opens a custom in-game control panel with stage controls, a live log, copy log and a terminal shortcut. on mobile, a draggable **AF** button opens the same panel. both desktop keys are geode keybinds, so you can rebind them in mod settings or the keybinds popup.
+built for **geometry dash 2.2** (gd 2.2091, geode 6.0.0) on windows, macos, android and ios. **f6** cycles stages anywhere. **f9** opens a custom in-game control panel with stage controls, a live log, copy log and a terminal shortcut. on mobile, a draggable **AF** button opens the same panel. both desktop keys are geode keybinds, so you can rebind them in mod settings or the keybinds popup.
 
 ## what it does
 
@@ -140,7 +140,7 @@ hold your spam and the mod takes the click button over at a steady rate, then gi
 - **trigger cps**: how fast you must spam before it takes over (quick start: after 2 clicks instead of 3).
 - **go straight**: ship, wave, ufo and swing hold the height you started at. **wave path** can also spam up or down at **wave angle**.
 - **match speed**: spam at your own rate, perfectly even, instead of the per-mode cps.
-- one tile per mode with its own on / off and cps. ufo spam climbs by default (setting `ufo go straight` levels it).
+- one tile per mode with its own on / off and cps (2–200). ufo spam climbs by default (setting `ufo go straight` levels it).
 
 ## orb buffer (v2.31.0, reworked in v2.32.0)
 
@@ -148,9 +148,9 @@ the stage tab has a gold **orb buffer** row under wave. the switch turns it on o
 
 since v2.32.0 the buffer scans the whole window for the orbs you are about to reach, takes the first one that a click really fires and delivers the click on the tick of contact, so a click made earlier in the air is no longer lost or half-ignored.
 
-## click sounds (v3.0.7, reworked in v3.1.0)
+## click sounds (v3.0.7, reworked in v3.1.0, expanded in v4.2.0)
 
-the settings tab has a **sounds** button. it opens a glass panel with a `pc` and a `mobile` tab, 20 click sounds in each (mouse, keyboards, screen taps and virtual keys), a `release sound` switch and a volume bar from 0% to 200%. every sound has a press and a release part, both synced with the tick assist delay. tap a sound to hear it and pick it. all 40 sounds work on every device (windows, mac, android 32 / 64 and ios), whichever set you pick. above 100% the bar turns from yellow to red and the sound gets louder and more saturated. the same values are in mod settings (`click sound choice`, `click sound volume`).
+the settings tab has a **sounds** button. it opens a glass panel with a `pc` and a `mobile` tab, 40 click sounds in each (mouse, keyboards, screen taps and virtual keys), a `release sound` switch and a volume bar from 0% to 200%. every sound has a press and a release part, both synced with the tick assist delay. tap a sound to hear it and pick it. all 80 sounds work on every device (windows, mac, android 32 / 64 and ios), whichever set you pick. above 100% the bar turns from yellow to red and the sound gets louder and more saturated. the same values are in mod settings (`click sound choice`, `click sound volume`). option 81 randomly picks from 15 trimmed click variations.
 
 ## ui customization
 
@@ -158,10 +158,14 @@ open **mod settings -> after dav -> ui customization** to change the panel appea
 
 | Setting | Default | Range |
 | ------- | ------- | ----- |
-| Primary Color | `#7C4DFF` | any color |
-| Secondary Color | `#FFFFFF` | any color |
-| Panel Scale | `1.0` | `0.7` - `1.3` |
+| Primary Color | `#E5232B` | any color |
+| Secondary Color | `#FF8A80` | any color |
+| Surface Color | `#170C0D` | any color |
+| Text Color | `#F7E6E6` | any color |
+| Panel Scale | `1.0` | `0.4` - `1.4` |
 | Font Scale | `1.2` | `0.8` - `2.0` |
+| Panel Position | `center` | `left` / `center` / `right` |
+| Language | `en` | `en` / `es` / `ru` |
 
 the panel uses bundled Sora fonts. if the font files are missing it falls back to geometry dash's `bigFont.fnt`.
 

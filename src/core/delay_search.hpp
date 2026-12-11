@@ -15,6 +15,12 @@ inline int delayLadderStride(int tick) {
     return std::clamp(1 + tick / 64, 1, MAX_LADDER_STRIDE);
 }
 
+inline double tickBudgetScale(int tick) {
+    if (tick <= 0) return 0.0;
+    if (tick >= MAX_DELAY_TICKS) return 1.0;
+    return static_cast<double>(tick) / static_cast<double>(MAX_DELAY_TICKS);
+}
+
 inline std::vector<int> makeDelayLadder(int maxDelayTicks) {
     int const limit = std::clamp(maxDelayTicks, 0, MAX_DELAY_TICKS);
     std::vector<int> ladder;

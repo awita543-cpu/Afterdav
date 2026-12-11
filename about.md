@@ -4,7 +4,17 @@ by DavStudio
 
 a predictive input cheat that fixes your early clicks and makes them accurate.
 
-built for **geometry dash 2.2** (gd 2.2081, geode 5.11.2) on windows, macos, android and ios. **f6** cycles stages anywhere. **f9** opens a custom in-game control panel with stage controls, a live log, copy log and a terminal shortcut. on mobile, a draggable **AF** button opens the same panel. both desktop keys are geode keybinds, so you can rebind them in mod settings or the keybinds popup.
+built for **geometry dash 2.2** (gd 2.2091, geode 6.0.0) on windows, macos, android and ios. **f6** cycles stages anywhere. **f9** opens a custom in-game control panel with stage controls, a live log, copy log and a terminal shortcut. on mobile, a draggable **AF** button opens the same panel. both desktop keys are geode keybinds, so you can rebind them in mod settings or the keybinds popup.
+
+## v4.2.0
+
+- 40 new click sounds (20 PC + 20 Touch) with press/release/hot variants
+- Russian language support (EN/ES/RU)
+- Spam assist CPS limit raised to 200
+- 10 new FPS Turbo modules (No Glow, No Ground, No Middleground, No Death FX, No Shake, No Menu Particles, No Background, Low Res Background, No Particles, No Trails)
+- Wave assist now scales help at every tick 0–380
+- Mobile optimizations: batched texture uploads, tighter culling, cached level state
+- Versions page redesigned with bigger cards, badges, scrolling changelog, auto-restart on download
 
 ## what it does
 

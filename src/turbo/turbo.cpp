@@ -19,6 +19,16 @@ namespace {
 constexpr char const* KEY_BUDGET = "turbo-budget";
 constexpr char const* KEY_LIMIT = "turbo-budget-limit";
 constexpr char const* KEY_LITE = "turbo-lite";
+constexpr char const* KEY_NOGLOW = "turbo-noglow";
+constexpr char const* KEY_NOGROUND = "turbo-noground";
+constexpr char const* KEY_NOMIDDLEGROUND = "turbo-nomiddleground";
+constexpr char const* KEY_NODEATHFX = "turbo-nodeathfx";
+constexpr char const* KEY_NOSHAKE = "turbo-noshake";
+constexpr char const* KEY_NOMENUPARTICLES = "turbo-nomenuparticles";
+constexpr char const* KEY_NOBG = "turbo-nobg";
+constexpr char const* KEY_LOWRESBG = "turbo-lowresbg";
+constexpr char const* KEY_NOPARTICLES = "turbo-noparticles";
+constexpr char const* KEY_NOTRAILS = "turbo-notrails";
 constexpr double SAMPLE_MAX_SECONDS = 0.5;
 constexpr double SMOOTHING = 0.08;
 constexpr double PRESSURE_ON = 1.15;
@@ -50,6 +60,17 @@ struct State {
     bool budget = false;
     int limit = 16;
     bool lite = false;
+
+    bool noGlow = false;
+    bool noGround = false;
+    bool noMiddleground = false;
+    bool noDeathFx = false;
+    bool noShake = false;
+    bool noMenuParticles = false;
+    bool noBg = false;
+    bool lowResBg = false;
+    bool noParticles = false;
+    bool noTrails = false;
 
     unsigned drawn = 0;
     unsigned skipped = 0;
@@ -83,6 +104,16 @@ void refreshConfig(bool force) {
         ? std::clamp(static_cast<int>(mod->getSettingValue<int64_t>(KEY_LIMIT)), BUDGET_MIN, BUDGET_MAX)
         : 16;
     g.lite = mod->hasSetting(KEY_LITE) ? mod->getSettingValue<bool>(KEY_LITE) : false;
+    g.noGlow = mod->hasSetting(KEY_NOGLOW) ? mod->getSettingValue<bool>(KEY_NOGLOW) : false;
+    g.noGround = mod->hasSetting(KEY_NOGROUND) ? mod->getSettingValue<bool>(KEY_NOGROUND) : false;
+    g.noMiddleground = mod->hasSetting(KEY_NOMIDDLEGROUND) ? mod->getSettingValue<bool>(KEY_NOMIDDLEGROUND) : false;
+    g.noDeathFx = mod->hasSetting(KEY_NODEATHFX) ? mod->getSettingValue<bool>(KEY_NODEATHFX) : false;
+    g.noShake = mod->hasSetting(KEY_NOSHAKE) ? mod->getSettingValue<bool>(KEY_NOSHAKE) : false;
+    g.noMenuParticles = mod->hasSetting(KEY_NOMENUPARTICLES) ? mod->getSettingValue<bool>(KEY_NOMENUPARTICLES) : false;
+    g.noBg = mod->hasSetting(KEY_NOBG) ? mod->getSettingValue<bool>(KEY_NOBG) : false;
+    g.lowResBg = mod->hasSetting(KEY_LOWRESBG) ? mod->getSettingValue<bool>(KEY_LOWRESBG) : false;
+    g.noParticles = mod->hasSetting(KEY_NOPARTICLES) ? mod->getSettingValue<bool>(KEY_NOPARTICLES) : false;
+    g.noTrails = mod->hasSetting(KEY_NOTRAILS) ? mod->getSettingValue<bool>(KEY_NOTRAILS) : false;
 }
 
 void smooth(double& value, bool& seen, double sample) {
@@ -297,6 +328,136 @@ void setLite(bool enabled) {
 
 bool liteActive() {
     return g.liteActive;
+}
+
+bool noGlowOn() {
+    refreshConfig(false);
+    return g.noGlow;
+}
+
+void setNoGlow(bool enabled) {
+    auto* mod = Mod::get();
+    if (mod && mod->hasSetting(KEY_NOGLOW)) {
+        mod->setSettingValue<bool>(KEY_NOGLOW, enabled);
+    }
+    refreshConfig(true);
+}
+
+bool noGroundOn() {
+    refreshConfig(false);
+    return g.noGround;
+}
+
+void setNoGround(bool enabled) {
+    auto* mod = Mod::get();
+    if (mod && mod->hasSetting(KEY_NOGROUND)) {
+        mod->setSettingValue<bool>(KEY_NOGROUND, enabled);
+    }
+    refreshConfig(true);
+}
+
+bool noMiddlegroundOn() {
+    refreshConfig(false);
+    return g.noMiddleground;
+}
+
+void setNoMiddleground(bool enabled) {
+    auto* mod = Mod::get();
+    if (mod && mod->hasSetting(KEY_NOMIDDLEGROUND)) {
+        mod->setSettingValue<bool>(KEY_NOMIDDLEGROUND, enabled);
+    }
+    refreshConfig(true);
+}
+
+bool noDeathFxOn() {
+    refreshConfig(false);
+    return g.noDeathFx;
+}
+
+void setNoDeathFx(bool enabled) {
+    auto* mod = Mod::get();
+    if (mod && mod->hasSetting(KEY_NODEATHFX)) {
+        mod->setSettingValue<bool>(KEY_NODEATHFX, enabled);
+    }
+    refreshConfig(true);
+}
+
+bool noShakeOn() {
+    refreshConfig(false);
+    return g.noShake;
+}
+
+void setNoShake(bool enabled) {
+    auto* mod = Mod::get();
+    if (mod && mod->hasSetting(KEY_NOSHAKE)) {
+        mod->setSettingValue<bool>(KEY_NOSHAKE, enabled);
+    }
+    refreshConfig(true);
+}
+
+bool noMenuParticlesOn() {
+    refreshConfig(false);
+    return g.noMenuParticles;
+}
+
+void setNoMenuParticles(bool enabled) {
+    auto* mod = Mod::get();
+    if (mod && mod->hasSetting(KEY_NOMENUPARTICLES)) {
+        mod->setSettingValue<bool>(KEY_NOMENUPARTICLES, enabled);
+    }
+    refreshConfig(true);
+}
+
+bool noBgOn() {
+    refreshConfig(false);
+    return g.noBg;
+}
+
+void setNoBg(bool enabled) {
+    auto* mod = Mod::get();
+    if (mod && mod->hasSetting(KEY_NOBG)) {
+        mod->setSettingValue<bool>(KEY_NOBG, enabled);
+    }
+    refreshConfig(true);
+}
+
+bool lowResBgOn() {
+    refreshConfig(false);
+    return g.lowResBg;
+}
+
+void setLowResBg(bool enabled) {
+    auto* mod = Mod::get();
+    if (mod && mod->hasSetting(KEY_LOWRESBG)) {
+        mod->setSettingValue<bool>(KEY_LOWRESBG, enabled);
+    }
+    refreshConfig(true);
+}
+
+bool noParticlesOn() {
+    refreshConfig(false);
+    return g.noParticles;
+}
+
+void setNoParticles(bool enabled) {
+    auto* mod = Mod::get();
+    if (mod && mod->hasSetting(KEY_NOPARTICLES)) {
+        mod->setSettingValue<bool>(KEY_NOPARTICLES, enabled);
+    }
+    refreshConfig(true);
+}
+
+bool noTrailsOn() {
+    refreshConfig(false);
+    return g.noTrails;
+}
+
+void setNoTrails(bool enabled) {
+    auto* mod = Mod::get();
+    if (mod && mod->hasSetting(KEY_NOTRAILS)) {
+        mod->setSettingValue<bool>(KEY_NOTRAILS, enabled);
+    }
+    refreshConfig(true);
 }
 
 }

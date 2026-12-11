@@ -1,4 +1,5 @@
 #include "core/afterflow.hpp"
+#include "core/delay_search.hpp"
 #include <algorithm>
 
 #ifdef GEODE_IS_WINDOWS
@@ -19,7 +20,7 @@ bool perfProtectionOn() {
     return Mod::get()->getSettingValue<bool>("perf-protection");
 }
 
-void sampleFrameGuard() {
+void sampleFrameGuard(int currentTickWindow) {
     auto const now = std::chrono::steady_clock::now();
     if (now - frameGuard.lastSample < std::chrono::milliseconds(3)) {
         return;
@@ -52,7 +53,8 @@ void sampleFrameGuard() {
     double const target = frameGuard.lateness <= 1.15
         ? 1.0
         : std::clamp(1.15 / frameGuard.lateness, 0.35, 1.0);
-    frameGuard.scale = target < frameGuard.scale ? target : std::min(1.0, frameGuard.scale + 0.01);
+    double const tickScale = tickBudgetScale(currentTickWindow);
+    frameGuard.scale = (target < frameGuard.scale ? target : std::min(1.0, frameGuard.scale + 0.01)) * (0.5 + 0.5 * tickScale);
 }
 
 }

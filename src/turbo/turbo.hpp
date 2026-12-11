@@ -30,4 +30,25 @@ bool liteOn();
 void setLite(bool enabled);
 bool liteActive();
 
+bool noGlowOn();
+void setNoGlow(bool enabled);
+bool noGroundOn();
+void setNoGround(bool enabled);
+bool noMiddlegroundOn();
+void setNoMiddleground(bool enabled);
+bool noDeathFxOn();
+void setNoDeathFx(bool enabled);
+bool noShakeOn();
+void setNoShake(bool enabled);
+bool noMenuParticlesOn();
+void setNoMenuParticles(bool enabled);
+bool noBgOn();
+void setNoBg(bool enabled);
+bool lowResBgOn();
+void setLowResBg(bool enabled);
+bool noParticlesOn();
+void setNoParticles(bool enabled);
+bool noTrailsOn();
+void setNoTrails(bool enabled);
+
 }

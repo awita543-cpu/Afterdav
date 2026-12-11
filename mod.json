@@ -8,9 +8,9 @@
   },
   "id": "after.dav",
   "name": "DavMod",
-  "version": "4.1.2",
+  "version": "4.2.0",
   "developer": "DavStudio",
-  "description": "a predictive input assist with spam assist, a clean control panel in english and spanish, built in help and optional interface sounds.",
+  "description": "a predictive input assist with spam assist, a clean control panel in english, spanish and russian, built in help and optional interface sounds.",
   "tags": [
     "gameplay",
     "utility",
@@ -166,6 +166,86 @@
       "resources/afterflow-pc-20-up.wav",
       "resources/afterflow-pc-20-hot.wav",
       "resources/afterflow-pc-20-up-hot.wav",
+      "resources/afterflow-pc-21.wav",
+      "resources/afterflow-pc-21-up.wav",
+      "resources/afterflow-pc-21-hot.wav",
+      "resources/afterflow-pc-21-up-hot.wav",
+      "resources/afterflow-pc-22.wav",
+      "resources/afterflow-pc-22-up.wav",
+      "resources/afterflow-pc-22-hot.wav",
+      "resources/afterflow-pc-22-up-hot.wav",
+      "resources/afterflow-pc-23.wav",
+      "resources/afterflow-pc-23-up.wav",
+      "resources/afterflow-pc-23-hot.wav",
+      "resources/afterflow-pc-23-up-hot.wav",
+      "resources/afterflow-pc-24.wav",
+      "resources/afterflow-pc-24-up.wav",
+      "resources/afterflow-pc-24-hot.wav",
+      "resources/afterflow-pc-24-up-hot.wav",
+      "resources/afterflow-pc-25.wav",
+      "resources/afterflow-pc-25-up.wav",
+      "resources/afterflow-pc-25-hot.wav",
+      "resources/afterflow-pc-25-up-hot.wav",
+      "resources/afterflow-pc-26.wav",
+      "resources/afterflow-pc-26-up.wav",
+      "resources/afterflow-pc-26-hot.wav",
+      "resources/afterflow-pc-26-up-hot.wav",
+      "resources/afterflow-pc-27.wav",
+      "resources/afterflow-pc-27-up.wav",
+      "resources/afterflow-pc-27-hot.wav",
+      "resources/afterflow-pc-27-up-hot.wav",
+      "resources/afterflow-pc-28.wav",
+      "resources/afterflow-pc-28-up.wav",
+      "resources/afterflow-pc-28-hot.wav",
+      "resources/afterflow-pc-28-up-hot.wav",
+      "resources/afterflow-pc-29.wav",
+      "resources/afterflow-pc-29-up.wav",
+      "resources/afterflow-pc-29-hot.wav",
+      "resources/afterflow-pc-29-up-hot.wav",
+      "resources/afterflow-pc-30.wav",
+      "resources/afterflow-pc-30-up.wav",
+      "resources/afterflow-pc-30-hot.wav",
+      "resources/afterflow-pc-30-up-hot.wav",
+      "resources/afterflow-pc-31.wav",
+      "resources/afterflow-pc-31-up.wav",
+      "resources/afterflow-pc-31-hot.wav",
+      "resources/afterflow-pc-31-up-hot.wav",
+      "resources/afterflow-pc-32.wav",
+      "resources/afterflow-pc-32-up.wav",
+      "resources/afterflow-pc-32-hot.wav",
+      "resources/afterflow-pc-32-up-hot.wav",
+      "resources/afterflow-pc-33.wav",
+      "resources/afterflow-pc-33-up.wav",
+      "resources/afterflow-pc-33-hot.wav",
+      "resources/afterflow-pc-33-up-hot.wav",
+      "resources/afterflow-pc-34.wav",
+      "resources/afterflow-pc-34-up.wav",
+      "resources/afterflow-pc-34-hot.wav",
+      "resources/afterflow-pc-34-up-hot.wav",
+      "resources/afterflow-pc-35.wav",
+      "resources/afterflow-pc-35-up.wav",
+      "resources/afterflow-pc-35-hot.wav",
+      "resources/afterflow-pc-35-up-hot.wav",
+      "resources/afterflow-pc-36.wav",
+      "resources/afterflow-pc-36-up.wav",
+      "resources/afterflow-pc-36-hot.wav",
+      "resources/afterflow-pc-36-up-hot.wav",
+      "resources/afterflow-pc-37.wav",
+      "resources/afterflow-pc-37-up.wav",
+      "resources/afterflow-pc-37-hot.wav",
+      "resources/afterflow-pc-37-up-hot.wav",
+      "resources/afterflow-pc-38.wav",
+      "resources/afterflow-pc-38-up.wav",
+      "resources/afterflow-pc-38-hot.wav",
+      "resources/afterflow-pc-38-up-hot.wav",
+      "resources/afterflow-pc-39.wav",
+      "resources/afterflow-pc-39-up.wav",
+      "resources/afterflow-pc-39-hot.wav",
+      "resources/afterflow-pc-39-up-hot.wav",
+      "resources/afterflow-pc-40.wav",
+      "resources/afterflow-pc-40-up.wav",
+      "resources/afterflow-pc-40-hot.wav",
+      "resources/afterflow-pc-40-up-hot.wav",
       "resources/afterflow-touch-11.wav",
       "resources/afterflow-touch-11-up.wav",
       "resources/afterflow-touch-11-hot.wav",
@@ -206,6 +286,86 @@
       "resources/afterflow-touch-20-up.wav",
       "resources/afterflow-touch-20-hot.wav",
       "resources/afterflow-touch-20-up-hot.wav",
+      "resources/afterflow-touch-21.wav",
+      "resources/afterflow-touch-21-up.wav",
+      "resources/afterflow-touch-21-hot.wav",
+      "resources/afterflow-touch-21-up-hot.wav",
+      "resources/afterflow-touch-22.wav",
+      "resources/afterflow-touch-22-up.wav",
+      "resources/afterflow-touch-22-hot.wav",
+      "resources/afterflow-touch-22-up-hot.wav",
+      "resources/afterflow-touch-23.wav",
+      "resources/afterflow-touch-23-up.wav",
+      "resources/afterflow-touch-23-hot.wav",
+      "resources/afterflow-touch-23-up-hot.wav",
+      "resources/afterflow-touch-24.wav",
+      "resources/afterflow-touch-24-up.wav",
+      "resources/afterflow-touch-24-hot.wav",
+      "resources/afterflow-touch-24-up-hot.wav",
+      "resources/afterflow-touch-25.wav",
+      "resources/afterflow-touch-25-up.wav",
+      "resources/afterflow-touch-25-hot.wav",
+      "resources/afterflow-touch-25-up-hot.wav",
+      "resources/afterflow-touch-26.wav",
+      "resources/afterflow-touch-26-up.wav",
+      "resources/afterflow-touch-26-hot.wav",
+      "resources/afterflow-touch-26-up-hot.wav",
+      "resources/afterflow-touch-27.wav",
+      "resources/afterflow-touch-27-up.wav",
+      "resources/afterflow-touch-27-hot.wav",
+      "resources/afterflow-touch-27-up-hot.wav",
+      "resources/afterflow-touch-28.wav",
+      "resources/afterflow-touch-28-up.wav",
+      "resources/afterflow-touch-28-hot.wav",
+      "resources/afterflow-touch-28-up-hot.wav",
+      "resources/afterflow-touch-29.wav",
+      "resources/afterflow-touch-29-up.wav",
+      "resources/afterflow-touch-29-hot.wav",
+      "resources/afterflow-touch-29-up-hot.wav",
+      "resources/afterflow-touch-30.wav",
+      "resources/afterflow-touch-30-up.wav",
+      "resources/afterflow-touch-30-hot.wav",
+      "resources/afterflow-touch-30-up-hot.wav",
+      "resources/afterflow-touch-31.wav",
+      "resources/afterflow-touch-31-up.wav",
+      "resources/afterflow-touch-31-hot.wav",
+      "resources/afterflow-touch-31-up-hot.wav",
+      "resources/afterflow-touch-32.wav",
+      "resources/afterflow-touch-32-up.wav",
+      "resources/afterflow-touch-32-hot.wav",
+      "resources/afterflow-touch-32-up-hot.wav",
+      "resources/afterflow-touch-33.wav",
+      "resources/afterflow-touch-33-up.wav",
+      "resources/afterflow-touch-33-hot.wav",
+      "resources/afterflow-touch-33-up-hot.wav",
+      "resources/afterflow-touch-34.wav",
+      "resources/afterflow-touch-34-up.wav",
+      "resources/afterflow-touch-34-hot.wav",
+      "resources/afterflow-touch-34-up-hot.wav",
+      "resources/afterflow-touch-35.wav",
+      "resources/afterflow-touch-35-up.wav",
+      "resources/afterflow-touch-35-hot.wav",
+      "resources/afterflow-touch-35-up-hot.wav",
+      "resources/afterflow-touch-36.wav",
+      "resources/afterflow-touch-36-up.wav",
+      "resources/afterflow-touch-36-hot.wav",
+      "resources/afterflow-touch-36-up-hot.wav",
+      "resources/afterflow-touch-37.wav",
+      "resources/afterflow-touch-37-up.wav",
+      "resources/afterflow-touch-37-hot.wav",
+      "resources/afterflow-touch-37-up-hot.wav",
+      "resources/afterflow-touch-38.wav",
+      "resources/afterflow-touch-38-up.wav",
+      "resources/afterflow-touch-38-hot.wav",
+      "resources/afterflow-touch-38-up-hot.wav",
+      "resources/afterflow-touch-39.wav",
+      "resources/afterflow-touch-39-up.wav",
+      "resources/afterflow-touch-39-hot.wav",
+      "resources/afterflow-touch-39-up-hot.wav",
+      "resources/afterflow-touch-40.wav",
+      "resources/afterflow-touch-40-up.wav",
+      "resources/afterflow-touch-40-hot.wav",
+      "resources/afterflow-touch-40-up-hot.wav",
       "resources/afterflow-ui-tap.wav",
       "resources/afterflow-ui-tab.wav",
       "resources/afterflow-ui-on.wav",
@@ -485,7 +645,7 @@
       "description": "clicks per second (from 50 up it can lag) in cube",
       "default": 30,
       "min": 2,
-      "max": 150
+      "max": 200
     },
     "spam-mode-ship": {
       "type": "bool",
@@ -499,7 +659,7 @@
       "description": "clicks per second (from 50 up it can lag) in ship",
       "default": 20,
       "min": 2,
-      "max": 150
+      "max": 200
     },
     "spam-mode-ball": {
       "type": "bool",
@@ -513,7 +673,7 @@
       "description": "clicks per second (from 50 up it can lag) in ball",
       "default": 30,
       "min": 2,
-      "max": 150
+      "max": 200
     },
     "spam-mode-ufo": {
       "type": "bool",
@@ -527,7 +687,7 @@
       "description": "clicks per second (from 50 up it can lag) in ufo",
       "default": 24,
       "min": 2,
-      "max": 150
+      "max": 200
     },
     "spam-mode-wave": {
       "type": "bool",
@@ -541,7 +701,7 @@
       "description": "clicks per second (from 50 up it can lag) in wave",
       "default": 15,
       "min": 2,
-      "max": 150
+      "max": 200
     },
     "spam-mode-robot": {
       "type": "bool",
@@ -555,7 +715,7 @@
       "description": "clicks per second (from 50 up it can lag) in robot",
       "default": 30,
       "min": 2,
-      "max": 150
+      "max": 200
     },
     "spam-mode-spider": {
       "type": "bool",
@@ -569,7 +729,7 @@
       "description": "clicks per second (from 50 up it can lag) in spider",
       "default": 30,
       "min": 2,
-      "max": 150
+      "max": 200
     },
     "spam-mode-swing": {
       "type": "bool",
@@ -583,7 +743,7 @@
       "description": "clicks per second (from 50 up it can lag) in swing",
       "default": 30,
       "min": 2,
-      "max": 150
+      "max": 200
     },
     "updates-title": {
       "type": "title",
@@ -603,12 +763,13 @@
     },
     "ui-language": {
       "type": "string",
-      "name": "language / idioma",
-      "description": "language of the control panel. you can also switch it with the EN / ES button inside the panel. / idioma del panel. tambien se cambia con el boton EN / ES dentro del panel",
+      "name": "language / idioma / язык",
+      "description": "language of the control panel. you can also switch it with the EN / ES / RU button inside the panel. / idioma del panel. tambien se cambia con el boton EN / ES / RU dentro del panel. / язык панели. так же меняется кнопкой EN / ES / RU внутри панели",
       "default": "en",
       "one-of": [
         "en",
-        "es"
+        "es",
+        "ru"
       ]
     },
     "ui-sounds": {
@@ -1046,6 +1207,66 @@
       "description": "draws the reduced resolution frame into a 16 bit color buffer and turns off dithering. less memory bandwidth per frame on phones. the buffer part works while the resolution is below 100%, dynamic resolution or extrapolation is on, and not with msaa",
       "default": false
     },
+    "turbo-noglow": {
+      "type": "bool",
+      "name": "no glow",
+      "description": "disables the glow effect on portals, pads, orbs and the player. major fps gain on low end devices",
+      "default": false
+    },
+    "turbo-noground": {
+      "type": "bool",
+      "name": "no ground",
+      "description": "hides the ground layer (floor) in levels. big fps gain on heavy levels",
+      "default": false
+    },
+    "turbo-nomiddleground": {
+      "type": "bool",
+      "name": "no middleground",
+      "description": "hides the middleground layer (decorations behind the player). big fps gain on heavy levels",
+      "default": false
+    },
+    "turbo-nodeathfx": {
+      "type": "bool",
+      "name": "no death effect",
+      "description": "disables the death explosion and flash effect. reduces lag spikes on death",
+      "default": false
+    },
+    "turbo-noshake": {
+      "type": "bool",
+      "name": "no screen shake",
+      "description": "disables screen shake from triggers and impacts. reduces micro stutters",
+      "default": false
+    },
+    "turbo-nomenuparticles": {
+      "type": "bool",
+      "name": "no menu particles",
+      "description": "disables particles in menus (main menu, level select, etc). keeps menus smooth",
+      "default": false
+    },
+    "turbo-nobg": {
+      "type": "bool",
+      "name": "no background",
+      "description": "hides the level background layer. huge fps gain on very heavy levels",
+      "default": false
+    },
+    "turbo-lowresbg": {
+      "type": "bool",
+      "name": "low res background",
+      "description": "renders the background at quarter resolution. keeps parallax but saves fill rate",
+      "default": false
+    },
+    "turbo-noparticles": {
+      "type": "bool",
+      "name": "no particles at all",
+      "description": "completely disables all particle systems in levels. maximum fps for potato devices",
+      "default": false
+    },
+    "turbo-notrails": {
+      "type": "bool",
+      "name": "no trails at all",
+      "description": "completely disables all motion trails (player, wave, etc). maximum fps for potato devices",
+      "default": false
+    },
     "lift-title": {
       "type": "title",
       "name": "lift",
@@ -1098,7 +1319,7 @@
       "description": "how many frames the fast switch window lasts. raise it on slow devices",
       "default": 40,
       "min": 10,
-      "max": 150,
+      "max": 200,
       "control": {
         "slider": true,
         "arrows": true,
@@ -1111,10 +1332,10 @@
     "click-sound": {
       "type": "int",
       "name": "click sound choice",
-      "description": "which click sound plays on any device (1 to 20 are pc style, 21 to 40 are touch style, 41 randomly picks from fifteen click variations cut exactly at the click). also picked from the sounds button in the panel",
-      "default": 41,
+      "description": "which click sound plays on any device (1-40 pc style, 41-80 touch style, 81 randomly picks from fifteen click variations cut exactly at the click). also picked from the sounds button in the panel",
+      "default": 81,
       "min": 1,
-      "max": 41
+      "max": 81
     },
     "mobile-title": {
       "type": "title",

@@ -306,19 +306,36 @@ namespace {
 
     constexpr char const* ORB_WARNING_HIDDEN = "orb-buffer-warning-hidden";
 
-    void showOrbBufferWarning(bool spanish) {
-        std::string body = spanish
-            ? "el orb buffer tiene bugs y no funciona en algunos casos.\n"
-              "puede fallar con ciertos orbs, el click puede llegar tarde y las ventanas muy largas pueden dar lag.\n"
-              "usalo bajo tu propio riesgo."
-            : "orb buffer has bugs and does not work in some cases.\n"
-              "it can miss some orbs, the click can come late and very long windows can lag.\n"
-              "use it at your own risk.";
-        auto* alert = createQuickPopup(
-            spanish ? "advertencia" : "warning",
-            body,
-            "ok",
-            spanish ? "no mostrar mas" : "don't show again",
+    void showOrbBufferWarning(bool spanish, bool russian) {
+        std::string body;
+        std::string title;
+        std::string dontShow;
+        std::string langBtn;
+        if (russian) {
+            title = "предупреждение";
+            body = "orb buffer имеет ошибки и не работает в некоторых случаях.\n"
+                   "может пропускать некоторые орбы, клик может прийти поздно и очень длинные окна могут лагать.\n"
+                   "используй на свой страх и риск.";
+            dontShow = "не показывать снова";
+            langBtn = "EN";
+        }
+        else if (spanish) {
+            title = "advertencia";
+            body = "el orb buffer tiene bugs y no funciona en algunos casos.\n"
+                   "puede fallar con ciertos orbs, el click puede llegar tarde y las ventanas muy largas pueden dar lag.\n"
+                   "usalo bajo tu propio riesgo.";
+            dontShow = "no mostrar mas";
+            langBtn = "EN";
+        }
+        else {
+            title = "warning";
+            body = "orb buffer has bugs and does not work in some cases.\n"
+                   "it can miss some orbs, the click can come late and very long windows can lag.\n"
+                   "use it at your own risk.";
+            dontShow = "don't show again";
+            langBtn = "ES";
+        }
+        auto* alert = createQuickPopup(title, body, "ok", dontShow,
             [](FLAlertLayer*, bool hideForever) {
                 if (hideForever) {
                     Mod::get()->setSavedValue<bool>(ORB_WARNING_HIDDEN, true);
@@ -333,12 +350,12 @@ namespace {
         if (!background) {
             return;
         }
-        auto* caption = ButtonSprite::create(spanish ? "EN" : "ES", 36, true, "bigFont.fnt", "GJ_button_01.png", 26.f, 0.6f);
+        auto* caption = ButtonSprite::create(langBtn, 36, true, "bigFont.fnt", "GJ_button_01.png", 26.f, 0.6f);
         Ref<FLAlertLayer> alertRef = alert;
-        auto* toggle = CCMenuItemExt::createSpriteExtra(caption, [alertRef, spanish](CCMenuItemSpriteExtra*) {
-            Loader::get()->queueInMainThread([alertRef, spanish] {
+        auto* toggle = CCMenuItemExt::createSpriteExtra(caption, [alertRef, spanish, russian](CCMenuItemSpriteExtra*) {
+            Loader::get()->queueInMainThread([alertRef, spanish, russian] {
                 alertRef->removeFromParentAndCleanup(true);
-                showOrbBufferWarning(!spanish);
+                showOrbBufferWarning(!spanish, !russian);
             });
         });
         auto const worldPoint = background->convertToWorldSpace(ccp(30.f, background->getContentSize().height - 24.f));
@@ -3257,7 +3274,10 @@ finally {
         saveOrbBuffer();
         say("orb buffer {} ({}t)", enabled ? "on" : "off", state.orbBufferTicks);
         if (enabled && !Mod::get()->getSavedValue<bool>(ORB_WARNING_HIDDEN, false)) {
-            Loader::get()->queueInMainThread([] { showOrbBufferWarning(false); });
+            std::string const lang = Mod::get()->getSettingValue<std::string>("ui-language");
+            bool const spanish = lang == "es";
+            bool const russian = lang == "ru";
+            Loader::get()->queueInMainThread([spanish, russian] { showOrbBufferWarning(spanish, russian); });
         }
     }
 
@@ -3859,19 +3879,38 @@ finally {
         return Mod::get()->getSettingValue<std::string>("ui-language") == "es";
     }
 
-    std::string tr2(char const* en, char const* es) {
+    bool uiRussian() {
+        return Mod::get()->getSettingValue<std::string>("ui-language") == "ru";
+    }
+
+    std::string tr2(char const* en, char const* es, char const* ru) {
+        if (uiRussian()) return std::string(ru);
         return uiSpanish() ? std::string(es) : std::string(en);
     }
 
     std::string loc(std::string const& text) {
-        if (text.empty() || !uiSpanish()) {
+        if (text.empty() || (!uiSpanish() && !uiRussian())) {
             return text;
         }
-        static std::unordered_map<std::string, std::string> const table = {
+        static std::unordered_map<std::string, std::string> const tableES = {
             {"0 events", "0 eventos"}, {"events", "eventos"}, {"event", "evento"},
             {"activity log", "registro de actividad"}, {"all auto", "todo auto"}, {"all modes", "todos los modos"},
             {"appearance", "apariencia"}, {"assist off", "asistencia apagada"},
             {"buffer off", "buffer apagado"}, {"buffer on", "buffer activo"}, {"button look", "estilo de botón"},
+        };
+        static std::unordered_map<std::string, std::string> const tableRU = {
+            {"0 events", "0 событий"}, {"events", "событий"}, {"event", "событие"},
+            {"activity log", "журнал активности"}, {"all auto", "все авто"}, {"all modes", "все режимы"},
+            {"appearance", "внешний вид"}, {"assist off", "помощь выкл"}, {"assist on", "помощь вкл"},
+            {"buffer off", "буфер выкл"}, {"buffer on", "буфер вкл"}, {"button look", "стиль кнопки"},
+        };
+        if (uiRussian()) {
+            auto it = tableRU.find(text);
+            return it != tableRU.end() ? it->second : text;
+        }
+        auto it = tableES.find(text);
+        return it != tableES.end() ? it->second : text;
+    }
             {"click sound off", "sonido de clic apagado"}, {"click sound on", "sonido de clic activo"},
             {"release sound off", "sonido al soltar apagado"}, {"release sound on", "sonido al soltar activo"},
             {"clipboard is empty", "el portapapeles está vacío"}, {"clipboard is not a config", "el portapapeles no tiene una configuración"},
@@ -5773,8 +5812,10 @@ finally {
 
     std::vector<TutorialStep> tutorialSteps() {
         bool const mobile = isMobileHost();
-        bool const es = uiSpanish();
-        auto T = [es](char const* en, char const* sp) { return es ? std::string(sp) : std::string(en); };
+        std::string const lang = Mod::get()->getSettingValue<std::string>("ui-language");
+        bool const es = lang == "es";
+        bool const ru = lang == "ru";
+        auto T = [es, ru](char const* en, char const* sp, char const* ru_) { return ru ? std::string(ru_) : (es ? std::string(sp) : std::string(en)); };
         std::vector<TutorialStep> steps;
         steps.push_back({ T("welcome to AfterDav", "bienvenido a AfterDav"), -1, {
             T("AfterDav fixes your early clicks so they land", "AfterDav corrige tus clics adelantados para que"),
@@ -7350,7 +7391,7 @@ finally {
                 language.look = Look::Button;
                 language.top = cursor + 2.f;
                 language.rect = CCRect(MINI_PAD, 0.f, half, MINI_CELL_H);
-                language.text = uiSpanish() ? "EN" : "ES";
+                language.text = uiRussian() ? "RU" : (uiSpanish() ? "EN" : "ES");
                 push(language);
 
                 Item more;
@@ -7742,7 +7783,9 @@ finally {
                 }
                 case Hit::Language: {
                     playUiSound("afterflow-ui-tap.wav");
-                    mod->setSettingValue<std::string>("ui-language", uiSpanish() ? "en" : "es");
+                    std::string const current = Mod::get()->getSettingValue<std::string>("ui-language");
+                    std::string next = current == "en" ? "es" : (current == "es" ? "ru" : "en");
+                    mod->setSettingValue<std::string>("ui-language", next);
                     if (m_owner) {
                         m_owner->rebuildDeck();
                     }
@@ -8137,7 +8180,7 @@ finally {
             0.62f
         );
         m_helpButton = makeDeckButton(m_deck, CCRect(HELP_X, HELP_Y, HELP_W, DISMISS_HEIGHT), "?", false, true, 0.62f, true);
-        m_langButton = makeDeckButton(m_deck, langButtonRect(), uiSpanish() ? "EN" : "ES", false, true, 0.56f, true);
+        m_langButton = makeDeckButton(m_deck, langButtonRect(), uiRussian() ? "RU" : (uiSpanish() ? "EN" : "ES"), false, true, 0.56f, true);
         m_prefsButton = makeDeckButton(m_deck, prefsButtonRect(), "conf", false, true, 0.56f, true);
         m_miniButton = makeDeckButton(m_deck, miniButtonRect(), "mini", false, true, 0.56f, true);
 
@@ -13476,7 +13519,9 @@ finally {
         }
 
         if (target == HitTarget::Lang) {
-            Mod::get()->setSettingValue<std::string>("ui-language", uiSpanish() ? "en" : "es");
+            std::string const current = Mod::get()->getSettingValue<std::string>("ui-language");
+            std::string next = current == "en" ? "es" : (current == "es" ? "ru" : "en");
+            Mod::get()->setSettingValue<std::string>("ui-language", next);
             rebuildDeck();
             return;
         }
@@ -13495,11 +13540,13 @@ finally {
         if (target == HitTarget::Tab) {
             if (m_pressedStageSlot >= 0 && m_pressedStageSlot < TAB_COUNT) {
                 if (m_tabOrder[m_pressedStageSlot] == 6) {
-                    bool const spanish = uiSpanish();
+                    std::string const lang = Mod::get()->getSettingValue<std::string>("ui-language");
+                    bool const spanish = lang == "es";
+                    bool const russian = lang == "ru";
                     ccColor3B const accent = accentColor();
-                    Loader::get()->queueInMainThread([spanish, accent] {
+                    Loader::get()->queueInMainThread([spanish, russian, accent] {
                         toggleAfterflowPanel();
-                        afterflow::versions::open(spanish, accent);
+                        afterflow::versions::open(spanish, russian, accent);
                     });
                     return;
                 }

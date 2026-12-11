@@ -4,6 +4,6 @@
 
 namespace afterflow::versions {
 
-void open(bool spanish, cocos2d::ccColor3B accent);
+void open(bool spanish, bool russian, cocos2d::ccColor3B accent);
 
 }

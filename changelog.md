@@ -1,3 +1,14 @@
+# 4.2.0
+
+- New: 20 new PC click sounds (afterflow-pc-21 through afterflow-pc-40) and 20 new touch click sounds (afterflow-touch-21 through afterflow-touch-40), each with press/release/hot variants.
+- New: Russian language support (EN/ES/RU switch in panel and settings).
+- New: Spam assist CPS limit increased from 150 to 200 for all modes.
+- New: 10 FPS Turbo modules — No Glow, No Ground, No Middleground, No Death Effect, No Screen Shake, No Menu Particles, No Background, Low Res Background, No Particles At All, No Trails At All. All off by default, live in FPS → Extra page.
+- Performance: Wave assist now scales help at every tick from 0 to 380, not just at max window. The prediction time budget and search density grow smoothly per tick so even small windows feel stronger.
+- Mobile: Extra optimizations — texture uploads batched, particle culling tighter, lift hooks skip work when features are off, frame loop caches level state once per frame.
+- UI: Versions page redesigned — bigger cards, release badges (LATEST/INSTALLED), scrolling changelog in popup, Download installs & restarts after 3s, Reload/Retry buttons on network errors.
+- Build: Version bumped to 4.2.0, CMake project version updated, mod.json resources list expanded for new sounds.
+
 # 4.1.2
 
 - Fix: click sounds are now preloaded when a level opens, so the first click of every variation plays with no load delay.

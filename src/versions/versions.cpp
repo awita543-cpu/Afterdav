@@ -140,9 +140,11 @@ namespace {
         int m_generation = 0;
         bool m_loading = false;
         bool m_spanish = false;
+        bool m_russian = false;
         std::string m_installed;
 
-        char const* text(char const* english, char const* spanish) const {
+        char const* text(char const* english, char const* spanish, char const* russian) const {
+            if (m_russian) return russian;
             return m_spanish ? spanish : english;
         }
 
@@ -181,11 +183,12 @@ namespace {
             return CCMenuItemSpriteExtra::create(shape, this, handler);
         }
 
-        bool setup(bool spanish, ccColor3B accent) {
+        bool setup(bool spanish, bool russian, ccColor3B accent) {
             if (!this->init(150)) {
                 return false;
             }
             m_spanish = spanish;
+            m_russian = russian;
             m_accent = accent;
             m_installed = cleanTag(Mod::get()->getVersion().toVString());
             auto const size = CCDirector::get()->getWinSize();
@@ -207,7 +210,7 @@ namespace {
             roundRect(frame, CCRect(left + 22.f, center.y + 103.f, PANEL_W - 44.f, 1.f), 0.5f, rgba(255, 255, 255, 34), rgba(0, 0, 0, 0), 0.f);
             m_mainLayer->addChild(frame);
 
-            auto title = CCLabelBMFont::create(text("Versions", "Versiones"), displayFont());
+            auto title = CCLabelBMFont::create(text("Versions", "Versiones", "Версии"), displayFont());
             title->setColor(ccColor3B(244, 245, 250));
             title->setAnchorPoint({ 0.f, 0.5f });
             fitLabel(title, 24.f, 200.f);
@@ -242,7 +245,7 @@ namespace {
             close->setPosition({ left + PANEL_W - 30.f, center.y + 123.f });
             m_buttonMenu->addChild(close);
 
-            auto reload = pill(text("Reload", "Recargar"), 84.f, 30.f, 1, 12.f, menu_selector(VersionsLayer::onReload));
+            auto reload = pill(text("Reload", "Recargar", "Обновить"), 84.f, 30.f, 1, 12.f, menu_selector(VersionsLayer::onReload));
             reload->setPosition({ left + PANEL_W - 30.f - 15.f - 42.f - 6.f, center.y + 123.f });
             m_buttonMenu->addChild(reload);
 
@@ -254,7 +257,7 @@ namespace {
             m_next->setPosition({ center.x + 110.f, bottom + 22.f });
             m_buttonMenu->addChild(m_next);
 
-            m_retry = pill(text("Retry", "Reintentar"), 120.f, 32.f, 2, 14.f, menu_selector(VersionsLayer::onReload));
+            m_retry = pill(text("Retry", "Reintentar", "Повторить"), 120.f, 32.f, 2, 14.f, menu_selector(VersionsLayer::onReload));
             m_retry->setPosition({ center.x, center.y - 26.f });
             m_retry->setVisible(false);
             m_buttonMenu->addChild(m_retry);
@@ -277,7 +280,7 @@ namespace {
             m_previous->setVisible(false);
             m_next->setVisible(false);
             setStatus("");
-            showMessage(text("Loading...", "Cargando..."), false, false);
+            showMessage(text("Loading...", "Cargando...", "Загрузка..."), false, false);
             Ref<VersionsLayer> self = this;
             async::spawn(
                 web::WebRequest()
@@ -317,19 +320,19 @@ namespace {
                             return;
                         }
                         if (!ok && code <= 0) {
-                            self->showMessage(self->text("No internet connection", "Sin conexión a internet"), true, true);
+                            self->showMessage(self->text("No internet connection", "Sin conexión a internet", "Нет подключения к интернету"), true, true);
                         }
                         else if (!ok && (code == 403 || code == 429)) {
-                            self->showMessage(self->text("GitHub limit reached, try again later", "Límite de GitHub alcanzado, intenta más tarde"), true, true);
+                            self->showMessage(self->text("GitHub limit reached, try again later", "Límite de GitHub alcanzado, intenta más tarde", "Лимит GitHub достигнут, попробуйте позже"), true, true);
                         }
                         else if (!ok) {
-                            self->showMessage(fmt::format("{} ({})", self->text("Could not load the versions", "No se pudieron cargar las versiones"), code), true, true);
+                            self->showMessage(fmt::format("{} ({})", self->text("Could not load the versions", "No se pudieron cargar las versiones", "Не удалось загрузить версии"), code), true, true);
                         }
                         else if (!parsed) {
-                            self->showMessage(self->text("Bad response from GitHub", "Respuesta inválida de GitHub"), true, true);
+                            self->showMessage(self->text("Bad response from GitHub", "Respuesta inválida de GitHub", "Неверный ответ от GitHub"), true, true);
                         }
                         else {
-                            self->showMessage(self->text("No versions found", "No hay versiones"), true, true);
+                            self->showMessage(self->text("No versions found", "No hay versiones", "Версии не найдены"), true, true);
                         }
                     });
                 }
@@ -377,10 +380,10 @@ namespace {
                     badgeX += width + 5.f;
                 };
                 if (index == 0) {
-                    addBadge(text("LATEST", "ÚLTIMA"), ccColor3B(120, 235, 160));
+                    addBadge(text("LATEST", "ÚLTIMA", "ПОСЛЕДНЯЯ"), ccColor3B(120, 235, 160));
                 }
                 if (installed) {
-                    addBadge(text("INSTALLED", "INSTALADA"), m_accent);
+                    addBadge(text("INSTALLED", "INSTALADA", "УСТАНОВЛЕНА"), m_accent);
                 }
 
                 auto info = pill("?", 28.f, 26.f, 0, 13.f, menu_selector(VersionsLayer::onInfo));
@@ -388,14 +391,14 @@ namespace {
                 info->setPosition({ left + ROW_W - 14.f - 90.f - 8.f - 14.f, y });
                 m_rowMenu->addChild(info);
 
-                auto download = pill(text("Download", "Descargar"), 90.f, 26.f, 2, 11.f, menu_selector(VersionsLayer::onDownload));
+                auto download = pill(text("Download", "Descargar", "Скачать"), 90.f, 26.f, 2, 11.f, menu_selector(VersionsLayer::onDownload));
                 download->setTag(index);
                 download->setPosition({ left + ROW_W - 8.f - 45.f, y });
                 m_rowMenu->addChild(download);
             }
             m_previous->setVisible(m_page > 0);
             m_next->setVisible(m_page + 1 < pages);
-            setStatus(fmt::format("{} {} / {}", text("Page", "Página"), m_page + 1, pages));
+            setStatus(fmt::format("{} {} / {}", text("Page", "Página", "Страница"), m_page + 1, pages));
         }
 
         void onInfo(CCObject* sender) {
@@ -403,7 +406,7 @@ namespace {
             std::string notes = release.notes;
             std::erase(notes, '\r');
             if (notes.empty()) {
-                notes = text("No description", "Sin descripción");
+                notes = text("No description", "Sin descripción", "Нет описания");
             }
             MDPopup::create(release.tag.c_str(), notes, "OK")->show();
         }
@@ -413,7 +416,7 @@ namespace {
                 return;
             }
             if (PlayLayer::get()) {
-                setStatus(text("Leave the level first", "Sal del nivel primero"));
+                setStatus(text("Leave the level first", "Sal del nivel primero", "Сначала выйдите из уровня"));
                 return;
             }
             g_downloading = true;
@@ -422,7 +425,7 @@ namespace {
             if (!newest.empty() && newest.front() == 'v') {
                 newest.erase(0, 1);
             }
-            setStatus(fmt::format("{} {}...", text("Downloading", "Descargando"), tag));
+            setStatus(fmt::format("{} {}...", text("Downloading", "Descargando", "Скачивание"), tag));
             Ref<VersionsLayer> self = this;
             auto request = web::WebRequest();
             request.userAgent("Afterflow-Versions");
@@ -435,12 +438,12 @@ namespace {
                     geode::queueInMainThread([self, newest, bytes, code] {
                         if (bytes.empty() || !geode::utils::file::writeBinarySafe(Mod::get()->getPackagePath(), bytes).isOk()) {
                             g_downloading = false;
-                            self->setStatus(fmt::format("{} ({})", self->text("Download failed, press Download to retry", "Falló la descarga, pulsa Descargar para reintentar"), code));
+                            self->setStatus(fmt::format("{} ({})", self->text("Download failed, press Download to retry", "Falló la descarga, pulsa Descargar para reintentar", "Скачивание не удалось, нажмите Скачать для повтора"), code));
                             return;
                         }
                         Mod::get()->setSavedValue<std::string>("skipped-update", newest);
                         (void)Mod::get()->saveData();
-                        self->setStatus(self->text("Done! Restarting in 3 seconds...", "¡Listo! Reiniciando en 3 segundos..."));
+                        self->setStatus(self->text("Done! Restarting in 3 seconds...", "¡Listo! Reiniciando en 3 секунд...", "Готово! Перезапуск через 3 секунды..."));
                         CCScene::get()->runAction(CCSequence::create(
                             CCDelayTime::create(3.f),
                             CallFuncExt::create([] {
@@ -481,9 +484,9 @@ namespace {
         }
 
     public:
-        static VersionsLayer* create(bool spanish, ccColor3B accent) {
+        static VersionsLayer* create(bool spanish, bool russian, ccColor3B accent) {
             auto layer = new VersionsLayer();
-            if (layer->setup(spanish, accent)) {
+            if (layer->setup(spanish, russian, accent)) {
                 layer->autorelease();
                 return layer;
             }
@@ -495,8 +498,8 @@ namespace {
 
 namespace afterflow::versions {
 
-void open(bool spanish, cocos2d::ccColor3B accent) {
-    if (auto layer = VersionsLayer::create(spanish, accent)) {
+void open(bool spanish, bool russian, cocos2d::ccColor3B accent) {
+    if (auto layer = VersionsLayer::create(spanish, russian, accent)) {
         layer->show();
     }
 }
