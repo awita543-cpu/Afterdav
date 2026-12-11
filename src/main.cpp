@@ -3655,7 +3655,7 @@ finally {
     constexpr float CREDITS_CARD_WIDTH = 452.f;
     constexpr float CREDITS_CARD_HEIGHT = 442.f;
     constexpr float SOUND_CARD_WIDTH = 452.f;
-    constexpr float SOUND_CARD_HEIGHT = 424.f;
+    constexpr float SOUND_CARD_HEIGHT = 464.f;
     constexpr float SOUND_VOLUME_STEP = 0.05f;
     constexpr int SOUND_COLUMNS = 5;
     constexpr int SOUND_BAR_SLICES = 48;
@@ -3901,7 +3901,7 @@ finally {
             {"version check", "versión"}, {"volume", "volumen"}, {"waiting for key press...", "esperando una tecla..."},
             {"waiting for key press...  esc cancels, backspace clears", "esperando una tecla...  esc cancela, retroceso borra"},
             {"waiting for your spam", "esperando tu spam"}, {"wave angle", "ángulo de wave"}, {"wave path", "ruta de wave"},
-            {"40 clicks for every device, press and release, volume up to 200%", "40 clics para cualquier dispositivo, al presionar y soltar, volumen hasta 200%"},
+            {"41 clicks for every device, press and release, volume up to 200%", "41 clics para cualquier dispositivo, al presionar y soltar, volumen hasta 200%"},
             {"mobile - 20 sounds", "móvil - 20 sonidos"}, {"pc - 20 sounds", "pc - 20 sonidos"},
             {"AfterDav - who put it together", "AfterDav - quiénes lo hicieron"},
             {"original creator - built the mod", "creador original - hizo el mod"},
@@ -3915,7 +3915,7 @@ finally {
             {"interface sounds", "sonidos de interfaz"}, {"panel scale", "tamaño del panel"}, {"font scale", "tamaño del texto"},
             {"performance protection", "protección de rendimiento"}, {"terminal", "terminal"},
             {"check for updates", "buscar actualizaciones"}, {"release sound", "sonido al soltar"},
-            {"click sound", "sonido de clic"}, {"floating button", "botón flotante"}, {"cycle stages", "cambiar etapa"},
+            {"click sound", "sonido de clic"}, {"new click", "clic nuevo"}, {"floating button", "botón flotante"}, {"cycle stages", "cambiar etapa"},
             {"press a key...", "pulsa una tecla..."},
             {"tap a row, then press a key. esc cancels, backspace clears", "toca una fila y pulsa una tecla. esc cancela, retroceso borra"},
             {"tap a color to apply it", "toca un color para aplicarlo"},
@@ -5296,6 +5296,11 @@ finally {
             cellWidth,
             32.f
         );
+    }
+
+    CCRect soundExtraRect() {
+        auto card = soundCardRect();
+        return CCRect(card.getMinX() + 20.f, card.getMaxY() - 392.f, SOUND_CARD_WIDTH - 40.f, 32.f);
     }
 
     CCRect configButtonRect(int index) {
@@ -9727,7 +9732,7 @@ finally {
             fitLabelToWidth(title, width - 90.f);
             sheet->addChild(title, 2);
         }
-        if (auto* subtitle = makeLabel("40 clicks for every device, press and release, volume up to 200%", false, 0.44f, faintTextColor())) {
+        if (auto* subtitle = makeLabel("41 clicks for every device, press and release, volume up to 200%", false, 0.44f, faintTextColor())) {
             subtitle->setAnchorPoint(CCPoint(0.f, 0.5f));
             subtitle->setPosition(CCPoint(22.f, height - 64.f));
             fitLabelToWidth(subtitle, width - 44.f);
@@ -9925,6 +9930,27 @@ finally {
                 m_soundCellsNode->addChild(label, 1);
             }
         }
+        auto const extra = soundExtraRect();
+        bool const picked = clickSoundChoice() == SOUND_VARIANTS * 2 + 1;
+        if (auto* back = makeDrawNode()) {
+            CCRect const local(0.f, 0.f, extra.size.width, extra.size.height);
+            if (picked) {
+                drawCurvedRect(back, local, 10.f, color4(accentColor(), 70), color4(accentColor(), 230), 1.f);
+            }
+            else {
+                drawCurvedRect(back, local, 10.f, panelTint(8), panelTint(24), 1.f);
+            }
+            back->setPosition(CCPoint(extra.getMinX() - card.getMinX(), extra.getMinY() - card.getMinY()));
+            m_soundCellsNode->addChild(back, 0);
+            if (auto* label = makeLabel("new click", false, 0.46f, picked ? accentColor() : softTextColor())) {
+                label->setPosition(CCPoint(
+                    extra.getMinX() - card.getMinX() + extra.size.width * 0.5f,
+                    extra.getMinY() - card.getMinY() + extra.size.height * 0.5f
+                ));
+                fitLabelToWidth(label, extra.size.width - 10.f);
+                m_soundCellsNode->addChild(label, 1);
+            }
+        }
     }
 
     void AfterflowOverlay::setSoundVolume(float volume) {
@@ -9998,6 +10024,10 @@ finally {
                 pickSound(m_soundSet == 1, index + 1);
                 return;
             }
+        }
+        if (soundExtraRect().containsPoint(point)) {
+            pickSound(true, SOUND_VARIANTS + 1);
+            return;
         }
     }
 

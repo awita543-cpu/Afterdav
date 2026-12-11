@@ -1,3 +1,11 @@
+# 4.1.1
+
+- New click sound ("new click"), with press and release, available for every device. It is the default on new installs; if you already had the mod, pick it in the sounds menu.
+- Every click now plays with a slightly higher or deeper pitch, so it never sounds the same twice in a row.
+- The pitch variation also applies to the other 40 click sounds and to the interface sounds.
+- Sounds menu: new button for the new click.
+- Update: version number is now 4.1.1.
+
 # 4.1.0 Stable
 
 - Fix: the "?" help and other popups looked cut in half inside a level with a lowered resolution. While a popup is on screen the game now draws at full resolution.

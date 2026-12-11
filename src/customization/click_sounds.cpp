@@ -1,6 +1,8 @@
 #include "core/afterflow.hpp"
 #include <Geode/utils/cocos.hpp>
 #include <algorithm>
+#include <cmath>
+#include <random>
 #include <unordered_map>
 #if __has_include(<fmod.hpp>)
 #include <fmod.hpp>
@@ -21,7 +23,7 @@ char const* clickSoundText() {
 }
 
 int clickSoundChoice() {
-    return std::clamp(static_cast<int>(Mod::get()->getSettingValue<int64_t>("click-sound")), 1, SOUND_VARIANTS * 2);
+    return std::clamp(static_cast<int>(Mod::get()->getSettingValue<int64_t>("click-sound")), 1, SOUND_VARIANTS * 2 + 1);
 }
 
 float clickSoundVolume() {
@@ -94,7 +96,19 @@ void dropUiSound(std::string const& path) {
     g_uiSounds.erase(found);
 }
 
-bool playUiDirect(FMODAudioEngine* audioEngine, std::string const& path, float volume) {
+float randomPitch() {
+    static std::mt19937 generator{std::random_device{}()};
+    static float last = 1.f;
+    std::uniform_real_distribution<float> range(0.90f, 1.12f);
+    float pitch = range(generator);
+    for (int attempt = 0; attempt < 6 && std::abs(pitch - last) < 0.04f; ++attempt) {
+        pitch = range(generator);
+    }
+    last = pitch;
+    return pitch;
+}
+
+bool playUiDirect(FMODAudioEngine* audioEngine, std::string const& path, float volume, float pitch) {
     auto* system = audioEngine->m_system;
     if (!system) {
         return false;
@@ -117,6 +131,7 @@ bool playUiDirect(FMODAudioEngine* audioEngine, std::string const& path, float v
         FMOD::Channel* channel = nullptr;
         if (system->playSound(cached->second, master, true, &channel) == FMOD_OK && channel) {
             channel->setVolume(volume);
+            channel->setPitch(pitch);
             channel->setPaused(false);
             return true;
         }
@@ -143,16 +158,17 @@ void playSoundVariant(bool touchSet, int variant, float volume, bool release) {
             }
             return;
         }
-        if (playUiDirect(audioEngine, soundPath, volume)) {
+        float const pitch = randomPitch();
+        if (playUiDirect(audioEngine, soundPath, volume, pitch)) {
             return;
         }
         if (!boosted) {
-            audioEngine->playEffect(soundPath, 1.f, 0.f, volume);
+            audioEngine->playEffect(soundPath, pitch, 0.f, volume);
             return;
         }
         float const extra = std::clamp(volume - 1.f, 0.f, 1.f);
-        audioEngine->playEffect(soundPath, 1.f, 0.f, 1.f + extra);
-        audioEngine->playEffect(soundPath, 1.f, 0.f, extra);
+        audioEngine->playEffect(soundPath, pitch, 0.f, 1.f + extra);
+        audioEngine->playEffect(soundPath, pitch, 0.f, extra);
     }
     catch (...) {
     }
@@ -229,8 +245,9 @@ void playUiSound(char const* file) {
             return;
         }
         last = now;
-        if (!playUiDirect(audioEngine, path->second, volume)) {
-            audioEngine->playEffect(path->second, 1.f, 0.f, volume);
+        float const pitch = randomPitch();
+        if (!playUiDirect(audioEngine, path->second, volume, pitch)) {
+            audioEngine->playEffect(path->second, pitch, 0.f, volume);
         }
     }
     catch (...) {

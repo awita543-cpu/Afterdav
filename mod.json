@@ -8,7 +8,7 @@
   },
   "id": "after.dav",
   "name": "DavMod",
-  "version": "4.1.0",
+  "version": "4.1.1",
   "developer": "DavStudio",
   "description": "a predictive input assist with spam assist, a clean control panel in english and spanish, built in help and optional interface sounds.",
   "tags": [
@@ -26,6 +26,10 @@
       "resources/afterflow-logo-base.png",
       "resources/afterflow-logo-detail.png",
       "resources/afterflow-click.wav",
+      "resources/afterflow-touch-21.wav",
+      "resources/afterflow-touch-21-up.wav",
+      "resources/afterflow-touch-21-hot.wav",
+      "resources/afterflow-touch-21-up-hot.wav",
       "resources/OFL.txt",
       "resources/afterflow-pc-01.wav",
       "resources/afterflow-pc-01-up.wav",
@@ -1019,10 +1023,10 @@
     "click-sound": {
       "type": "int",
       "name": "click sound choice",
-      "description": "which of the 40 click sounds plays on any device (1 to 20 are the pc style sounds, 21 to 40 the touch style sounds). also picked from the sounds button in the panel",
-      "default": 1,
+      "description": "which of the 41 click sounds plays on any device (1 to 20 are the pc style sounds, 21 to 40 the touch style sounds, 41 is the new click). also picked from the sounds button in the panel",
+      "default": 41,
       "min": 1,
-      "max": 40
+      "max": 41
     },
     "mobile-title": {
       "type": "title",
