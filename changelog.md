@@ -1,3 +1,11 @@
+# 4.0.7
+
+- Fix: the wave could keep going up after you let go of the click, or answer late when you clicked, and the ship had the same problem a few times. The save window from 4.0.6 was centered, so for the wave and the ship the assist could wait too long (up to the middle of the window) and the prediction only checks a short time ahead, so it could die right after. Now for the wave and the ship the assist picks a tick close to the start of the window, with the safe margin on both sides, so the input comes as soon as it is safe.
+- With random save tick on, the wave and the ship only vary by a few ticks instead of the whole window, so they never wait long. The other modes keep the centered pick from 4.0.6.
+- The assist strength, the window size and how long it helps did not change.
+- Works the same on PC, Android and iOS.
+- Update: version number is now 4.0.7.
+
 # 4.0.6
 
 - Fix: dying by one pixel after an early click or an early release that the assist saved. The 4.0.4 fix only kept one safe tick on each side of the save, and that was not enough because the obstacles are moving, so a tiny difference between the prediction and the real game still killed you. Now the assist picks a tick in the middle of the save window and checks that two ticks on each side are safe too (scaled with your ticks).

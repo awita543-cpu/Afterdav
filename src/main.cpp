@@ -15180,12 +15180,16 @@ finally {
         return Mod::get()->getSettingValue<bool>("random-save-tick");
     }
 
+    bool g_frontBiasPick = false;
+
     int pickSaveTick(int firstDelay, int firstResult, int maxDelayTicks, int* landingTick, std::function<int(int)> const& safeResult,
         std::function<bool()> const& outOfTime) {
         *landingTick = firstResult;
         bool const randomPick = randomSaveTickOn();
         int const wantedMargin = std::max(2, st(2));
-        int const limit = std::min(maxDelayTicks, firstDelay + (randomPick ? SAVE_WINDOW_MAX_TICKS : wantedMargin * 4 + 2));
+        bool const frontBias = g_frontBiasPick;
+        int const frontSpread = randomPick ? 3 : 0;
+        int const limit = std::min(maxDelayTicks, firstDelay + (frontBias ? wantedMargin * 2 + frontSpread : (randomPick ? SAVE_WINDOW_MAX_TICKS : wantedMargin * 4 + 2)));
         if (limit <= firstDelay) {
             return firstDelay;
         }
@@ -15231,11 +15235,11 @@ finally {
         static std::mt19937 generator(std::random_device{}());
         for (int margin = std::min(wantedMargin, (size - 1) / 2); margin >= 1; --margin) {
             int const bottom = firstDelay + margin;
-            int const top = good - margin;
+            int const top = frontBias ? std::min(good - margin, bottom + frontSpread) : good - margin;
             if (top < bottom) {
                 continue;
             }
-            int chosen = bottom + (top - bottom) / 2;
+            int chosen = frontBias ? bottom : bottom + (top - bottom) / 2;
             if (randomPick) {
                 std::uniform_int_distribution<int> pick(bottom, top);
                 chosen = pick(generator);
@@ -15802,6 +15806,12 @@ finally {
         int savedTick = 0;
         int neededTicks = (isGroundPress || isRobotPress || isUfoPress) ? horizonTicks : std::min(horizonTicks, baseDelay + st(12));
 
+        g_frontBiasPick = isCubeStyleWave || isShipInput;
+        struct FrontBiasReset {
+            ~FrontBiasReset() {
+                g_frontBiasPick = false;
+            }
+        } frontBiasResetState;
         savedTick = isCubeStyleWave ? searchWave(playLayer, player1, player2, isDual, isDown, horizonTicks, maxDelayTicks, baseDelay, &landingTick)
               : isRobotPress    ? searchTwoPass(horizonTicks, maxDelayTicks, baseDelay, &landingTick, [&](int candidateDelay, int targetTick, SimEnd* simulationEnd) {
                     return robotScore(playLayer, player1, player2, isDual, candidateDelay, horizonTicks, targetTick, simulationEnd);
