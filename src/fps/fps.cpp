@@ -291,7 +291,8 @@ bool ensureProgram() {
 bool menuOpen(CCNode* scene, PlayLayer* playLayer) {
     if (auto* children = scene->getChildren()) {
         for (auto* child : CCArrayExt<CCNode*>(children)) {
-            if (child && (typeinfo_cast<PauseLayer*>(child) || typeinfo_cast<EndLevelLayer*>(child))) {
+            if (child && (typeinfo_cast<PauseLayer*>(child) || typeinfo_cast<EndLevelLayer*>(child)
+                || (typeinfo_cast<FLAlertLayer*>(child) && child->isVisible()))) {
                 return true;
             }
         }

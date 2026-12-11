@@ -1,3 +1,15 @@
+# 4.1.0 Stable
+
+- Fix: the "?" help and other popups looked cut in half inside a level with a lowered resolution. While a popup is on screen the game now draws at full resolution.
+- New fps modules: no glow, no ground, no middleground, no death effect, no screen shake and no menu particles. All are off by default and work on every platform.
+- FPS "extra" page redesigned: big rows, five at a time. Swipe on phones or use the mouse wheel on PC and Mac.
+- Mouse wheel also changes the preferences pages on PC and Mac.
+- New "mod" page in preferences with the main settings and a button that opens all the Geode settings.
+- New slide animations when changing fps pages and scrolling the module list.
+- Potato mode now turns off the panel animations.
+- Performance: the background, ground and middleground are only touched when their visibility really changes.
+- Update: version number is now 4.1.0.
+
 # 4.0.7
 
 - Fix: the wave could keep going up after you let go of the click, or answer late when you clicked, and the ship had the same problem a few times. The save window from 4.0.6 was centered, so for the wave and the ship the assist could wait too long (up to the middle of the window) and the prediction only checks a short time ahead, so it could die right after. Now for the wave and the ship the assist picks a tick close to the start of the window, with the safe margin on both sides, so the input comes as soon as it is safe.

@@ -802,6 +802,10 @@ namespace {
         return Mod::get()->getSettingValue<bool>("potato-mode");
     }
 
+    float animTime(float seconds) {
+        return potatoMode() ? 0.f : seconds;
+    }
+
     bool getLauncherGlass() {
         if (!isMobileHost() || potatoMode()) {
             return false;
@@ -4992,10 +4996,13 @@ finally {
     constexpr int BOOST_SPAN[BOOST_TILE_COUNT] = { 2, 1, 1, 2, 1, 1, 2, 1, 1, 2, 2 };
     constexpr bool BOOST_INFO[BOOST_TILE_COUNT] = { false, false, false, false, false, true, false, false, true, false, true };
     constexpr int BOOST_LIMITS[6] = { 4, 8, 16, 32, 64, 128 };
-    constexpr int EXTRA_ROW_COUNT = 11;
+    constexpr int EXTRA_ROW_COUNT = 17;
+    constexpr int EXTRA_VISIBLE = 5;
+    constexpr float EXTRA_TOP_Y = 272.f;
+    constexpr float EXTRA_PITCH = 47.f;
+    int g_extraScroll = 0;
     constexpr int EXTRA_TILE_COUNT = EXTRA_ROW_COUNT * 2;
-    constexpr float EXTRA_ROW_Y[EXTRA_ROW_COUNT] = { 306.f, 282.f, 258.f, 234.f, 210.f, 186.f, 162.f, 138.f, 114.f, 90.f, 66.f };
-    constexpr float EXTRA_ROW_H = 23.f;
+    constexpr float EXTRA_ROW_H = 42.f;
     constexpr int EXTRA_MIN[EXTRA_ROW_COUNT] = { extra::THIN_MIN, extra::FREEZE_MIN, extra::CLEAN_MIN, fps::DYNAMIC_FLOOR_MIN, turbo::BUDGET_MIN, 0, phone::COOL_MIN, 0, 0, 0, 0 };
     constexpr int EXTRA_MAX[EXTRA_ROW_COUNT] = { extra::THIN_MAX, extra::FREEZE_MAX, extra::CLEAN_MAX, fps::DYNAMIC_FLOOR_MAX, turbo::BUDGET_MAX, 0, phone::COOL_MAX, 0, 0, 0, 0 };
     constexpr int EXTRA_STEP[EXTRA_ROW_COUNT] = { extra::THIN_STEP, extra::FREEZE_STEP, extra::CLEAN_STEP, fps::DYNAMIC_FLOOR_STEP, 2, 1, phone::COOL_STEP, 1, 1, 1, 1 };
@@ -5003,9 +5010,35 @@ finally {
 
     CCRect extraTileRect(int index) {
         int const row = index / 2;
+        int const slot = row - g_extraScroll;
+        if (slot < 0 || slot >= EXTRA_VISIBLE) {
+            return CCRect(-10000.f, -10000.f, 0.f, 0.f);
+        }
         bool const slider = (index % 2) == 1;
         float const width = SPAM_COL_W * 2.f + SPAM_COL_GAP;
-        return CCRect(spamColX(slider ? 2 : 0), EXTRA_ROW_Y[row], width, EXTRA_ROW_H);
+        return CCRect(spamColX(slider ? 2 : 0), EXTRA_TOP_Y - static_cast<float>(slot) * EXTRA_PITCH, width, EXTRA_ROW_H);
+    }
+
+    bool extraScrollBy(int rows) {
+        int const next = std::clamp(g_extraScroll + rows, 0, EXTRA_ROW_COUNT - EXTRA_VISIBLE);
+        if (next == g_extraScroll) {
+            return false;
+        }
+        g_extraScroll = next;
+        return true;
+    }
+
+    void slideIn(CCNode* node, float dx, float dy) {
+        if (!node) {
+            return;
+        }
+        node->stopAllActions();
+        if (potatoMode()) {
+            node->setPosition(CCPoint(0.f, 0.f));
+            return;
+        }
+        node->setPosition(CCPoint(dx, dy));
+        node->runAction(CCEaseExponentialOut::create(CCMoveTo::create(animTime(0.28f), CCPoint(0.f, 0.f))));
     }
 
     int extraSliderStep(int row, int value, bool up) {
@@ -5963,7 +5996,7 @@ finally {
 
     constexpr float PREFS_W = 720.f;
     constexpr float PREFS_H = 380.f;
-    constexpr int PREFS_PAGE_COUNT = 5;
+    constexpr int PREFS_PAGE_COUNT = 6;
     constexpr float MINI_BUTTON_W = FOOT_MINI_W;
     constexpr float MINI_BUTTON_X = TAB_ITEM_X;
     constexpr float PREFS_BUTTON_W = FOOT_CONF_W;
@@ -6000,8 +6033,8 @@ finally {
         sheet->setScale(0.8f);
         sheet->setPosition(CCPoint(card.getMidX(), card.getMidY() - 26.f));
         sheet->runAction(CCSpawn::create(
-            CCEaseBackOut::create(CCScaleTo::create(0.36f, 1.f)),
-            CCEaseExponentialOut::create(CCMoveTo::create(0.32f, CCPoint(card.getMidX(), card.getMidY()))),
+            CCEaseBackOut::create(CCScaleTo::create(animTime(0.36f), 1.f)),
+            CCEaseExponentialOut::create(CCMoveTo::create(animTime(0.32f), CCPoint(card.getMidX(), card.getMidY()))),
             nullptr
         ));
     }
@@ -6013,7 +6046,7 @@ finally {
         sheet->stopAllActions();
         sheet->setPosition(CCPoint(card.getMidX(), card.getMidY()));
         sheet->setScale(from);
-        sheet->runAction(CCEaseBackOut::create(CCScaleTo::create(0.24f, 1.f)));
+        sheet->runAction(CCEaseBackOut::create(CCScaleTo::create(animTime(0.24f), 1.f)));
     }
 
     void dismissSheetLayer(CCNode* layer) {
@@ -6023,13 +6056,13 @@ finally {
         if (auto* sheet = layer->getChildByTag(SHEET_TAG)) {
             sheet->stopAllActions();
             sheet->runAction(CCSpawn::create(
-                CCEaseIn::create(CCScaleTo::create(0.15f, 0.88f), 1.6f),
-                CCEaseIn::create(CCMoveBy::create(0.15f, CCPoint(0.f, -18.f)), 1.6f),
+                CCEaseIn::create(CCScaleTo::create(animTime(0.15f), 0.88f), 1.6f),
+                CCEaseIn::create(CCMoveBy::create(animTime(0.15f), CCPoint(0.f, -18.f)), 1.6f),
                 nullptr
             ));
         }
         layer->runAction(CCSequence::create(
-            CCDelayTime::create(0.15f),
+            CCDelayTime::create(animTime(0.15f)),
             CallFuncExt::create([layer] {
                 layer->removeFromParentAndCleanup(true);
             }),
@@ -8943,8 +8976,8 @@ finally {
         }
         m_launcher->stopAllActions();
         m_launcher->runAction(CCSequence::create(
-            CCScaleTo::create(0.07f, m_launcherScale * 1.22f),
-            CCScaleTo::create(0.12f, m_launcherScale * 1.08f),
+            CCScaleTo::create(animTime(0.07f), m_launcherScale * 1.22f),
+            CCScaleTo::create(animTime(0.12f), m_launcherScale * 1.08f),
             nullptr
         ));
         say("floating button glass {}", glassOn ? "on" : "off");
@@ -9277,6 +9310,11 @@ finally {
                     return;
                 }
                 case PrefAction::Toggle: {
+                    if (key == "open-geode-settings") {
+                        closePanel();
+                        geode::openSettingsPopup(Mod::get());
+                        return;
+                    }
                     if (key == "safe-mode") {
                         bool const next = !safeModeOn();
                         setSafeMode(next);
@@ -9405,9 +9443,9 @@ finally {
             addHit(grownRect(closeRect, CLOSE_HIT_GROW), PrefAction::Close, "", 0);
         }
 
-        char const* const pageNames[PREFS_PAGE_COUNT] = { "look", "colors", "keys", "stages", "system" };
+        char const* const pageNames[PREFS_PAGE_COUNT] = { "look", "colors", "keys", "stages", "system", "mod" };
         for (int index = 0; index < PREFS_PAGE_COUNT; ++index) {
-            CCRect const rect(22.f + static_cast<float>(index) * 112.f, height - 94.f, 104.f, 32.f);
+            CCRect const rect(22.f + static_cast<float>(index) * ((width - 44.f + 8.f) / PREFS_PAGE_COUNT), height - 94.f, (width - 44.f + 8.f) / PREFS_PAGE_COUNT - 8.f, 32.f);
             makeToggleButton(sheet, rect, pageNames[index], nullptr, index == m_prefsPage);
             addHit(rect, PrefAction::Page, "", index);
         }
@@ -9545,6 +9583,31 @@ finally {
                 addHit(rect, PrefAction::Key, rows[index].setting, 0);
             }
             addHint("tap a row, then press a key. esc cancels, backspace clears", 24.f);
+        }
+        else if (m_prefsPage == 5) {
+            struct ModRow {
+                char const* name;
+                char const* key;
+            };
+            ModRow const rows[] = {
+                { "potato mode", "potato-mode" },
+                { "mini mode", "mini-mode" },
+                { "simple mode", "simple-mode" },
+                { "dynamic resolution", "fps-dynres" },
+                { "frame extrapolation", "fps-extrap" },
+                { "auto lite", "turbo-lite" },
+                { "cool mode", "turbo-cool" },
+                { "16 bit textures", "turbo-tex16" },
+            };
+            for (int index = 0; index < 8; ++index) {
+                CCRect const rect(colX(index % 2), top - 34.f - static_cast<float>(index / 2) * 44.f, colWidth, 38.f);
+                bool const on = Mod::get()->getSettingValue<bool>(rows[index].key);
+                addRow(rect, rows[index].name, onOff(on), on, 0.f);
+                addHit(rect, PrefAction::Toggle, rows[index].key, 0);
+            }
+            CCRect const allRect(22.f, top - 214.f, width - 44.f, 38.f);
+            makeToggleButton(sheet, allRect, "all geode settings", nullptr, true);
+            addHit(allRect, PrefAction::Toggle, "open-geode-settings", 0);
         }
         else if (m_prefsPage == 3) {
             int placed = 0;
@@ -10097,7 +10160,7 @@ finally {
         if (m_tabBar) {
             auto slot = tabSlotRect(tabSlotOfId(m_activeTab));
             m_tabIndTarget = slot.origin.y;
-            if (m_tabIndY < 0.f || !m_isOpen) {
+            if (m_tabIndY < 0.f || !m_isOpen || potatoMode()) {
                 m_tabIndY = m_tabIndTarget;
             }
             drawTabIndicator();
@@ -10107,7 +10170,7 @@ finally {
         if (auto* active = m_tabLabels[tabSlotOfId(m_activeTab)]) {
             if (m_lastAppliedTab >= 0 && m_lastAppliedTab != m_activeTab && m_isOpen) {
                 active->setOpacity(110);
-                active->runAction(CCFadeTo::create(0.22f, 255));
+                active->runAction(CCFadeTo::create(animTime(0.22f), 255));
             }
         }
         m_lastAppliedTab = m_activeTab;
@@ -10502,7 +10565,7 @@ finally {
             + (turbo::budgetOn() ? 1 : 0) + (turbo::liteOn() ? 1 : 0);
         int const extraCount = (extra::thinOn() ? 1 : 0) + (extra::freezeOn() ? 1 : 0) + (extra::cleanOn() ? 1 : 0)
             + (phone::texturesOn() ? 1 : 0) + (phone::coolOn() ? 1 : 0) + (phone::bufferOn() ? 1 : 0)
-            + (afterflow::boost::on(0) ? 1 : 0) + (afterflow::boost::on(1) ? 1 : 0) + (afterflow::boost::on(2) ? 1 : 0);
+            + afterflow::boost::activeCount();
         std::string const signature = fmt::format("{}|{}|{}|{}|{}", m_fpsPage, master, es, boostCount, extraCount);
         bool const redraw = signature != m_fpsSwitchSignature;
         if (redraw) {
@@ -10524,7 +10587,7 @@ finally {
             : (master ? "simple mode: on" : "simple mode: off");
         spamSetText(m_fpsSwitchLabels[1], simpleText, 0.54f, switchWidth);
         spamSetText(m_fpsSwitchLabels[2], fmt::format("boost: {}/4", boostCount), 0.54f, switchWidth);
-        spamSetText(m_fpsSwitchLabels[3], fmt::format("extra: {}/9", extraCount), 0.54f, switchWidth);
+        spamSetText(m_fpsSwitchLabels[3], fmt::format("extra: {}/15", extraCount), 0.54f, switchWidth);
     }
 
     void AfterflowOverlay::refreshSimple() {
@@ -10625,7 +10688,7 @@ finally {
         bool const es = uiSpanish();
         bool on[EXTRA_ROW_COUNT];
         int value[EXTRA_ROW_COUNT];
-        std::string signature = fmt::format("{}|{}", es, m_extraRow);
+        std::string signature = fmt::format("{}|{}|{}", es, m_extraRow, g_extraScroll);
         for (int row = 0; row < EXTRA_ROW_COUNT; ++row) {
             on[row] = extraRowOn(row);
             value[row] = extraRowValue(row);
@@ -10636,6 +10699,9 @@ finally {
             glass::clear(m_extraBar);
             for (int row = 0; row < EXTRA_ROW_COUNT; ++row) {
                 auto const toggle = extraTileRect(row * 2);
+                if (toggle.size.width <= 0.f) {
+                    continue;
+                }
                 drawCurvedRect(m_extraBar, toggle, 8.f,
                     on[row] ? color4(accentColor(), 70) : panelTint(8),
                     on[row] ? color4(accentColor(), 200) : panelTint(26), 1.f);
@@ -10654,7 +10720,7 @@ finally {
                 float const ratio = span > 0.f ? std::clamp(static_cast<float>(value[row] - EXTRA_MIN[row]) / span, 0.f, 1.f) : 0.f;
                 float const left = track.getMinX() + EXTRA_TRACK_PAD;
                 float const width = track.size.width - EXTRA_TRACK_PAD * 2.f;
-                float const barY = track.getMinY() + 4.f;
+                float const barY = track.getMinY() + 8.f;
                 CCRect const rail(left, barY, width, 4.f);
                 drawCurvedRect(m_extraBar, rail, 2.f, panelTint(26), panelTint(26), 1.f);
                 CCRect const fill(left, barY, std::max(4.f, width * ratio), 4.f);
@@ -10686,6 +10752,18 @@ finally {
         values[8] = es ? "solo dentro del nivel" : "only inside levels";
         values[9] = es ? "oculta las estelas" : "hides motion trails";
         values[10] = es ? "oculta el fondo del nivel" : "hides the level background";
+        names[11] = std::string(es ? "sin brillo: " : "no glow: ") + onOff(on[11]);
+        names[12] = std::string(es ? "sin suelo: " : "no ground: ") + onOff(on[12]);
+        names[13] = std::string(es ? "sin fondo medio: " : "no middleground: ") + onOff(on[13]);
+        names[14] = std::string(es ? "sin efecto de muerte: " : "no death effect: ") + onOff(on[14]);
+        names[15] = std::string(es ? "sin temblor: " : "no screen shake: ") + onOff(on[15]);
+        names[16] = std::string(es ? "menús sin partículas: " : "no menu particles: ") + onOff(on[16]);
+        values[11] = es ? "se aplica al reiniciar el nivel" : "applies on level restart";
+        values[12] = es ? "menos sobredibujado" : "less overdraw";
+        values[13] = es ? "quita la capa intermedia" : "removes the middle layer";
+        values[14] = es ? "sin tirón al morir" : "no hitch on death";
+        values[15] = es ? "cámara estable" : "steady camera";
+        values[16] = es ? "menús más ligeros" : "lighter menus";
         values[0] = fmt::format("{} {}%", es ? "se mantiene" : "kept", value[0]);
         values[1] = fmt::format("{} {}", es ? "distancia" : "distance", value[1]);
         values[2] = fmt::format("{} {} s", es ? "espera" : "delay", value[2]);
@@ -10695,34 +10773,37 @@ finally {
         values[6] = fmt::format("{} {} fps", es ? "menús y pausa" : "menus and pause", value[6]);
         values[7] = es ? "color 16 bits, sin dither" : "16 bit color, no dither";
         for (int row = 0; row < EXTRA_ROW_COUNT; ++row) {
-            float const width = extraTileRect(row * 2).size.width - 12.f;
-            spamSetText(m_extraLabels[row * 2], names[row], 0.46f, width, EXTRA_ROW_H - 3.f);
+            float const width = SPAM_COL_W * 2.f + SPAM_COL_GAP - 16.f;
+            spamSetText(m_extraLabels[row * 2], names[row], 0.58f, width, EXTRA_ROW_H - 8.f);
             auto const track = extraTileRect(row * 2 + 1);
+            bool const shown = track.size.width > 0.f;
+            for (int part = 0; part < 2; ++part) {
+                if (auto* label = m_extraLabels[row * 2 + part]) {
+                    label->setVisible(shown);
+                }
+            }
+            if (!shown) {
+                continue;
+            }
+            m_extraLabels[row * 2]->setPosition(CCPoint(extraTileRect(row * 2).getMidX(), track.getMidY()));
             if (m_extraLabels[row * 2 + 1]) {
                 bool const bar = EXTRA_MAX[row] > EXTRA_MIN[row];
-                m_extraLabels[row * 2 + 1]->setPosition(CCPoint(track.getMidX(), bar ? track.getMaxY() - 8.f : track.getMidY()));
+                m_extraLabels[row * 2 + 1]->setPosition(CCPoint(track.getMidX(), bar ? track.getMaxY() - 14.f : track.getMidY()));
             }
-            spamSetText(m_extraLabels[row * 2 + 1], values[row], 0.42f, width, EXTRA_MAX[row] > EXTRA_MIN[row] ? 14.f : EXTRA_ROW_H - 3.f);
+            spamSetText(m_extraLabels[row * 2 + 1], values[row], 0.48f, width, EXTRA_MAX[row] > EXTRA_MIN[row] ? 20.f : EXTRA_ROW_H - 8.f);
         }
-        std::string line;
-        if (on[0] || on[1] || on[2]) {
-            line = es
-                ? fmt::format("partículas reducidas: {} | congeladas: {} | limpiezas: {}", extra::thinCount(), extra::freezeCount(), extra::cleanRuns())
-                : fmt::format("particles thinned: {} | frozen: {} | cleanups: {}", extra::thinCount(), extra::freezeCount(), extra::cleanRuns());
-        }
-        else if (on[5] || on[6] || on[7]) {
-            line = es
-                ? fmt::format("modo frío: {} | texturas 16 bits y buffer ligero listos", phone::coolActive() ? "limitando ahora" : "esperando un menú")
-                : fmt::format("cool mode: {} | 16 bit textures and light buffer ready", phone::coolActive() ? "capping now" : "waiting for a menu");
-        }
-        else {
-            line = es ? "toca un módulo para activarlo y arrastra su barra para elegir el valor"
-                      : "tap a module to turn it on and drag its bar to pick the value";
-        }
+        int const first = g_extraScroll + 1;
+        int const last = g_extraScroll + EXTRA_VISIBLE;
+        std::string const line = isMobileHost()
+            ? fmt::format("{} {}-{} / {}", es ? "desliza para ver más:" : "swipe for more:", first, last, EXTRA_ROW_COUNT)
+            : fmt::format("{} {}-{} / {}", es ? "usa la rueda para ver más:" : "scroll the wheel for more:", first, last, EXTRA_ROW_COUNT);
         spamSetText(m_extraInfoLabel, line, 0.44f, SPAM_INNER_W - 4.f, 22.f);
         if (m_fpsStatusLabel) {
-            int const count = (on[0] ? 1 : 0) + (on[1] ? 1 : 0) + (on[2] ? 1 : 0) + (on[5] ? 1 : 0) + (on[6] ? 1 : 0) + (on[7] ? 1 : 0);
-            spamSetText(m_fpsStatusLabel, count > 0 ? fmt::format("extra {}/6", count) : std::string(es ? "extra apagado" : "extra off"), 0.58f, 300.f);
+            int count = 0;
+            for (int row = 0; row < EXTRA_ROW_COUNT; ++row) {
+                count += on[row] ? 1 : 0;
+            }
+            spamSetText(m_fpsStatusLabel, count > 0 ? fmt::format("extra {}/{}", count, EXTRA_ROW_COUNT) : std::string(es ? "extra apagado" : "extra off"), 0.58f, 300.f);
             ccColor3B const color = count > 0 ? accentColor() : faintTextColor();
             auto const current = m_fpsStatusLabel->getColor();
             if (current.r != color.r || current.g != color.g || current.b != color.b) {
@@ -11550,13 +11631,13 @@ finally {
         m_scrim->stopAllActions();
         m_scrim->setVisible(true);
         m_scrim->setOpacity(0);
-        m_scrim->runAction(CCFadeTo::create(0.16f, 150));
+        m_scrim->runAction(CCFadeTo::create(animTime(0.16f), 150));
 
         m_deck->stopAllActions();
         m_deck->setVisible(true);
         m_deck->setScaleX(m_deckScale * 0.88f);
         m_deck->setScaleY(m_deckScaleY * 0.88f);
-        m_deck->runAction(CCEaseBackOut::create(CCScaleTo::create(0.3f, m_deckScale, m_deckScaleY)));
+        m_deck->runAction(CCEaseBackOut::create(CCScaleTo::create(animTime(0.3f), m_deckScale, m_deckScaleY)));
 
         if (m_tutorialStep < 0 && !Mod::get()->getSavedValue<bool>(TUTORIAL_DONE_KEY, false)) {
             startTutorial();
@@ -11589,7 +11670,7 @@ finally {
 
         m_deck->stopAllActions();
         m_deck->runAction(CCSequence::create(
-            CCEaseIn::create(CCScaleTo::create(0.12f, m_deckScale * 0.96f, m_deckScaleY * 0.96f), 1.5f),
+            CCEaseIn::create(CCScaleTo::create(animTime(0.12f), m_deckScale * 0.96f, m_deckScaleY * 0.96f), 1.5f),
             CallFuncExt::create([this] {
                 if (!m_isOpen && m_deck) {
                     m_deck->setVisible(false);
@@ -11600,7 +11681,7 @@ finally {
 
         m_scrim->stopAllActions();
         m_scrim->runAction(CCSequence::create(
-            CCFadeTo::create(0.12f, 0),
+            CCFadeTo::create(animTime(0.12f), 0),
             CallFuncExt::create([this] {
                 if (!m_isOpen && m_scrim) {
                     m_scrim->setVisible(false);
@@ -11750,12 +11831,31 @@ finally {
     }
 
     bool AfterflowOverlay::handleScrollWheel(float y) {
-        if (!m_isOpen || !m_deck || m_tutorialStep >= 0 || m_creditsLayer || m_prefsLayer || m_soundLayer) {
+        if (!m_isOpen || !m_deck || m_tutorialStep >= 0 || m_creditsLayer || m_soundLayer) {
             return false;
+        }
+        if (m_prefsLayer) {
+            if (y == 0.f || !m_prefCapture.empty()) {
+                return false;
+            }
+            int const next = std::clamp(m_prefsPage + (y > 0.f ? 1 : -1), 0, PREFS_PAGE_COUNT - 1);
+            if (next != m_prefsPage) {
+                m_prefsPage = next;
+                reopenPrefs(2);
+            }
+            return true;
         }
         float const steps = std::clamp(y, -3.f, 3.f);
         if (steps == 0.f) {
             return false;
+        }
+        if (!m_logLayer && m_activeTab == 5 && m_fpsPage == 3) {
+            int const direction = steps > 0.f ? 1 : -1;
+            if (extraScrollBy(direction)) {
+                slideIn(m_extraPane, 0.f, direction > 0 ? -18.f : 18.f);
+                refresh();
+            }
+            return true;
         }
         CCPoint const mouse = geode::cocos::getMousePos();
         CCPoint const deckPoint = m_deck->convertToNodeSpace(mouse);
@@ -11982,6 +12082,24 @@ finally {
                 setSliderFromX(m_deck->convertToNodeSpace(touch->getLocation()).x);
             }
             return;
+        }
+
+        if (m_isOpen && m_activeTab == 5 && m_fpsPage == 3) {
+            float const startY = m_deck->convertToNodeSpace(touch->getStartLocation()).y;
+            float const nowY = m_deck->convertToNodeSpace(touch->getLocation()).y;
+            float const previousY = m_deck->convertToNodeSpace(touch->getPreviousLocation()).y;
+            int const steps = static_cast<int>((nowY - startY) / EXTRA_PITCH) - static_cast<int>((previousY - startY) / EXTRA_PITCH);
+            if (std::abs(nowY - startY) > 12.f) {
+                restorePressed();
+                m_pressedTarget = HitTarget::None;
+            }
+            if (steps != 0 && extraScrollBy(steps)) {
+                slideIn(m_extraPane, 0.f, steps > 0 ? -18.f : 18.f);
+                refresh();
+            }
+            if (std::abs(nowY - startY) > 12.f) {
+                return;
+            }
         }
 
         if (m_logDragging && m_isOpen) {
@@ -12394,10 +12512,10 @@ finally {
 
         auto popIn = [](CCNode* node, float delay, float dx, float dy) {
             node->runAction(CCSequence::create(
-                CCDelayTime::create(delay),
+                CCDelayTime::create(animTime(delay)),
                 CCSpawn::create(
-                    CCFadeIn::create(0.24f),
-                    CCEaseOut::create(CCMoveBy::create(0.24f, CCPoint(dx, dy)), 2.f),
+                    CCFadeIn::create(animTime(0.24f)),
+                    CCEaseOut::create(CCMoveBy::create(animTime(0.24f), CCPoint(dx, dy)), 2.f),
                     nullptr
                 ),
                 nullptr
@@ -13176,7 +13294,7 @@ finally {
         m_pressedNode = nodeForTarget(target);
         if (m_pressedNode) {
             m_pressedNode->stopAllActions();
-            m_pressedNode->runAction(CCEaseOut::create(CCScaleTo::create(0.06f, 0.93f), 2.f));
+            m_pressedNode->runAction(CCEaseOut::create(CCScaleTo::create(animTime(0.06f), 0.93f), 2.f));
         }
     }
 
@@ -13184,7 +13302,7 @@ finally {
         glass::release();
         if (m_pressedNode) {
             m_pressedNode->stopAllActions();
-            m_pressedNode->runAction(CCEaseBackOut::create(CCScaleTo::create(0.12f, 1.f)));
+            m_pressedNode->runAction(CCEaseBackOut::create(CCScaleTo::create(animTime(0.12f), 1.f)));
             m_pressedNode = nullptr;
         }
     }
@@ -13382,6 +13500,9 @@ finally {
             int const slot = m_pressedStageSlot;
             if (target == HitTarget::FpsPage) {
                 if (slot >= 0 && slot < FPS_PAGE_COUNT) {
+                    if (m_fpsPage != slot) {
+                        slideIn(m_fpsPane, slot > m_fpsPage ? 60.f : -60.f, 0.f);
+                    }
                     m_fpsPage = slot;
                 }
             }
@@ -14146,7 +14267,7 @@ finally {
             return;
         }
         host->runAction(CCSequence::create(
-            CCDelayTime::create(0.15f),
+            CCDelayTime::create(animTime(0.15f)),
             CallFuncExt::create([] {
                 ensureAfterflowOverlay();
             }),
@@ -16704,7 +16825,7 @@ public:
         m_dragStart = local;
         m_dragOffset = CCPoint(m_home.x - local.x, m_home.y - local.y);
         m_face->stopAllActions();
-        m_face->runAction(CCScaleTo::create(0.08f, 0.9f));
+        m_face->runAction(CCScaleTo::create(animTime(0.08f), 0.9f));
         return true;
     }
 
@@ -16718,7 +16839,7 @@ public:
         if (!m_moved && deltaX * deltaX + deltaY * deltaY > PAUSE_BUTTON_DRAG_SLOP * PAUSE_BUTTON_DRAG_SLOP) {
             m_moved = true;
             m_face->stopAllActions();
-            m_face->runAction(CCScaleTo::create(0.08f, 1.08f));
+            m_face->runAction(CCScaleTo::create(animTime(0.08f), 1.08f));
         }
         if (!m_moved) {
             return;
@@ -16733,7 +16854,7 @@ public:
         m_dragging = false;
         if (m_face) {
             m_face->stopAllActions();
-            m_face->runAction(CCScaleTo::create(0.1f, 1.f));
+            m_face->runAction(CCScaleTo::create(animTime(0.1f), 1.f));
         }
         if (m_moved) {
             m_moved = false;
