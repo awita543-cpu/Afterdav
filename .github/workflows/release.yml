@@ -12,7 +12,7 @@ on:
       tag:
         description: 'Version to publish, without the v (creates the tag and the release)'
         required: true
-        default: '4.0.4'
+        default: '4.0.5'
 
 permissions:
   contents: write

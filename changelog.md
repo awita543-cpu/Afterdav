@@ -1,3 +1,10 @@
+# 4.0.5
+
+- Fix: big lag spike on low end phones and PCs when clicking way too early with the ticks at max. After finding the save, the assist ran a couple of extra checks and each one got a brand new time budget, so one click could freeze the game for two or three times longer than it should. Now all those checks share a single budget, so the worst freeze per click is much shorter.
+- Fix: if that last check runs out of time it no longer throws away a save that was already found.
+- The help, the window and the one pixel hitbox fix from 4.0.4 are the same.
+- Update: version number is now 4.0.5.
+
 # 4.0.4
 
 - Fix: dying by one pixel of hitbox after an early click or an early release that the assist saved. The assist used to pick the very first tick that saved you (or the last one of the window), which is right on the edge of the hitbox, so any tiny difference between the prediction and the real game killed you. Now it always keeps at least one safe tick on each side of the one it picks. If the save only fits in one or two ticks it keeps the first one like before.

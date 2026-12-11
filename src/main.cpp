@@ -15819,6 +15819,7 @@ finally {
             return false;
         }
 
+        auto const extraStartTime = std::chrono::steady_clock::now();
         if (savedTick <= 0) {
             say("no save: {}{} dies in {}t (max {}t, best +{}t -> {}t of {})", isDown ? "press" : "release", tickTagText, baseDelay, maxDelayTicks,
                 debugBestDelay, debugBestResult, horizonTicks);
@@ -15828,7 +15829,7 @@ finally {
 
         if (isGroundPress && savedTick + 2 <= maxDelayTicks && landingTick > 0) {
             g_simulationTimedOut = false;
-            searchStartTime = std::chrono::steady_clock::now();
+            searchStartTime = extraStartTime;
             SimEnd firstEnd, secondEnd;
             int const firstResult = simulateOrbs(playLayer, player1, player2, isDual, savedTick + 1, isDown, horizonTicks, releaseAfterTicks, landingTick, &firstEnd);
             if (firstResult >= landingTick &&
@@ -15841,12 +15842,12 @@ finally {
         if (isDown && !state.skipPressHandling) {
             SimEnd verificationEnd;
             g_simulationTimedOut = false;
-            searchStartTime = std::chrono::steady_clock::now();
+            searchStartTime = extraStartTime;
             int verificationHorizonTicks = st(8);
             state.retapTick = -1;
             state.orbClickEnabled = false;
             simulate(playLayer, player1, player2, isDual, savedTick, isDown, verificationHorizonTicks, -1, verificationHorizonTicks, &verificationEnd);
-            if (state.pressOrbRingObject != state.intendedOrbObject) {
+            if (!g_simulationTimedOut && state.pressOrbRingObject != state.intendedOrbObject) {
                 if (state.explainEnabled) {
                     say("orb save +{}t rejected: press would use {}, not the clicked orb", savedTick,
                         state.pressOrbRingObject ? "a different ring" : "no ring");
