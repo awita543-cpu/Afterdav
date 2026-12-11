@@ -109,6 +109,25 @@ float randomPitch() {
     return pitch;
 }
 
+void warmUi(std::string const& path) {
+    auto* audioEngine = FMODAudioEngine::sharedEngine();
+    if (!audioEngine || !audioEngine->m_system || path.empty()) {
+        return;
+    }
+    auto* system = audioEngine->m_system;
+    if (system != g_uiSystem) {
+        g_uiSounds.clear();
+        g_uiSystem = system;
+    }
+    if (g_uiSounds.contains(path)) {
+        return;
+    }
+    FMOD::Sound* sound = nullptr;
+    if (system->createSound(path.c_str(), FMOD_DEFAULT | FMOD_LOOP_OFF, nullptr, &sound) == FMOD_OK && sound) {
+        g_uiSounds[path] = sound;
+    }
+}
+
 bool playUiDirect(FMODAudioEngine* audioEngine, std::string const& path, float volume, float pitch) {
     auto* system = audioEngine->m_system;
     if (!system) {
@@ -141,6 +160,24 @@ bool playUiDirect(FMODAudioEngine* audioEngine, std::string const& path, float v
     return false;
 }
 
+}
+
+void warmClickSounds() {
+    try {
+        for (int index = 1; index <= 15; ++index) {
+            std::string name = "afterdav-click-";
+            if (index < 10) {
+                name += "0";
+            }
+            warmUi(resolveSoundFile(name + std::to_string(index) + ".wav"));
+        }
+        int const choice = clickSoundChoice();
+        bool const touchSet = choice > SOUND_VARIANTS;
+        warmUi(clickSoundPath(touchSet, touchSet ? choice - SOUND_VARIANTS : choice, false, false));
+        warmUi(resolveSoundFile("afterflow-click.wav"));
+    }
+    catch (...) {
+    }
 }
 
 void playSoundVariant(bool touchSet, int variant, float volume, bool release) {

@@ -1,3 +1,10 @@
+# 4.1.2
+
+- Fix: click sounds are now preloaded when a level opens, so the first click of every variation plays with no load delay.
+- Performance: the lift hooks no longer ask the game for the active level on every sprite, particle and trail; the state is cached once per frame.
+- Performance: fast start pos switch window, hud stride, particle stride, trail stride, invisible sprite skip and label cache are now fully wired to the frame loop.
+- UI: left and right side panels keep their slide animation when the panel is resized or the style changes while it is open.
+
 # 4.1.1
 
 - Performance: buffer players are now created only when the prediction buffer is first used. Level startup and stage changes no longer create two hidden PlayerObjects unnecessarily.

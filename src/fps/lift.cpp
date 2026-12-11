@@ -31,6 +31,7 @@ struct Cache {
     uint32_t stamp = 0;
     uint32_t switchLeft = 0;
     uint32_t hudTick = 0;
+    bool inLevel = false;
 };
 
 Cache g;
@@ -58,6 +59,7 @@ void refresh() {
 
 void tick() {
     ++g.frame;
+    g.inLevel = PlayLayer::get() != nullptr;
     if (!g.loaded || g.frame - g.stamp >= 30) {
         g.stamp = g.frame;
         refresh();
@@ -89,6 +91,10 @@ int fastFrames() {
 
 bool pressure() {
     return turbo::pressureReal();
+}
+
+bool inLevel() {
+    return g.inLevel;
 }
 
 bool hudOn() {
@@ -142,8 +148,8 @@ class $modify(LiftParticleSystem, CCParticleSystem) {
 
     void update(float delta) {
         auto* fields = m_fields.self();
-        bool const switching = afterflow::lift::switching() && PlayLayer::get();
-        bool const eased = afterflow::lift::particlesOn() && afterflow::lift::pressure() && PlayLayer::get();
+        bool const switching = afterflow::lift::switching() && afterflow::lift::inLevel();
+        bool const eased = afterflow::lift::particlesOn() && afterflow::lift::pressure() && afterflow::lift::inLevel();
         if (!switching && !eased) {
             if (fields->carry > 0.f) {
                 delta += fields->carry;
@@ -171,7 +177,7 @@ class $modify(LiftMotionStreak, CCMotionStreak) {
 
     void update(float delta) {
         auto* fields = m_fields.self();
-        if (!afterflow::lift::streakOn() || !afterflow::lift::pressure() || !PlayLayer::get()) {
+        if (!afterflow::lift::streakOn() || !afterflow::lift::pressure() || !afterflow::lift::inLevel()) {
             if (fields->carry > 0.f) {
                 delta += fields->carry;
                 fields->carry = 0.f;
@@ -192,7 +198,7 @@ class $modify(LiftMotionStreak, CCMotionStreak) {
 
 class $modify(LiftSprite, CCSprite) {
     void draw() {
-        if (afterflow::lift::spriteOn() && this->getOpacity() == 0 && PlayLayer::get()) {
+        if (afterflow::lift::spriteOn() && this->getOpacity() == 0 && afterflow::lift::inLevel()) {
             return;
         }
         CCSprite::draw();

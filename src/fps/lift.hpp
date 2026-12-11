@@ -10,6 +10,7 @@ bool switching();
 bool fastOn();
 int fastFrames();
 bool pressure();
+bool inLevel();
 bool hudOn();
 bool particlesOn();
 bool spriteOn();

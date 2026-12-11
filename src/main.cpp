@@ -16767,6 +16767,7 @@ class $modify(BufPlayLayer, PlayLayer) {
         resetPending();
         simple::resetCache();
         turbo::reset();
+        warmClickSounds();
         scheduleAfterflowOverlay(this);
         return true;
     }

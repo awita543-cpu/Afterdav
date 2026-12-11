@@ -41,6 +41,7 @@ void playSoundVariant(bool touchSet, int variant, float volume, bool release = f
 void playChosenSound(float volume, bool release = false);
 void playClickSound(bool ignoreSwitch = false);
 void playReleaseSound();
+void warmClickSounds();
 void playUiSound(char const* file);
 
 }
