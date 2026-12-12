@@ -318,6 +318,15 @@ void resetCache() {
     g.verdicts.clear();
 }
 
+bool culled(CCParticleSystem* system) {
+    if (!system || !engaged() || !active(Opt::Culling)) {
+        return false;
+    }
+    auto const found = g.verdicts.find(system);
+    return found != g.verdicts.end() && found->second.offscreen
+        && currentFrame() - found->second.frame < VERDICT_INTERVAL * 2;
+}
+
 bool suppress(CCParticleSystem* system) {
     if (!system) {
         return false;

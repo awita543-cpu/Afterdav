@@ -8,6 +8,10 @@
 #include <Geode/modify/CCRenderTexture.hpp>
 #include <Geode/cocos/misc_nodes/CCRenderTexture.h>
 #include <Geode/cocos/platform/CCGL.h>
+#if defined(GEODE_IS_ANDROID)
+#include <EGL/egl.h>
+#include <cstring>
+#endif
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -431,6 +435,25 @@ void releaseMsaa() {}
 bool ensureMsaa(int, int) { return false; }
 
 #endif
+
+void discardDepth() {
+#if defined(GEODE_IS_ANDROID)
+    using Discard = void (*)(GLenum, GLsizei, GLenum const*);
+    static Discard discard = nullptr;
+    static bool searched = false;
+    if (!searched) {
+        searched = true;
+        auto const* list = reinterpret_cast<char const*>(glGetString(GL_EXTENSIONS));
+        if (list && std::strstr(list, "GL_EXT_discard_framebuffer")) {
+            discard = reinterpret_cast<Discard>(eglGetProcAddress("glDiscardFramebufferEXT"));
+        }
+    }
+    if (discard) {
+        GLenum const parts[2] = { GL_DEPTH_ATTACHMENT, GL_STENCIL_ATTACHMENT };
+        discard(GL_FRAMEBUFFER, 2, parts);
+    }
+#endif
+}
 
 void releaseTarget() {
     if (g.target) {
@@ -1234,7 +1257,11 @@ void finish(CCNode* scene) {
         glBindFramebuffer(GL_FRAMEBUFFER, static_cast<GLuint>(g.targetFbo));
     }
 #endif
+    discardDepth();
     g.target->end();
+#if defined(GEODE_IS_ANDROID)
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
+#endif
 
     if (auto* texture = g.target->getSprite()->getTexture()) {
         g.texW = std::max(1.f, static_cast<float>(texture->getPixelsWide()));

@@ -1,6 +1,7 @@
 #include "lift.hpp"
 
 #include "turbo/turbo.hpp"
+#include "simple/simple.hpp"
 
 #include <Geode/Geode.hpp>
 #include <Geode/modify/CCLabelBMFont.hpp>
@@ -150,7 +151,8 @@ class $modify(LiftParticleSystem, CCParticleSystem) {
         auto* fields = m_fields.self();
         bool const switching = afterdav::lift::switching() && afterdav::lift::inLevel();
         bool const eased = afterdav::lift::particlesOn() && afterdav::lift::pressure() && afterdav::lift::inLevel();
-        if (!switching && !eased) {
+        bool const hidden = afterdav::lift::inLevel() && afterdav::simple::culled(this);
+        if (!switching && !eased && !hidden) {
             if (fields->carry > 0.f) {
                 delta += fields->carry;
                 fields->carry = 0.f;
@@ -158,7 +160,7 @@ class $modify(LiftParticleSystem, CCParticleSystem) {
             CCParticleSystem::update(delta);
             return;
         }
-        uint32_t const stride = switching ? 3u : 2u;
+        uint32_t const stride = hidden ? 4u : (switching ? 3u : 2u);
         fields->carry += delta;
         if ((++fields->phase % stride) != 0) {
             return;

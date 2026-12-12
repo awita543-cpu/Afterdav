@@ -1,3 +1,17 @@
+# 4.3.1
+
+- New: Gear button next to Unlock FPS to pick the frame limit: 60, 120, 144, 240, 360, no limit or extreme.
+- New: Extreme mode removes frame pacing and forces vsync off every frame. It asks for confirmation because it can heat up the phone, and it may bring back uneven frame times.
+- Build: Version bumped to 4.3.1.
+
+# 4.3.0
+
+- Fix: Unlock FPS stutter. Frames are now paced evenly to what the device can sustain instead of running with no control.
+- Performance: Reduced resolution uses less GPU memory bandwidth on Android (depth buffer discard and screen clear before upscaling).
+- Performance: Better culling now also slows down the simulation of offscreen particles, not only their drawing.
+- Note: Lowering the resolution only raises FPS when the graphics chip is the limit.
+- Build: Version bumped to 4.3.0.
+
 # 4.2.9
 
 - New: Unlock FPS (beta), in FPS > Boost. Android only. Raises the game frame limit and turns vsync off so frames are rendered past the screen refresh rate when the device allows it. The screen still displays at most its refresh rate, and some phones keep the limit anyway. Uses more battery and heat.

@@ -67,6 +67,7 @@ bool offscreen(cocos2d::CCNode* node, float extra);
 ParticleKind classify(cocos2d::CCParticleSystem* system);
 bool hidesParticle(ParticleKind kind);
 bool inLevel();
+bool culled(cocos2d::CCParticleSystem* system);
 bool suppress(cocos2d::CCParticleSystem* system);
 void resetCache();
 
