@@ -1,3 +1,10 @@
+# 4.3.2
+
+- Fix: Build errors in the FPS Boost and Simple Mode refresh (wrong number of format arguments and an undeclared frame limit variable).
+- Fix: A click sound no longer plays when you die and when you respawn.
+- Change: The help button of the FPS tab now explains Unlock FPS and its frame limits, in English and Spanish.
+- Build: Version bumped to 4.3.2.
+
 # 4.3.1
 
 - New: Gear button next to Unlock FPS to pick the frame limit: 60, 120, 144, 240, 360, no limit or extreme.
