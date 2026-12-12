@@ -12390,7 +12390,7 @@ finally {
         FLAlertLayer::create(
             tr2("help", "ayuda").c_str(),
             tr2(
-                "AfterDav v4.4.4\n\n"
+                "AfterDav v4.4.5\n\n"
                 "F6 - cycle stages\n"
                 "F9 - open panel\n"
                 "F7 - toggle spam\n\n"
@@ -12406,7 +12406,7 @@ finally {
                 "14 Boost modules: No Glow, Ground, Middleground, Death FX,\n"
                 "Shake, Menu Particles, Background, No Particles, No Trails,\n"
                 "Shine, Orb Rings, Spider Dash, Wave Trail, Progress Bar",
-                "AfterDav v4.4.4\n\n"
+                "AfterDav v4.4.5\n\n"
                 "F6 - cambiar etapa\n"
                 "F9 - abrir panel\n"
                 "F7 - alternar spam\n\n"
@@ -15739,11 +15739,11 @@ finally {
         float directions[2] = { 1.f, 1.f };
         for (int index = 0; index < 2; ++index) {
             auto* playerObject = players[index];
-            if (!playerObject) {
+            if (!playerObject || !(playerObject->m_isBird || playerObject->m_isSwing)) {
                 continue;
             }
             float const speed = std::max(0.3f, std::fabs(playerObject->m_playerSpeed));
-            lookAhead[index] = static_cast<float>(std::clamp(windowTicks, 1, ORB_BUFFER_MAX)) * 1.4425f * speed + 30.f;
+            lookAhead[index] = static_cast<float>(std::clamp(windowTicks, 1, 40)) * 1.4425f * speed + 20.f;
             directions[index] = playerObject->m_isGoingLeft ? -1.f : 1.f;
         }
         for (auto* gameObject : CCArrayExt<GameObject*>(gameLayer->m_objects)) {
@@ -15757,13 +15757,13 @@ finally {
             CCPoint const ringPosition = ringObject->getPosition();
             for (int index = 0; index < 2; ++index) {
                 auto* playerObject = players[index];
-                if (!playerObject) {
+                if (!playerObject || lookAhead[index] <= 0.f) {
                     continue;
                 }
                 CCPoint const playerPosition = playerObject->getPosition();
                 float const deltaX = (ringPosition.x - playerPosition.x) * directions[index];
                 float const deltaY = std::fabs(ringPosition.y - playerPosition.y);
-                if (deltaX > 8.f && deltaX <= lookAhead[index] && deltaY <= 130.f) {
+                if (deltaX > 8.f && deltaX <= lookAhead[index] && deltaY <= 70.f) {
                     return true;
                 }
             }
@@ -15802,7 +15802,7 @@ finally {
                 return false;
             }
             state.orbArmed = true;
-            state.armedOrbTicks = windowSimTicks + st(30);
+            state.armedOrbTicks = st(std::min(windowTicks, 40) + 10);
             if (state.explainEnabled) {
                 say("orb buffer: armed, orb ahead (no ghost touch)");
             }
@@ -15835,17 +15835,43 @@ finally {
         if (touching && ensureGhosts(gameLayer)) {
             int const horizonTicks = st(180);
             int const releaseAfterTicks = holdEstimate();
+            int const scanTicks = st(std::clamp(state.orbBufferTicks, 6, 30));
             SimEnd simulationEnd;
             clickBudget();
             state.firstStepScale = 1.f;
             state.orbClickEnabled = false;
             g_simulationTimedOut = false;
             searchStartTime = std::chrono::steady_clock::now();
-            int const nowResult = simulate(gameLayer, player1, player2, isDual, 0, true, horizonTicks, releaseAfterTicks, horizonTicks, &simulationEnd);
-            if (!g_simulationTimedOut && nowResult < horizonTicks) {
-                searchStartTime = std::chrono::steady_clock::now();
-                int const nextResult = simulate(gameLayer, player1, player2, isDual, 1, true, horizonTicks, releaseAfterTicks, horizonTicks, &simulationEnd);
-                pressNow = g_simulationTimedOut || !state.pressOrbRingObject || nextResult <= nowResult;
+            // 4.4.5: look for the first delay (now, +1t, +2t...) where the click uses the orb AND survives.
+            // If pressing now survives, press. If a later tick survives, keep waiting. If none does, press on
+            // the tick that gets furthest (or now when waiting makes no difference).
+            int bestDelay = 0;
+            int bestResult = -1;
+            int surviveDelay = -1;
+            for (int delay = 0; delay <= scanTicks; ++delay) {
+                int const result = simulate(gameLayer, player1, player2, isDual, delay, true, horizonTicks, releaseAfterTicks, horizonTicks, &simulationEnd);
+                if (g_simulationTimedOut) {
+                    break;
+                }
+                if (state.pressOrbRingObject) {
+                    if (result >= horizonTicks) {
+                        surviveDelay = delay;
+                        break;
+                    }
+                    if (result > bestResult) {
+                        bestResult = result;
+                        bestDelay = delay;
+                    }
+                }
+                if (simulationEnd == SimEnd::StopSearch) {
+                    break;
+                }
+            }
+            if (surviveDelay >= 0) {
+                pressNow = surviveDelay == 0;
+            }
+            else {
+                pressNow = bestDelay == 0;
             }
             state.orbClickEnabled = state.assumeOrbHits;
             g_simulationTimedOut = false;
