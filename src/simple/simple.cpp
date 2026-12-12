@@ -291,8 +291,6 @@ ParticleKind classify(CCParticleSystem* system) {
     }
     auto* texture = system->getTexture();
     if (texture) {
-        // getName() returns GLuint (OpenGL texture ID), not a string path
-        // Fall back to duration-based classification
     }
     if (system->getDuration() >= 0.f) {
         return ParticleKind::Effect;

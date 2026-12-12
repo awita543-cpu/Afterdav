@@ -12,6 +12,7 @@
 #include "turbo/turbo.hpp"
 #include "turbo/extra.hpp"
 #include "turbo/phone.hpp"
+#include "hud/stats.hpp"
 #include "turbo/boost.hpp"
 #include "versions/versions.hpp"
 #include <Geode/utils/general.hpp>
@@ -6559,6 +6560,9 @@ finally {
     constexpr float MINI_SCALE_MAX = 2.4f;
     constexpr float MINI_OPACITY_MIN = 0.3f;
     constexpr int MINI_COLUMNS = 4;
+    constexpr float HUD_WIDTH = 188.f;
+    constexpr float HUD_HEIGHT = 122.f;
+    constexpr float HUD_THRESHOLD = 0.701f;
     constexpr int MINI_SWATCH_COLUMNS = 10;
     constexpr float MINI_PI = 3.14159265f;
     constexpr char const* MINI_MODE_KEY = "mini-mode";
@@ -6664,9 +6668,11 @@ finally {
             resetGesture();
             unschedule(schedule_selector(AfterdavMini::glassTick));
             unschedule(schedule_selector(AfterdavMini::fpsTick));
+            stopHud();
             if (!shown) {
                 return;
             }
+            afterdav::hud::reset();
             m_signature.clear();
             loadGeometry();
             rebuild();
@@ -6689,6 +6695,7 @@ finally {
             resetGesture();
             unschedule(schedule_selector(AfterdavMini::glassTick));
             unschedule(schedule_selector(AfterdavMini::fpsTick));
+            stopHud();
             CCLayer::onExit();
         }
 
@@ -6713,7 +6720,7 @@ finally {
             }
             CCPoint const local = m_root->convertToNodeSpace(world);
             bool const onHandle = handleRect().containsPoint(local);
-            if (!onHandle && !CCRect(0.f, 0.f, MINI_WIDTH, m_height).containsPoint(local)) {
+            if (!onHandle && !CCRect(0.f, 0.f, viewWidth(), m_height).containsPoint(local)) {
                 return false;
             }
             m_touchA = touch->getID();
@@ -6882,6 +6889,14 @@ finally {
         bool m_shown = false;
         CCLabelBMFont* m_fpsLabel = nullptr;
         int m_fpsShown = -1;
+        bool m_hud = false;
+        PlayLayer* m_hudLevel = nullptr;
+        CCDrawNode* m_hudGraph = nullptr;
+        CCLabelBMFont* m_hudFps = nullptr;
+        CCLabelBMFont* m_hudTemp = nullptr;
+        CCLabelBMFont* m_hudMs = nullptr;
+        CCLabelBMFont* m_hudState = nullptr;
+        CCLabelBMFont* m_hudValues[4] = {};
 
         static constexpr int MODULE_COUNT = 13;
 
@@ -6942,6 +6957,120 @@ finally {
             m_fpsLabel->setString(fmt::format("{} FPS", value).c_str());
         }
 
+        float viewWidth() const {
+            return m_hud ? HUD_WIDTH : MINI_WIDTH;
+        }
+
+        float viewScale() const {
+            return m_hud ? (isMobileHost() ? 0.85f : 1.f) : m_scale;
+        }
+
+        void stopHud() {
+            unschedule(schedule_selector(AfterdavMini::hudFrame));
+            unschedule(schedule_selector(AfterdavMini::hudTick));
+        }
+
+        void startHud() {
+            stopHud();
+            schedule(schedule_selector(AfterdavMini::hudFrame));
+            schedule(schedule_selector(AfterdavMini::hudTick), 0.25f);
+        }
+
+        void hudFrame(float) {
+            auto* play = PlayLayer::get();
+            if (play != m_hudLevel) {
+                m_hudLevel = play;
+                afterdav::hud::reset();
+            }
+            afterdav::hud::frame();
+        }
+
+        CCLabelBMFont* hudLabel(float x, float y, float scale, ccColor3B color, bool left) {
+            return addLabel("-", false, scale, color, CCPoint(x, y), left, HUD_WIDTH);
+        }
+
+        void buildHud() {
+            float const h = HUD_HEIGHT;
+            m_hudFps = hudLabel(10.f, h - 20.f, 0.95f, onSurfaceStrong(), true);
+            addLabel("FPS", true, 0.36f, softTextColor(), CCPoint(78.f, h - 24.f), true, 30.f);
+            m_hudTemp = hudLabel(HUD_WIDTH - 36.f, h - 15.f, 0.52f, onSurfaceStrong(), false);
+            m_hudMs = hudLabel(HUD_WIDTH - 36.f, h - 30.f, 0.38f, softTextColor(), false);
+            static char const* const names[4] = { "MIN", "MAX", "AVG", "1% LOW" };
+            for (int index = 0; index < 4; ++index) {
+                float const x = 10.f + 42.f * static_cast<float>(index) + 21.f;
+                addLabel(names[index], true, 0.28f, softTextColor(), CCPoint(x, 43.f), false, 40.f);
+                m_hudValues[index] = hudLabel(x, 30.f, 0.5f, onSurfaceStrong(), false);
+            }
+            m_hudState = hudLabel(10.f, 10.f, 0.36f, softTextColor(), true);
+            updateHud();
+        }
+
+        void setHudText(CCLabelBMFont* label, std::string const& text) {
+            if (label && text != label->getString()) {
+                label->setString(text.c_str());
+            }
+        }
+
+        void updateHud() {
+            if (!m_hud || !m_hudFps || !m_hudGraph) {
+                return;
+            }
+            auto const data = afterdav::hud::snapshot();
+            auto* director = CCDirector::sharedDirector();
+            double const interval = director->getAnimationInterval();
+            float const target = interval > 0.0 ? static_cast<float>(1.0 / interval) : 60.f;
+            auto rate = [target](float fps) {
+                if (fps >= target * 0.92f) {
+                    return color3(80, 220, 130);
+                }
+                if (fps >= target * 0.7f) {
+                    return color3(250, 196, 70);
+                }
+                return color3(245, 88, 88);
+            };
+            setHudText(m_hudFps, fmt::format("{}", data.fps));
+            m_hudFps->setColor(rate(static_cast<float>(data.fps)));
+            int const temp = afterdav::phone::temperatureCelsius();
+            setHudText(m_hudTemp, temp >= 0 ? fmt::format("{} C", temp) : std::string("-- C"));
+            m_hudTemp->setColor(temp >= 45 ? color3(245, 88, 88) : (temp >= 39 ? color3(250, 196, 70) : onSurfaceStrong()));
+            setHudText(m_hudMs, fmt::format("{:.1f} ms", data.frameMs));
+            setHudText(m_hudValues[0], fmt::format("{}", data.low));
+            setHudText(m_hudValues[1], fmt::format("{}", data.high));
+            setHudText(m_hudValues[2], fmt::format("{}", data.average));
+            setHudText(m_hudValues[3], fmt::format("{}", data.onePercent));
+            std::string const verdict = data.onePercent >= target * 0.85f
+                ? tr2("smooth", "fluido")
+                : (data.onePercent >= target * 0.55f ? tr2("stable", "estable") : tr2("choppy", "tirones"));
+            CCSize const size = director->getOpenGLView()->getFrameSize();
+            setHudText(m_hudState, fmt::format(
+                "{}  |  {} {}  |  {}x{}", verdict, data.stutters, tr2("drops", "bajones"),
+                static_cast<int>(size.width), static_cast<int>(size.height)
+            ));
+            fit(m_hudState, HUD_WIDTH - 20.f);
+
+            m_hudGraph->clear();
+            auto const& values = afterdav::hud::history();
+            int const head = afterdav::hud::historyHead();
+            float const step = (HUD_WIDTH - 20.f) / static_cast<float>(afterdav::hud::HISTORY);
+            float const base = 53.f;
+            for (int index = 0; index < afterdav::hud::HISTORY; ++index) {
+                float const value = values[(head + index) % afterdav::hud::HISTORY];
+                if (value <= 0.f) {
+                    continue;
+                }
+                float const x = 10.f + step * (static_cast<float>(index) + 0.5f);
+                float const height = 30.f * std::clamp(value / target, 0.05f, 1.f);
+                m_hudGraph->drawSegment(
+                    CCPoint(x, base), CCPoint(x, base + height), step * 0.32f,
+                    color4(rate(value), static_cast<int>(230.f * m_opacity))
+                );
+            }
+        }
+
+        void hudTick(float) {
+            updateHud();
+        }
+
         static float distance(CCPoint const& a, CCPoint const& b) {
             float const dx = a.x - b.x;
             float const dy = a.y - b.y;
@@ -6974,12 +7103,12 @@ finally {
         }
 
         CCRect handleRect() const {
-            return CCRect(MINI_WIDTH - MINI_HANDLE, -6.f, MINI_HANDLE + 6.f, MINI_HANDLE + 6.f);
+            return CCRect(viewWidth() - MINI_HANDLE, -6.f, MINI_HANDLE + 6.f, MINI_HANDLE + 6.f);
         }
 
         CCRect worldPanelRect(float margin) const {
-            float const width = MINI_WIDTH * m_scale;
-            float const height = m_height * m_scale;
+            float const width = viewWidth() * viewScale();
+            float const height = m_height * viewScale();
             return CCRect(m_topLeft.x - margin, m_topLeft.y - height - margin, width + margin * 2.f, height + margin * 2.f);
         }
 
@@ -6996,8 +7125,8 @@ finally {
 
         void clampTopLeft() {
             auto const area = miniPlayArea();
-            float const width = MINI_WIDTH * m_scale;
-            float const height = m_height * m_scale;
+            float const width = viewWidth() * viewScale();
+            float const height = m_height * viewScale();
             float const minX = area.getMinX() + 2.f;
             float const maxX = std::max(minX, area.getMaxX() - width - 2.f);
             float const minY = area.getMinY() + height + 2.f;
@@ -7010,8 +7139,8 @@ finally {
             if (!m_root) {
                 return;
             }
-            m_root->setScale(m_scale);
-            m_root->setPosition(CCPoint(m_topLeft.x, m_topLeft.y - m_height * m_scale));
+            m_root->setScale(viewScale());
+            m_root->setPosition(CCPoint(m_topLeft.x, m_topLeft.y - m_height * viewScale()));
         }
 
         void loadGeometry() {
@@ -7022,6 +7151,10 @@ finally {
             double const savedScale = mod->getSavedValue<double>(MINI_SCALE_KEY, -1.0);
             m_scale = savedScale > 0.0 ? static_cast<float>(savedScale) : defaultScale();
             m_scale = clampScale(m_scale);
+            m_hud = m_scale <= HUD_THRESHOLD;
+            if (m_hud) {
+                m_height = HUD_HEIGHT;
+            }
             if (savedX >= 0.0 && savedX <= 1.0 && savedY >= 0.0 && savedY <= 1.5) {
                 m_topLeft = CCPoint(
                     area.getMinX() + static_cast<float>(savedX) * area.size.width,
@@ -7069,6 +7202,11 @@ finally {
         void updatePinch() {
             CCPoint const center((m_posA.x + m_posB.x) * 0.5f, (m_posA.y + m_posB.y) * 0.5f);
             float const ratio = distance(m_posA, m_posB) / m_pinchStart;
+            if (m_hud) {
+                m_scale = clampScale(m_gestureScale * ratio);
+                dragTo(center);
+                return;
+            }
             CCPoint const origin(m_gestureTopLeft.x, m_gestureTopLeft.y - m_height * m_gestureScale);
             CCPoint const pivot(
                 (m_startWorld.x - origin.x) / m_gestureScale,
@@ -7109,6 +7247,13 @@ finally {
             switch (gesture) {
                 case Gesture::Press: {
                     drawBackground();
+                    if (allowAction && m_hud) {
+                        playUiSound("afterdav-ui-tap.wav");
+                        m_scale = 1.f;
+                        rebuild();
+                        saveGeometry();
+                        break;
+                    }
                     if (!allowAction || pressed < 0 || pressed >= static_cast<int>(m_items.size())) {
                         break;
                     }
@@ -7181,6 +7326,10 @@ finally {
 
         void buildItems() {
             m_items.clear();
+            if (m_hud) {
+                m_height = HUD_HEIGHT;
+                return;
+            }
             float const width = MINI_WIDTH;
             float cursor = MINI_HEADER + 2.f;
             float const iconTop = (MINI_HEADER - MINI_ICON) * 0.5f;
@@ -7411,7 +7560,7 @@ finally {
                 help.hit = Hit::Help;
                 help.look = Look::Button;
                 help.top = cursor + 2.f;
-                help.rect = CCRect(MINI_PAD + half + MINI_GAP + half * 0.65f + MINI_GAP * 0.5f, 0.f, half * 0.35f, MINI_CELL_H);
+                help.rect = CCRect(MINI_PAD + half + MINI_GAP + half * 0.65f + MINI_GAP * 0.5f, 0.f, half * 0.35f - MINI_GAP * 0.5f, MINI_CELL_H);
                 help.text = tr2("?", "?");
                 push(help);
                 cursor += MINI_CELL_H + 4.f;
@@ -7477,7 +7626,7 @@ finally {
                 static_cast<int>(surface.g * 0.88f),
                 static_cast<int>(surface.b * 0.92f)
             );
-            float const width = MINI_WIDTH;
+            float const width = viewWidth();
             float const radius = style == 2 ? 8.f : 16.f;
             CCRect const full(0.f, 0.f, width, m_height);
 
@@ -7618,29 +7767,22 @@ finally {
                 return;
             }
             m_content->removeAllChildrenWithCleanup(true);
-            m_fpsShown = afterdav::turbo::fpsNow();
-            bool const minimized = m_scale <= 0.7f;
-            float const labelScale = minimized ? 0.35f : 0.5f;
-            float const labelY = minimized ? 6.f : 9.f;
-            m_fpsLabel = addLabel(
-                fmt::format("{} FPS", m_fpsShown), false, labelScale, onSurfaceStrong(),
-                CCPoint(MINI_PAD, labelY), true, 90.f
-            );
-            if (minimized) {
-                auto* director = CCDirector::sharedDirector();
-                if (director) {
-                    CCSize const win = director->getWinSize();
-                    int const temp = afterdav::phone::temperatureCelsius();
-                    std::string extra = fmt::format("{}x{}", static_cast<int>(win.width), static_cast<int>(win.height));
-                    if (temp >= 0) {
-                        extra += fmt::format("  {}°C", temp);
-                    }
-                    addLabel(
-                        extra, false, labelScale, softTextColor(),
-                        CCPoint(MINI_PAD, labelY + 12.f), true, 90.f
-                    );
+            m_fpsLabel = nullptr;
+            m_hudFps = nullptr;
+            m_hudGraph = nullptr;
+            if (m_hud) {
+                m_hudGraph = makeDrawNode();
+                if (m_hudGraph) {
+                    m_content->addChild(m_hudGraph);
                 }
+                buildHud();
+                return;
             }
+            m_fpsShown = afterdav::turbo::fpsNow();
+            m_fpsLabel = addLabel(
+                fmt::format("{} FPS", m_fpsShown), false, 0.5f, onSurfaceStrong(),
+                CCPoint(MINI_PAD, 9.f), true, 90.f
+            );
             float const headerY = m_height - MINI_HEADER * 0.5f;
             if (auto* mark = makeLogoMark(17.f)) {
                 mark->setPosition(CCPoint(MINI_PAD + 9.f, headerY));
@@ -7701,8 +7843,19 @@ finally {
             }
             m_signature = signature();
             m_opacity = miniOpacity();
+            bool const wasHud = m_hud;
+            m_hud = m_scale <= HUD_THRESHOLD;
             buildItems();
             m_scale = clampScale(m_scale);
+            if (m_shown && m_hud) {
+                if (!wasHud) {
+                    afterdav::hud::reset();
+                }
+                startHud();
+            }
+            else {
+                stopHud();
+            }
             clampTopLeft();
             drawBackground();
             buildLabels();
@@ -12011,7 +12164,7 @@ finally {
         FLAlertLayer::create(
             tr2("help", "ayuda").c_str(),
             tr2(
-                "AfterDav v4.2.7\n\n"
+                "AfterDav v4.2.8\n\n"
                 "F6 - cycle stages\n"
                 "F9 - open panel\n"
                 "F7 - toggle spam\n\n"
@@ -12019,14 +12172,14 @@ finally {
                 "Modes - stages, orb buffer, spam\n"
                 "FPS - resolution, extrapolation, turbo, simple\n"
                 "Settings - style, themes, colors, sounds\n\n"
-                "Mini mode: drag to move, pinch to resize\n"
+                "Mini mode: drag to move, pinch to resize (70% or less: FPS HUD)\n"
                 "When minimized (<70%): shows FPS, resolution, temperature\n\n"
                 "Click sounds: 81 choices (40 PC + 40 Touch + Random)\n"
                 "Spam CPS: 2-200 per mode\n"
                 "Wave assist: scales 0-380 ticks\n\n"
                 "9 Turbo modules: No Glow, Ground, Middleground, Death FX,\n"
                 "Shake, Menu Particles, Background, No Particles, No Trails",
-                "AfterDav v4.2.7\n\n"
+                "AfterDav v4.2.8\n\n"
                 "F6 - cambiar etapa\n"
                 "F9 - abrir panel\n"
                 "F7 - alternar spam\n\n"
@@ -12034,7 +12187,7 @@ finally {
                 "Modos - etapas, orb buffer, spam\n"
                 "FPS - resolución, extrapolación, turbo, simple\n"
                 "Ajustes - estilo, temas, colores, sonidos\n\n"
-                "Mini mode: arrastra para mover, pellizca para redimensionar\n"
+                "Mini mode: arrastra para mover, pellizca para redimensionar (70% o menos: HUD de FPS)\n"
                 "Al minimizar (<70%): muestra FPS, resolución, temperatura\n\n"
                 "Sonidos de clic: 81 opciones (40 PC + 40 Touch + Aleatorio)\n"
                 "Spam CPS: 2-200 por modo\n"
