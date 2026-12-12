@@ -12,7 +12,6 @@
 #if defined(GEODE_IS_ANDROID)
 #include <jni.h>
 #include <android/native_activity.h>
-#include <android/battery.h>
 #endif
 
 using namespace geode::prelude;

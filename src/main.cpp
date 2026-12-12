@@ -3882,17 +3882,13 @@ finally {
         return Mod::get()->getSettingValue<std::string>("ui-language") == "es";
     }
 
-    bool uiRussian() {
-        return Mod::get()->getSettingValue<std::string>("ui-language") == "ru";
-    }
-
-    std::string tr2(char const* en, char const* es, char const* ru) {
-        if (uiRussian()) return std::string(ru);
+    
+    std::string tr2(char const* en, char const* es) {
         return uiSpanish() ? std::string(es) : std::string(en);
     }
 
     std::string loc(std::string const& text) {
-        if (text.empty() || (!uiSpanish() && !uiRussian())) {
+        if (text.empty() || !uiSpanish()) {
             return text;
         }
         static std::unordered_map<std::string, std::string> const tableES = {
@@ -3957,60 +3953,6 @@ finally {
             {"full resolution", "resolución completa"},
             {"pick a render mode, set the resolution with - / + or tap a preset", "elige un modo de render, ajusta la resolución con - / + o toca un preset"},
         };
-        static std::unordered_map<std::string, std::string> const tableRU = {
-            {"0 events", "0 событий"}, {"events", "событий"}, {"event", "событие"},
-            {"activity log", "журнал активности"}, {"all auto", "все авто"}, {"all modes", "все режимы"},
-            {"appearance", "внешний вид"}, {"assist off", "помощь выкл"}, {"assist on", "помощь вкл"},
-            {"buffer off", "буфер выкл"}, {"buffer on", "буфер вкл"}, {"button look", "стиль кнопки"},
-            {"click sound off", "звук клика выкл"}, {"click sound on", "звук клика вкл"},
-            {"release sound off", "звук отпускания выкл"}, {"release sound on", "звук отпускания вкл"},
-            {"clipboard is empty", "буфер обмена пуст"}, {"clipboard is not a config", "буфер обмена не является конфигом"},
-            {"console", "консоль"}, {"control panel", "панель управления"}, {"copied", "скопировано"}, {"copy", "копировать"},
-            {"credits", "авторы"}, {"custom click sounds", "звуки клика"}, {"custom stage limit reached", "лимит кастомных этапов"},
-            {"custom stages", "кастомные этапы"}, {"cycle stages", "сменить этап"}, {"done", "готово"}, {"down", "вниз"},
-            {"drag or scroll to move - tap the list to jump back to latest", "перетаскивай или листай чтобы двигаться - тапни по списку чтобы вернуться в конец"},
-            {"every mode follows the stage again", "все режимы снова следуют этапу"}, {"expand", "расширить"},
-            {"export", "экспорт"}, {"export failed", "ошибка экспорта"}, {"exported to clipboard", "экспортировано в буфер обмена"},
-            {"failed", "не удалось"}, {"font", "шрифт"}, {"glass", "стекло"}, {"glow", "свечение"}, {"go straight", "идти прямо"},
-            {"hold per click", "удержание на клик"}, {"idle", "ожидание"}, {"import", "импорт"},
-            {"key capture cancelled", "захват клавиши отменён"}, {"key tap", "нажать клавишу"}, {"key unbound", "клавиша не назначена"},
-            {"level", "уровень"}, {"log", "лог"}, {"match speed", "связать скорость"}, {"modes", "режимы"}, {"versions", "версии"}, {"next", "далее"},
-            {"no known keys found", "известные клавиши не найдены"}, {"off", "нет"}, {"on", "да"}, {"orb buffer", "orb буфер"},
-            {"panel", "панель"}, {"path", "путь"}, {"player 1 click", "клик игрока 1"}, {"player 2 click", "клик игрока 2"},
-            {"previous stage", "предыдущий этап"}, {"quick start", "быстрый старт"},
-            {"raw input / stage disabled", "прямой ввод / этап отключен"}, {"raw input, nothing is buffered", "прямой ввод, ничего не в буфере"},
-            {"remove", "удалить"}, {"settings", "настройки"}, {"skip", "пропустить"}, {"sounds", "звуки"},
-            {"spam assist", "спам ассистент"}, {"stage", "этап"}, {"style", "стиль"}, {"theme", "тема"},
-            {"tap + custom to make an editable copy of this stage", "нажми + custom чтобы сделать редактируемую копию этого этапа"},
-            {"tap a mode to turn it on or off, - / + sets its cps", "нажми на режим чтобы включить/выключить, - / + меняет его cps"},
-            {"tap a mode to turn it on or off, -10 - + +10 set its cps", "нажми на режим чтобы включить/выключить, -10 - + +10 меняют его cps"},
-            {"tap a sound to hear it and pick it", "нажми на звук чтобы услышать и выбрать"},
-            {"tap a stage above to apply it", "нажми на этап выше чтобы применить"},
-            {"ticks per mode", "тиков на режим"}, {"toggle click sound", "вкл/выкл звук клика"},
-            {"top row -5 / +5, bottom row - / +, tap the tile for auto", "верхний ряд -5 / +5, нижний - / +, тапни по клетке для авто"},
-            {"trigger cps", "cps триггера"}, {"unbound", "не назначено"}, {"unknown", "неизвестно"}, {"up", "вверх"},
-            {"version check", "проверка версии"}, {"volume", "громкость"}, {"waiting for key press...", "ожидание нажатия клавиши..."},
-            {"waiting for key press...  esc cancels, backspace clears", "ожидание нажатия клавиши...  esc отмена, backspace очистить"},
-            {"waiting for your spam", "ожидаю твой спам"}, {"wave angle", "угол волны"}, {"wave path", "путь волны"},
-            {"41 clicks for every device, press and release, volume up to 200%", "41 клик для каждого устройства, нажатие и отпускание, громкость до 200%"},
-            {"mobile - 20 sounds", "мобайл - 20 звуков"}, {"pc - 20 sounds", "пк - 20 звуков"},
-            {"AfterDav - who put it together", "AfterDav - кто собрал"},
-            {"original creator - built the mod", "оригинальный создатель - сделал мод"},
-            {"modified version - changed limits and more", "модифицированная версия - изменены лимиты и больше"},
-            {"baller.w21 - mobile support and a ton of stuff", "baller.w21 - мобильная поддержка и куча всего"},
-            {"nyxx6_1 - a ton of ideas", "nyxx6_1 - куча идей"},
-            {"the liquid glass style - port of the community fork", "стиль liquid glass - порт форка комьюнити"},
-            {"helping", "помощь"}, {"host os", "система"}, {"drop", "капля"},
-            {"preferences", "предпочтения"}, {"look", "внешний вид"}, {"colors", "цвета"}, {"keys", "клавиши"}, {"stages", "этапы"},
-            {"system", "система"}, {"classic", "классик"}, {"glass", "стекло"}, {"glow", "свечение"},
-            {"interface sounds", "звуки интерфейса"}, {"panel scale", "размер панели"}, {"font scale", "размер текста"},
-            {"performance protection", "защита производительности"}, {"terminal", "терминал"},
-            {"check for updates", "проверить обновления"}, {"release sound", "звук отпускания"},
-            {"click sound", "звук клика"}, {"new click", "новый клик"}, {"floating button", "плавающая кнопка"}, {"cycle stages", "сменить этап"},
-            {"press a key...", "нажми клавишу..."},
-            {"tap a row, then press a key. esc cancels, backspace clears", "нажми на строку, потом нажми клавишу. esc отмена, backspace очистить"},
-            {"tap a color to apply it", "нажми на цвет чтобы применить"},
-            {"safe mode", "безопасный режим"}, {"safe mode on", "безопасный режим вкл"}, {"safe mode off", "безопасный режим выкл"},
             {"potato", "картошка"}, {"copy diagnostics", "копировать диагностику"}, {"diagnostics", "диагностика"},
             {"diagnostics copied", "диагностика скопирована"}, {"diagnostics failed", "ошибка диагностики"},
             {"blurry", "размыто"}, {"pixelated", "пикселировано"}, {"mixed", "смешанное"}, {"resolution", "разрешение"},
@@ -4018,18 +3960,12 @@ finally {
             {"full resolution", "полное разрешение"},
             {"pick a render mode, set the resolution with - / + or tap a preset", "выбери режим рендера, поставь разрешение через - / + или тапни пресет"},
         };
-        if (uiRussian()) {
-            auto it = tableRU.find(text);
-            if (it != tableRU.end()) return it->second;
-        } else {
-            auto it = tableES.find(text);
-            if (it != tableES.end()) return it->second;
-        }
+        auto it = tableES.find(text);
+        if (it != tableES.end()) return it->second;
+
         static std::pair<char const*, char const*> const prefixes[] = {
             {"key ", "tecla "}, {"stage: ", "etapa: "}, {"custom ", "personalizada "}, {"spamming ", "spam a "},
             {"you ", "tú "}, {"imported ", "importados "}, {"floating button glass ", "cristal del botón flotante "},
-            {"key ", "клавиша "}, {"stage: ", "этап: "}, {"custom ", "кастомная "}, {"spamming ", "спам "},
-            {"you ", "ты "}, {"imported ", "импортировано "}, {"floating button glass ", "стекло плавающей кнопки "},
         };
         for (auto const& [from, to] : prefixes) {
             size_t const length = std::char_traits<char>::length(from);
@@ -4037,7 +3973,7 @@ finally {
                 std::string out = std::string(to) + text.substr(length);
                 size_t const values = out.rfind(" values");
                 if (values != std::string::npos && values + 7 == out.size()) {
-                    out.replace(values, 7, uiRussian() ? " значения" : " valores");
+                    out.replace(values, 7, " valores");
                 }
                 return out;
             }
@@ -5870,115 +5806,114 @@ finally {
         bool const mobile = isMobileHost();
         std::string const lang = Mod::get()->getSettingValue<std::string>("ui-language");
         bool const es = lang == "es";
-        bool const ru = lang == "ru";
-        auto T = [es, ru](char const* en, char const* sp, char const* ru_) { return ru ? std::string(ru_) : (es ? std::string(sp) : std::string(en)); };
+                auto T = [es](char const* en, char const* sp) { return es ? std::string(sp) : std::string(en); };
         std::vector<TutorialStep> steps;
-        steps.push_back({ T("welcome to AfterDav", "bienvenido a AfterDav", "добро пожаловать в AfterDav"), -1, {
-            T("AfterDav fixes your early clicks so they land", "AfterDav corrige tus clics adelantados para que", "AfterDav исправляет твои ранние клики чтобы они"),
-            T("accurately. this quick tour follows the menu on the", "caigan con precisión. este recorrido sigue el menú de la", "попадали точно. этот тур следует за меню на"),
-            T("left, one section at a time. you can skip it now.", "izquierda, sección por sección. puedes saltarlo ahora.", "леве, раздел за разделом. можешь пропустить сейчас."),
-            T("new: frame extrapolation and three turbo modules in the fps tab.", "nuevo: extrapolación de frames y tres módulos turbo en la pestaña fps.", "новое: экстраполяция фреймов и три турбо модуля во вкладке fps."),
+        steps.push_back({ T("welcome to AfterDav", "bienvenido a AfterDav"), -1, {
+            T("AfterDav fixes your early clicks so they land", "AfterDav corrige tus clics adelantados para que"),
+            T("accurately. this quick tour follows the menu on the", "caigan con precisión. este recorrido sigue el menú de la"),
+            T("left, one section at a time. you can skip it now.", "izquierda, sección por sección. puedes saltarlo ahora."),
+            T("new: frame extrapolation and three turbo modules in the fps tab.", "nuevo: extrapolación de frames y tres módulos turbo en la pestaña fps."),
         }, TF_NONE, false, TF_LOGO, TF_NONE });
-        steps.push_back({ T("the side menu", "el menú lateral", "боковое меню"), -1, {
-            T("every section of AfterDav lives in the menu on the left.", "cada sección de AfterDav está en el menú de la izquierda.", "каждая секция AfterDav находится в меню слева."),
-            T("tap a name to open it, or drag along the menu to switch.", "toca un nombre para abrirla, o arrastra por el menú para cambiar.", "тапни по имени чтобы открыть, или свайпни по меню чтобы переключить."),
-            T("order: stage, modes, spam, fps, log and settings.", "orden: etapa, modos, spam, fps, registro y ajustes.", "порядок: этап, режимы, спам, фпс, лог и настройки."),
-            T("the tour goes through them in that same order.", "este recorrido las explica en ese mismo orden.", "тур проходит их в том же порядке."),
+        steps.push_back({ T("the side menu", "el menú lateral"), -1, {
+            T("every section of AfterDav lives in the menu on the left.", "cada sección de AfterDav está en el menú de la izquierda."),
+            T("tap a name to open it, or drag along the menu to switch.", "toca un nombre para abrirla, o arrastra por el menú para cambiar."),
+            T("order: stage, modes, spam, fps, log and settings.", "orden: etapa, modos, spam, fps, registro y ajustes."),
+            T("the tour goes through them in that same order.", "este recorrido las explica en ese mismo orden."),
         }, TF_NONE, false, TF_SIDEBAR, TF_NONE });
-        steps.push_back({ T("quick buttons", "botones rápidos", "быстрые кнопки"), -1, {
-            T("three buttons sit at the bottom of the side menu.", "tres botones están al fondo del menú lateral.", "три кнопки сидят внизу бокового меню."),
-            T("mini shrinks the panel into a small floating card.", "mini encoge el panel en una tarjeta flotante.", "mini сворачивает панель в маленькую плавающую карточку."),
-            T("conf opens the full customization window.", "conf abre la ventana completa de personalización.", "conf открывает полное окно кастомизации."),
-            T("EN / ES switches the language of the whole panel.", "EN / ES cambia el idioma de todo el panel.", "EN / ES / RU меняет язык всей панели."),
+        steps.push_back({ T("quick buttons", "botones rápidos"), -1, {
+            T("three buttons sit at the bottom of the side menu.", "tres botones están al fondo del menú lateral."),
+            T("mini shrinks the panel into a small floating card.", "mini encoge el panel en una tarjeta flotante."),
+            T("conf opens the full customization window.", "conf abre la ventana completa de personalización."),
+            T("EN / ES switches the language of the whole panel.", "EN / ES cambia el idioma de todo el panel."),
         }, TF_NONE, false, TF_FOOTER, TF_NONE });
-        steps.push_back({ T("the panel", "el panel", "панель"), -1, {
-            T("the game pauses while this panel is open.", "el juego se pausa mientras este panel está abierto.", "игра на паузе пока эта панель открыта."),
-            mobile ? T("close it any time with the x in the top right.", "ciérralo cuando quieras con la x de arriba a la derecha.", "закрой когда угодно крестиком вверху справа.")
+        steps.push_back({ T("the panel", "el panel"), -1, {
+            T("the game pauses while this panel is open.", "el juego se pausa mientras este panel está abierto."),
+            mobile ? T("close it any time with the x in the top right.", "ciérralo cuando quieras con la x de arriba a la derecha.")
                    : (es ? fmt::format("ciérralo con la x o con {}.", panelKey()) : fmt::format("close it with the x or {}.", panelKey())),
-            T("the pill up top shows whether the buffer is on.", "la etiqueta de arriba indica si el buffer está activo.", "таблетка сверху показывает включен ли буфер."),
-            T("? explains the section you are on.", "? explica la sección en la que estás.", "? объясняет секцию где ты находишься."),
-            T("tap the AfterDav logo any time to replay this tour.", "toca el logo de AfterDav para repetir este recorrido.", "тапни по лого AfterDav чтобы повторить тур."),
+            T("the pill up top shows whether the buffer is on.", "la etiqueta de arriba indica si el buffer está activo."),
+            T("? explains the section you are on.", "? explica la sección en la que estás."),
+            T("tap the AfterDav logo any time to replay this tour.", "toca el logo de AfterDav para repetir este recorrido."),
         }, TF_DISMISS, false, TF_HEADER, TF_NONE });
-        steps.push_back({ T("stage", "etapa", "этап"), -1, {
-            T("a stage is how far AfterDav may delay a click to fix it.", "una etapa es cuánto puede retrasar AfterDav un clic para corregirlo.", "этап это насколько AfterDav может задержать клик чтобы исправить."),
-            T("the numbers are ticks: 4 ticks is one frame at 60 fps.", "los números son ticks: 4 ticks es un frame a 60 fps.", "числа это тики: 4 тика это один фрейм на 60 фпс."),
-            T("a higher stage can correct earlier clicks.", "una etapa más alta corrige clics más adelantados.", "более высокий этап исправляет более ранние клики."),
-            mobile ? T("tap a stage to switch to it.", "toca una etapa para cambiar a ella.", "тапни на этап чтобы переключиться на него.")
+        steps.push_back({ T("stage", "etapa"), -1, {
+            T("a stage is how far AfterDav may delay a click to fix it.", "una etapa es cuánto puede retrasar AfterDav un clic para corregirlo."),
+            T("the numbers are ticks: 4 ticks is one frame at 60 fps.", "los números son ticks: 4 ticks es un frame a 60 fps."),
+            T("a higher stage can correct earlier clicks.", "una etapa más alta corrige clics más adelantados."),
+            mobile ? T("tap a stage to switch to it.", "toca una etapa para cambiar a ella.")
                    : (es ? fmt::format("toca una etapa para cambiar, o pulsa {} para rotar.", stageKey()) : fmt::format("tap a stage to switch, or press {} to cycle.", stageKey())),
-            T("the last stage is off, so your clicks are left untouched.", "la última etapa está apagada: tus clics no se tocan.", "последний этап выкл: твои клики не трогаются."),
+            T("the last stage is off, so your clicks are left untouched.", "la última etapa está apagada: tus clics no se tocan."),
         }, TF_TAB1, true, TF_STAGETRACK, TF_NONE });
-        steps.push_back({ T("custom stages", "etapas personalizadas", "кастомные этапы"), 1, {
-            T("tap + custom to copy the selected stage (up to 4).", "toca + custom para copiar la etapa elegida (hasta 4).", "тапни + custom чтобы скопировать выбранный этап (до 4)."),
-            T("then drag the slider, tap the number and type, or use", "luego arrastra la barra, toca el número y escribe, o usa", "потом тащи слайдер, тапни число и пиши, или юзай"),
-            T("-5 / -1 / +1 / +5 to set the delay for all and wave.", "-5 / -1 / +1 / +5 para fijar el retraso de todos y de wave.", "-5 / -1 / +1 / +5 чтобы зафиксировать задержку для всех и волны."),
-            T("remove deletes the selected custom stage.", "quitar borra la etapa personalizada elegida.", "удалить удаляет выбранный кастомный этап."),
-            T("going over 120 ticks may lag or work worse.", "pasar de 120 ticks puede dar lag o funcionar peor.", "свыше 120 тиков может лагать или хуже работать."),
+        steps.push_back({ T("custom stages", "etapas personalizadas"), 1, {
+            T("tap + custom to copy the selected stage (up to 4).", "toca + custom para copiar la etapa elegida (hasta 4)."),
+            T("then drag the slider, tap the number and type, or use", "luego arrastra la barra, toca el número y escribe, o usa"),
+            T("-5 / -1 / +1 / +5 to set the delay for all and wave.", "-5 / -1 / +1 / +5 para fijar el retraso de todos y de wave."),
+            T("remove deletes the selected custom stage.", "quitar borra la etapa personalizada elegida."),
+            T("going over 120 ticks may lag or work worse.", "pasar de 120 ticks puede dar lag o funcionar peor."),
         }, TF_CUSTOM, false, TF_CUSTOM, TF_SLIDER });
-        steps.push_back({ T("modes", "modos", "режимы"), 3, {
-            T("ticks per mode lets each vehicle use its own delay.", "ticks por modo deja que cada vehículo use su propio retraso.", "тиков на режим даёт каждому транспорту свою задержку."),
-            T("cube, ship, ball, ufo, wave, robot, spider and swing.", "cube, ship, ball, ufo, wave, robot, spider y swing.", "cube, ship, ball, ufo, wave, robot, spider и swing."),
-            T("auto means it follows the current stage.", "auto significa que sigue la etapa actual.", "auto значит следует текущему этапу."),
-            T("top row -5 / +5, bottom row - / +, tap a tile for auto.", "arriba -5 / +5, abajo - / +, toca un recuadro para auto.", "верхний ряд -5 / +5, нижний - / +, тапни клетку для авто."),
+        steps.push_back({ T("modes", "modos"), 3, {
+            T("ticks per mode lets each vehicle use its own delay.", "ticks por modo deja que cada vehículo use su propio retraso."),
+            T("cube, ship, ball, ufo, wave, robot, spider and swing.", "cube, ship, ball, ufo, wave, robot, spider y swing."),
+            T("auto means it follows the current stage.", "auto significa que sigue la etapa actual."),
+            T("top row -5 / +5, bottom row - / +, tap a tile for auto.", "arriba -5 / +5, abajo - / +, toca un recuadro para auto."),
         }, TF_NONE, false, TF_TAB3, TF_NONE });
-        TutorialStep spamStep{ T("spam assist", "asistente de spam", "спам ассистент"), 4, {
-            T("spam assist clicks for you at a steady, even rate.", "el asistente de spam clickea por ti a un ritmo constante.", "спам ассистент кликает за тебя на ровном ритме."),
-            T("hold your spam and it takes over. stop and you", "mantén tu spam y toma el control. al parar,", "держи свой спам и он забирает контроль. когда останавливаешься,"),
-            T("get the button back right away.", "recuperas el botón al instante.", "мгновенно получаешь кнопку обратно."),
-            T("trigger cps is how fast you must spam to start it (3 to 50).", "cps de activación: qué tan rápido debes spamear para iniciarlo (3 a 50).", "cps триггера: как быстро надо спамить чтобы запустить (3 до 50)."),
-            T("each mode tile turns it on or off and sets its cps.", "cada recuadro de modo lo activa o apaga y fija sus cps.", "каждая клетка режима вкл/выкл и ставит его cps."),
+        TutorialStep spamStep{ T("spam assist", "asistente de spam"), 4, {
+            T("spam assist clicks for you at a steady, even rate.", "el asistente de spam clickea por ti a un ritmo constante."),
+            T("hold your spam and it takes over. stop and you", "mantén tu spam y toma el control. al parar,"),
+            T("get the button back right away.", "recuperas el botón al instante."),
+            T("trigger cps is how fast you must spam to start it (3 to 50).", "cps de activación: qué tan rápido debes spamear para iniciarlo (3 a 50)."),
+            T("each mode tile turns it on or off and sets its cps.", "cada recuadro de modo lo activa o apaga y fija sus cps."),
         }, TF_NONE, false, TF_TAB4, TF_NONE };
         if (!mobile) {
-            spamStep.lines.push_back(T("f7 (default) turns spam assist on or off anywhere.", "f7 (por defecto) activa o apaga el spam assist en cualquier lugar.", "f7 (дефолт) вкл/выкл спам ассистент где угодно."));
+            spamStep.lines.push_back(T("f7 (default) turns spam assist on or off anywhere.", "f7 (por defecto) activa o apaga el spam assist en cualquier lugar."));
         }
         steps.push_back(spamStep);
-        steps.push_back({ T("fps: resolution", "fps: resolución", "фпс: разрешение"), -1, {
-            T("this section helps the game run smoother on weak devices.", "esta sección ayuda a que el juego corra más fluido en equipos flojos.", "эта секция помогает игре бежать плавнее на слабых устройствах."),
-            T("it has three pages. the buttons at the bottom switch them.", "tiene tres páginas. los botones de abajo cambian entre ellas.", "у неё три страницы. кнопки внизу переключают их."),
-            T("resolution draws the game smaller, from 100% down to 20%.", "resolución dibuja el juego más pequeño, de 100% a 20%.", "разрешение рисует игру меньше, от 100% до 20%."),
-            T("use - / + or a preset. fewer pixels means more fps.", "usa - / + o un preset. menos píxeles significa más fps.", "юзай - / + или пресет. меньше пикселей = больше фпс."),
-            T("blurry smooths it, pixelated keeps hard pixels, mixed blends.", "borroso suaviza, pixelado deja píxeles duros, mixto combina.", "блюр размывает, пиксельоид оставляет жёсткие пиксели, микс смешивает."),
-            T("msaa 4x smooths jagged edges (pc only). 100% changes nothing.", "msaa 4x suaviza bordes dentados (solo pc). 100% no cambia nada.", "msaa 4x сглаживает зубчатые края (только пк). 100% ничего не меняет."),
+        steps.push_back({ T("fps: resolution", "fps: resolución"), -1, {
+            T("this section helps the game run smoother on weak devices.", "esta sección ayuda a que el juego corra más fluido en equipos flojos."),
+            T("it has three pages. the buttons at the bottom switch them.", "tiene tres páginas. los botones de abajo cambian entre ellas."),
+            T("resolution draws the game smaller, from 100% down to 20%.", "resolución dibuja el juego más pequeño, de 100% a 20%."),
+            T("use - / + or a preset. fewer pixels means more fps.", "usa - / + o un preset. menos píxeles significa más fps."),
+            T("blurry smooths it, pixelated keeps hard pixels, mixed blends.", "borroso suaviza, pixelado deja píxeles duros, mixto combina."),
+            T("msaa 4x smooths jagged edges (pc only). 100% changes nothing.", "msaa 4x suaviza bordes dentados (solo pc). 100% no cambia nada."),
         }, TF_TAB5, true, TF_FPSBOX, TF_NONE });
-        steps.push_back({ T("fps: simple mode", "fps: modo simple", "фпс: простой режим"), 5, {
-            T("simple mode removes what you do not need, to gain fps.", "el modo simple quita lo que no necesitas para ganar fps.", "простой режим убирает что не надо для фпс."),
-            T("the big button turns it on or off. while it is off nothing changes.", "el botón grande lo activa o apaga. apagado no cambia nada.", "большая кнопка вкл/выкл. выкл ничего не меняет."),
-            T("pick what to remove: player, effect or level particles, icon or fade trail, rings, impacts, spawn fx.", "elige qué quitar: partículas de jugador, efectos o nivel, trail de icono o fade, anillos, impactos, spawn fx.", "выбери что убрать: частицы игрока, эффектов или уровня, трэйл иконки или фейд, кольца, импактсы, спавн фксы."),
+        steps.push_back({ T("fps: simple mode", "fps: modo simple"), 5, {
+            T("simple mode removes what you do not need, to gain fps.", "el modo simple quita lo que no necesitas para ganar fps."),
+            T("the big button turns it on or off. while it is off nothing changes.", "el botón grande lo activa o apaga. apagado no cambia nada."),
+            T("pick what to remove: player, effect or level particles, icon or fade trail, rings, impacts, spawn fx.", "elige qué quitar: partículas de jugador, efectos o nivel, trail de icono o fade, anillos, impactos, spawn fx."),
             T("better culling skips drawing effects that are off screen.", "mejor culling evita dibujar efectos que están fuera de pantalla."),
             T("the wave trail stays visible. hide wave trail removes it if you want.", "el trail del wave se queda visible. ocultar wave lo quita si quieres."),
             T("all but wave picks everything except the wave. none clears all.", "todo menos wave elige todo menos el wave. ninguno limpia todo."),
             T("every option works alone, so you can pick only one.", "cada opción funciona sola, así que puedes elegir solo una."),
         }, TF_NONE, false, TF_SIMPLEBOX, TF_NONE });
-        steps.push_back({ T("fps: boost", "fps: boost", "фпс: буст"), 5, {
-            T("boost has the heavy level tools. every tile works alone.", "boost tiene las herramientas para niveles pesados. cada recuadro funciona solo.", "буст имеет инструменты для тяжёлых уровней. каждая клетка работает отдельно."),
-            T("frame extrapolation skips drawing some frames and moves the last one with the camera.", "la extrapolación de frames omite dibujar algunos frames y mueve el último con la cámara.", "экстраполяция фреймов пропускает рисование некоторых фреймов и двигает последний с камерой."),
-            T("ratio sets how many frames share one real frame. auto does it only when the game is slow.", "ratio fija cuántos frames comparten un frame real. auto lo hace solo cuando el juego va lento.", "ratio задаёт сколько фреймов делят один реальный. авто делает это только когда игра медленная."),
-            T("dynamic res lowers the resolution by itself under load and raises it back. floor is its lowest value.", "res dinámica baja la resolución sola bajo carga y la sube de nuevo. mínimo es su valor más bajo.", "дин рес снижает разрешение само под нагрузкой и поднимает обратно. минимум это его низшее значение."),
-            T("particle budget draws only a few particle systems per frame. limit sets how many.", "el límite de partículas dibuja solo unos pocos sistemas por frame. tope fija cuántos.", "партикл баджет рисует лишь несколько систем частиц на фрейм. лимит задаёт сколько."),
-            T("auto lite hides effects by itself when the game is slow and brings them back after.", "auto lite oculta efectos solo cuando el juego va lento y los devuelve después.", "авто лайт скрывает эффекты сам когда игра медленная и возвращает их потом."),
+        steps.push_back({ T("fps: boost", "fps: boost"), 5, {
+            T("boost has the heavy level tools. every tile works alone.", "boost tiene las herramientas para niveles pesados. cada recuadro funciona solo."),
+            T("frame extrapolation skips drawing some frames and moves the last one with the camera.", "la extrapolación de frames omite dibujar algunos frames y mueve el último con la cámara."),
+            T("ratio sets how many frames share one real frame. auto does it only when the game is slow.", "ratio fija cuántos frames comparten un frame real. auto lo hace solo cuando el juego va lento."),
+            T("dynamic res lowers the resolution by itself under load and raises it back. floor is its lowest value.", "res dinámica baja la resolución sola bajo carga y la sube de nuevo. mínimo es su valor más bajo."),
+            T("particle budget draws only a few particle systems per frame. limit sets how many.", "el límite de partículas dibuja solo unos pocos sistemas por frame. tope fija cuántos."),
+            T("auto lite hides effects by itself when the game is slow and brings them back after.", "auto lite oculta efectos solo cuando el juego va lento y los devuelve después."),
         }, TF_NONE, false, TF_BOOSTBOX, TF_NONE });
-        TutorialStep logStep{ T("log", "registro", "лог"), -1, {
-            T("a live feed of what AfterDav is doing:", "un registro en vivo de lo que hace AfterDav:", "живая лента того что делает AfterDav:"),
-            T("stage changes, predictions and update checks.", "cambios de etapa, predicciones y actualizaciones.", "смены этапов, предсказания и проверки обновлений."),
-            T("copy puts the whole log on your clipboard.", "copiar pasa todo el registro al portapapeles.", "копировать кладёт весь лог в буфер обмена."),
-            T("the chips at the bottom show which extras are on:", "las etiquetas de abajo muestran qué extras están activos:", "чипсы внизу показывают какие экстры вкл:"),
-            T("console, wave and path.", "consola, wave y ruta.", "консоль, волна и путь."),
+        TutorialStep logStep{ T("log", "registro"), -1, {
+            T("a live feed of what AfterDav is doing:", "un registro en vivo de lo que hace AfterDav:"),
+            T("stage changes, predictions and update checks.", "cambios de etapa, predicciones y actualizaciones."),
+            T("copy puts the whole log on your clipboard.", "copiar pasa todo el registro al portapapeles."),
+            T("the chips at the bottom show which extras are on:", "las etiquetas de abajo muestran qué extras están activos:"),
+            T("console, wave and path.", "consola, wave y ruta."),
         }, TF_TAB0, true, TF_LOGPANE, TF_COPY };
         if (!mobile) {
-            logStep.lines.push_back(T("terminal opens the log in its own window.", "terminal abre el registro en su propia ventana.", "терминал открывает лог в своём окне."));
+            logStep.lines.push_back(T("terminal opens the log in its own window.", "terminal abre el registro en su propia ventana."));
         }
         steps.push_back(logStep);
-        steps.push_back({ T("settings", "ajustes", "настройки"), -1, {
-            T("pick a theme to change the panel colors. red is the default.", "elige un tema para cambiar los colores del panel. el rojo es el de fábrica.", "выбери тему чтобы сменить цвета панели. красный по дефолту."),
-            T("glow, style, panel size and font size are right below.", "brillo, estilo, tamaño del panel y del texto están justo debajo.", "свечение, стиль, размер панели и шрифта прямо под ними."),
-            T("sounds picks your click sound.", "sonidos elige el sonido de tu clic.", "звуки выбирают твой звук клика."),
-            T("credits (top right) shows who helped make this.", "créditos (arriba a la derecha) muestra quién ayudó.", "кредиты (вверху справа) показывают кто помогал."),
-            T("export copies your tuning as json, import loads it back.", "exportar copia tu ajuste como json, importar lo carga.", "экспорт копирует твой тюнинг в json, импорт загружает обратно."),
+        steps.push_back({ T("settings", "ajustes"), -1, {
+            T("pick a theme to change the panel colors. red is the default.", "elige un tema para cambiar los colores del panel. el rojo es el de fábrica."),
+            T("glow, style, panel size and font size are right below.", "brillo, estilo, tamaño del panel y del texto están justo debajo."),
+            T("sounds picks your click sound.", "sonidos elige el sonido de tu clic."),
+            T("credits (top right) shows who helped make this.", "créditos (arriba a la derecha) muestra quién ayudó."),
+            T("export copies your tuning as json, import loads it back.", "exportar copia tu ajuste como json, importar lo carga."),
         }, TF_TAB2, true, TF_SWATCHES, TF_CONFIG });
-        steps.push_back({ T("you're all set", "¡todo listo!", "ты готов"), -1, {
-            T("that's everything.", "eso es todo.", "это всё."),
-            T("tap ? any time for help on the section you are in.", "toca ? cuando quieras para ver ayuda de la sección actual.", "тапни ? когда угодно для помощи по текущей секции."),
-            T("interface sounds can be turned off in the mod settings.", "los sonidos de interfaz se apagan в los ajustes del mod.", "звуки интерфейса можно выкл в настройках мода."),
-            T("tap the AfterDav logo to see this tour again.", "toca el logo de AfterDav para ver este recorrido otra vez.", "тапни по лого AfterDav чтобы увидеть тур снова."),
+        steps.push_back({ T("you're all set", "¡todo listo!"), -1, {
+            T("that's everything.", "eso es todo."),
+            T("tap ? any time for help on the section you are in.", "toca ? cuando quieras para ver ayuda de la sección actual."),
+            T("interface sounds can be turned off in the mod settings.", "los sonidos de interfaz se apagan в los ajustes del mod."),
+            T("tap the AfterDav logo to see this tour again.", "toca el logo de AfterDav para ver este recorrido otra vez."),
         }, TF_HELP, false, TF_LOGO, TF_FOOTER });
         return steps;
     }
@@ -7449,7 +7384,7 @@ finally {
                 language.look = Look::Button;
                 language.top = cursor + 2.f;
                 language.rect = CCRect(MINI_PAD, 0.f, half, MINI_CELL_H);
-                language.text = uiRussian() ? "RU" : (uiSpanish() ? "EN" : "ES");
+                language.text = uiSpanish() ? "EN" : "ES";
                 push(language);
 
                 Item more;
@@ -8271,7 +8206,7 @@ finally {
             0.62f
         );
         m_helpButton = makeDeckButton(m_deck, CCRect(HELP_X, HELP_Y, HELP_W, DISMISS_HEIGHT), "?", false, true, 0.62f, true);
-        m_langButton = makeDeckButton(m_deck, langButtonRect(), uiRussian() ? "RU" : (uiSpanish() ? "EN" : "ES"), false, true, 0.56f, true);
+        m_langButton = makeDeckButton(m_deck, langButtonRect(), uiSpanish() ? "EN" : "ES", false, true, 0.56f, true);
         m_prefsButton = makeDeckButton(m_deck, prefsButtonRect(), "conf", false, true, 0.56f, true);
         m_miniButton = makeDeckButton(m_deck, miniButtonRect(), "mini", false, true, 0.56f, true);
 
@@ -12088,8 +12023,7 @@ finally {
                 "Temblor, Partículas Menú, Fondo, Fondo Baja Res,\n"
                 "Sin Partículas, Sin Estelas, Sin Sombras, Sin Post Proc,\n"
                 "Sin Bloom, Sin Lens Flare, Sin Motion Blur, Sin AO,\n"
-                "Sin Reflejos, Sin Agua, Sin Niebla, Sin Nubes",
-                ""
+                "Sin Reflejos, Sin Agua, Sin Niebla, Sin Nubes"
             ),
             "OK"
         )->show();
