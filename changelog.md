@@ -1,3 +1,9 @@
+# 4.4.5
+
+- Fix: Cube, ball and other icons no longer ignore your click near an orb. 4.4.4 could keep a click waiting for an orb that was far away. The extra "orb ahead" check now only applies to ufo and swing, and only for orbs close ahead.
+- Fix: When the icon touches the orb, the buffer now looks for the first tick where the click uses the orb and survives, instead of pressing on the very first touch (the hitbox corner).
+- Build: Version bumped to 4.4.5.
+
 # 4.4.4
 
 - Fix: The orb buffer now works in ufo, ball, swing and the other modes. Before, it simulated your icon without any click, so the icon fell or died before reaching the orb and the buffer never armed. It now also looks at the real orbs ahead of the icon inside your buffer window.
