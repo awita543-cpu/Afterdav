@@ -1,3 +1,12 @@
+# 4.4.0
+
+- New: Official release of the orb buffer (no more bug warning popup).
+- Fix: At high values the orb buffer ran out of search time before reaching a safe tick. Each tick now gets its own time, with a total cap to limit lag.
+- Change: Early orb clicks now wait tick by tick until they find one that hits the orb without dying.
+- Change: Strength grows with the value: soft from 1 to 50 ticks, up to 48 extra ticks of waiting and 12 orbs checked at 380.
+- Change: The orb buffer bar now uses the same color as every other bar, with no highlight.
+- Build: Version bumped to 4.4.0.
+
 # 4.3.9
 
 - Fix: The dark card with the colored border no longer gets stuck at another size or position behind the panel. It now follows the panel on every frame, on phones and PC.
