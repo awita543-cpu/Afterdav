@@ -3660,10 +3660,10 @@ finally {
     constexpr float SWATCH_PITCH = 44.f;
     constexpr float SWATCH_RADIUS = 16.f;
     constexpr float SWATCH_HIT = 40.f;
-    constexpr float SWATCH_ROW_PITCH = 40.f;
+    constexpr float SWATCH_ROW_PITCH = 44.f;
     constexpr float SWATCH_X = CONTENT_X + CONTENT_WIDTH * 0.5f - static_cast<float>(THEMES_PER_ROW - 1) * SWATCH_PITCH * 0.5f;
-    constexpr float SWATCH_Y = 284.f;
-    constexpr float THEME_LABEL_Y = 312.f;
+    constexpr float SWATCH_Y = 276.f;
+    constexpr float THEME_LABEL_Y = 308.f;
     constexpr float SETTINGS_DIVIDER_TOP = 218.f;
     constexpr float SETTINGS_DIVIDER_BOTTOM = 80.f;
 
@@ -6531,7 +6531,7 @@ finally {
     constexpr float MINI_SCALE_MAX = 2.4f;
     constexpr float MINI_OPACITY_MIN = 0.3f;
     constexpr int MINI_COLUMNS = 4;
-    constexpr int MINI_SWATCH_COLUMNS = 7;
+    constexpr int MINI_SWATCH_COLUMNS = 10;
     constexpr float MINI_PI = 3.14159265f;
     constexpr char const* MINI_MODE_KEY = "mini-mode";
     constexpr char const* MINI_OPACITY_KEY = "mini-opacity";
