@@ -1,0 +1,1581 @@
+{
+  "geode": "6.0.0",
+  "gd": {
+    "win": "2.2091",
+    "mac": "2.2091",
+    "android": "2.2091",
+    "ios": "2.2091"
+  },
+  "id": "after.dav",
+  "name": "DavMod",
+  "version": "4.2.5",
+  "developer": "DavStudio",
+  "description": "a predictive input assist with spam assist, a clean control panel in english and spanish, built in help and optional interface sounds.",
+  "tags": [
+    "gameplay",
+    "utility",
+    "developer"
+  ],
+  "resources": {
+    "files": [
+      "resources/afterflow-body.fnt",
+      "resources/afterflow-body.png",
+      "resources/afterflow-display.fnt",
+      "resources/afterflow-display.png",
+      "resources/afterflow-logo.png",
+      "resources/afterflow-logo-base.png",
+      "resources/afterflow-logo-detail.png",
+      "resources/afterflow-click.wav",
+      "resources/afterdav-click-01.wav",
+      "resources/afterdav-click-02.wav",
+      "resources/afterdav-click-03.wav",
+      "resources/afterdav-click-04.wav",
+      "resources/afterdav-click-05.wav",
+      "resources/afterdav-click-06.wav",
+      "resources/afterdav-click-07.wav",
+      "resources/afterdav-click-08.wav",
+      "resources/afterdav-click-09.wav",
+      "resources/afterdav-click-10.wav",
+      "resources/afterdav-click-11.wav",
+      "resources/afterdav-click-12.wav",
+      "resources/afterdav-click-13.wav",
+      "resources/afterdav-click-14.wav",
+      "resources/afterdav-click-15.wav",
+      "resources/afterflow-touch-21.wav",
+      "resources/afterflow-touch-21-up.wav",
+      "resources/afterflow-touch-21-hot.wav",
+      "resources/afterflow-touch-21-up-hot.wav",
+      "resources/OFL.txt",
+      "resources/afterflow-pc-01.wav",
+      "resources/afterflow-pc-01-up.wav",
+      "resources/afterflow-pc-01-hot.wav",
+      "resources/afterflow-pc-01-up-hot.wav",
+      "resources/afterflow-pc-02.wav",
+      "resources/afterflow-pc-02-up.wav",
+      "resources/afterflow-pc-02-hot.wav",
+      "resources/afterflow-pc-02-up-hot.wav",
+      "resources/afterflow-pc-03.wav",
+      "resources/afterflow-pc-03-up.wav",
+      "resources/afterflow-pc-03-hot.wav",
+      "resources/afterflow-pc-03-up-hot.wav",
+      "resources/afterflow-pc-04.wav",
+      "resources/afterflow-pc-04-up.wav",
+      "resources/afterflow-pc-04-hot.wav",
+      "resources/afterflow-pc-04-up-hot.wav",
+      "resources/afterflow-pc-05.wav",
+      "resources/afterflow-pc-05-up.wav",
+      "resources/afterflow-pc-05-hot.wav",
+      "resources/afterflow-pc-05-up-hot.wav",
+      "resources/afterflow-pc-06.wav",
+      "resources/afterflow-pc-06-up.wav",
+      "resources/afterflow-pc-06-hot.wav",
+      "resources/afterflow-pc-06-up-hot.wav",
+      "resources/afterflow-pc-07.wav",
+      "resources/afterflow-pc-07-up.wav",
+      "resources/afterflow-pc-07-hot.wav",
+      "resources/afterflow-pc-07-up-hot.wav",
+      "resources/afterflow-pc-08.wav",
+      "resources/afterflow-pc-08-up.wav",
+      "resources/afterflow-pc-08-hot.wav",
+      "resources/afterflow-pc-08-up-hot.wav",
+      "resources/afterflow-pc-09.wav",
+      "resources/afterflow-pc-09-up.wav",
+      "resources/afterflow-pc-09-hot.wav",
+      "resources/afterflow-pc-09-up-hot.wav",
+      "resources/afterflow-pc-10.wav",
+      "resources/afterflow-pc-10-up.wav",
+      "resources/afterflow-pc-10-hot.wav",
+      "resources/afterflow-pc-10-up-hot.wav",
+      "resources/afterflow-touch-01.wav",
+      "resources/afterflow-touch-01-up.wav",
+      "resources/afterflow-touch-01-hot.wav",
+      "resources/afterflow-touch-01-up-hot.wav",
+      "resources/afterflow-touch-02.wav",
+      "resources/afterflow-touch-02-up.wav",
+      "resources/afterflow-touch-02-hot.wav",
+      "resources/afterflow-touch-02-up-hot.wav",
+      "resources/afterflow-touch-03.wav",
+      "resources/afterflow-touch-03-up.wav",
+      "resources/afterflow-touch-03-hot.wav",
+      "resources/afterflow-touch-03-up-hot.wav",
+      "resources/afterflow-touch-04.wav",
+      "resources/afterflow-touch-04-up.wav",
+      "resources/afterflow-touch-04-hot.wav",
+      "resources/afterflow-touch-04-up-hot.wav",
+      "resources/afterflow-touch-05.wav",
+      "resources/afterflow-touch-05-up.wav",
+      "resources/afterflow-touch-05-hot.wav",
+      "resources/afterflow-touch-05-up-hot.wav",
+      "resources/afterflow-touch-06.wav",
+      "resources/afterflow-touch-06-up.wav",
+      "resources/afterflow-touch-06-hot.wav",
+      "resources/afterflow-touch-06-up-hot.wav",
+      "resources/afterflow-touch-07.wav",
+      "resources/afterflow-touch-07-up.wav",
+      "resources/afterflow-touch-07-hot.wav",
+      "resources/afterflow-touch-07-up-hot.wav",
+      "resources/afterflow-touch-08.wav",
+      "resources/afterflow-touch-08-up.wav",
+      "resources/afterflow-touch-08-hot.wav",
+      "resources/afterflow-touch-08-up-hot.wav",
+      "resources/afterflow-touch-09.wav",
+      "resources/afterflow-touch-09-up.wav",
+      "resources/afterflow-touch-09-hot.wav",
+      "resources/afterflow-touch-09-up-hot.wav",
+      "resources/afterflow-touch-10.wav",
+      "resources/afterflow-touch-10-up.wav",
+      "resources/afterflow-touch-10-hot.wav",
+      "resources/afterflow-touch-10-up-hot.wav",
+      "resources/afterflow-pc-11.wav",
+      "resources/afterflow-pc-11-up.wav",
+      "resources/afterflow-pc-11-hot.wav",
+      "resources/afterflow-pc-11-up-hot.wav",
+      "resources/afterflow-pc-12.wav",
+      "resources/afterflow-pc-12-up.wav",
+      "resources/afterflow-pc-12-hot.wav",
+      "resources/afterflow-pc-12-up-hot.wav",
+      "resources/afterflow-pc-13.wav",
+      "resources/afterflow-pc-13-up.wav",
+      "resources/afterflow-pc-13-hot.wav",
+      "resources/afterflow-pc-13-up-hot.wav",
+      "resources/afterflow-pc-14.wav",
+      "resources/afterflow-pc-14-up.wav",
+      "resources/afterflow-pc-14-hot.wav",
+      "resources/afterflow-pc-14-up-hot.wav",
+      "resources/afterflow-pc-15.wav",
+      "resources/afterflow-pc-15-up.wav",
+      "resources/afterflow-pc-15-hot.wav",
+      "resources/afterflow-pc-15-up-hot.wav",
+      "resources/afterflow-pc-16.wav",
+      "resources/afterflow-pc-16-up.wav",
+      "resources/afterflow-pc-16-hot.wav",
+      "resources/afterflow-pc-16-up-hot.wav",
+      "resources/afterflow-pc-17.wav",
+      "resources/afterflow-pc-17-up.wav",
+      "resources/afterflow-pc-17-hot.wav",
+      "resources/afterflow-pc-17-up-hot.wav",
+      "resources/afterflow-pc-18.wav",
+      "resources/afterflow-pc-18-up.wav",
+      "resources/afterflow-pc-18-hot.wav",
+      "resources/afterflow-pc-18-up-hot.wav",
+      "resources/afterflow-pc-19.wav",
+      "resources/afterflow-pc-19-up.wav",
+      "resources/afterflow-pc-19-hot.wav",
+      "resources/afterflow-pc-19-up-hot.wav",
+      "resources/afterflow-pc-20.wav",
+      "resources/afterflow-pc-20-up.wav",
+      "resources/afterflow-pc-20-hot.wav",
+      "resources/afterflow-pc-20-up-hot.wav",
+      "resources/afterflow-pc-21.wav",
+      "resources/afterflow-pc-21-up.wav",
+      "resources/afterflow-pc-21-hot.wav",
+      "resources/afterflow-pc-21-up-hot.wav",
+      "resources/afterflow-pc-22.wav",
+      "resources/afterflow-pc-22-up.wav",
+      "resources/afterflow-pc-22-hot.wav",
+      "resources/afterflow-pc-22-up-hot.wav",
+      "resources/afterflow-pc-23.wav",
+      "resources/afterflow-pc-23-up.wav",
+      "resources/afterflow-pc-23-hot.wav",
+      "resources/afterflow-pc-23-up-hot.wav",
+      "resources/afterflow-pc-24.wav",
+      "resources/afterflow-pc-24-up.wav",
+      "resources/afterflow-pc-24-hot.wav",
+      "resources/afterflow-pc-24-up-hot.wav",
+      "resources/afterflow-pc-25.wav",
+      "resources/afterflow-pc-25-up.wav",
+      "resources/afterflow-pc-25-hot.wav",
+      "resources/afterflow-pc-25-up-hot.wav",
+      "resources/afterflow-pc-26.wav",
+      "resources/afterflow-pc-26-up.wav",
+      "resources/afterflow-pc-26-hot.wav",
+      "resources/afterflow-pc-26-up-hot.wav",
+      "resources/afterflow-pc-27.wav",
+      "resources/afterflow-pc-27-up.wav",
+      "resources/afterflow-pc-27-hot.wav",
+      "resources/afterflow-pc-27-up-hot.wav",
+      "resources/afterflow-pc-28.wav",
+      "resources/afterflow-pc-28-up.wav",
+      "resources/afterflow-pc-28-hot.wav",
+      "resources/afterflow-pc-28-up-hot.wav",
+      "resources/afterflow-pc-29.wav",
+      "resources/afterflow-pc-29-up.wav",
+      "resources/afterflow-pc-29-hot.wav",
+      "resources/afterflow-pc-29-up-hot.wav",
+      "resources/afterflow-pc-30.wav",
+      "resources/afterflow-pc-30-up.wav",
+      "resources/afterflow-pc-30-hot.wav",
+      "resources/afterflow-pc-30-up-hot.wav",
+      "resources/afterflow-pc-31.wav",
+      "resources/afterflow-pc-31-up.wav",
+      "resources/afterflow-pc-31-hot.wav",
+      "resources/afterflow-pc-31-up-hot.wav",
+      "resources/afterflow-pc-32.wav",
+      "resources/afterflow-pc-32-up.wav",
+      "resources/afterflow-pc-32-hot.wav",
+      "resources/afterflow-pc-32-up-hot.wav",
+      "resources/afterflow-pc-33.wav",
+      "resources/afterflow-pc-33-up.wav",
+      "resources/afterflow-pc-33-hot.wav",
+      "resources/afterflow-pc-33-up-hot.wav",
+      "resources/afterflow-pc-34.wav",
+      "resources/afterflow-pc-34-up.wav",
+      "resources/afterflow-pc-34-hot.wav",
+      "resources/afterflow-pc-34-up-hot.wav",
+      "resources/afterflow-pc-35.wav",
+      "resources/afterflow-pc-35-up.wav",
+      "resources/afterflow-pc-35-hot.wav",
+      "resources/afterflow-pc-35-up-hot.wav",
+      "resources/afterflow-pc-36.wav",
+      "resources/afterflow-pc-36-up.wav",
+      "resources/afterflow-pc-36-hot.wav",
+      "resources/afterflow-pc-36-up-hot.wav",
+      "resources/afterflow-pc-37.wav",
+      "resources/afterflow-pc-37-up.wav",
+      "resources/afterflow-pc-37-hot.wav",
+      "resources/afterflow-pc-37-up-hot.wav",
+      "resources/afterflow-pc-38.wav",
+      "resources/afterflow-pc-38-up.wav",
+      "resources/afterflow-pc-38-hot.wav",
+      "resources/afterflow-pc-38-up-hot.wav",
+      "resources/afterflow-pc-39.wav",
+      "resources/afterflow-pc-39-up.wav",
+      "resources/afterflow-pc-39-hot.wav",
+      "resources/afterflow-pc-39-up-hot.wav",
+      "resources/afterflow-pc-40.wav",
+      "resources/afterflow-pc-40-up.wav",
+      "resources/afterflow-pc-40-hot.wav",
+      "resources/afterflow-pc-40-up-hot.wav",
+      "resources/afterflow-touch-11.wav",
+      "resources/afterflow-touch-11-up.wav",
+      "resources/afterflow-touch-11-hot.wav",
+      "resources/afterflow-touch-11-up-hot.wav",
+      "resources/afterflow-touch-12.wav",
+      "resources/afterflow-touch-12-up.wav",
+      "resources/afterflow-touch-12-hot.wav",
+      "resources/afterflow-touch-12-up-hot.wav",
+      "resources/afterflow-touch-13.wav",
+      "resources/afterflow-touch-13-up.wav",
+      "resources/afterflow-touch-13-hot.wav",
+      "resources/afterflow-touch-13-up-hot.wav",
+      "resources/afterflow-touch-14.wav",
+      "resources/afterflow-touch-14-up.wav",
+      "resources/afterflow-touch-14-hot.wav",
+      "resources/afterflow-touch-14-up-hot.wav",
+      "resources/afterflow-touch-15.wav",
+      "resources/afterflow-touch-15-up.wav",
+      "resources/afterflow-touch-15-hot.wav",
+      "resources/afterflow-touch-15-up-hot.wav",
+      "resources/afterflow-touch-16.wav",
+      "resources/afterflow-touch-16-up.wav",
+      "resources/afterflow-touch-16-hot.wav",
+      "resources/afterflow-touch-16-up-hot.wav",
+      "resources/afterflow-touch-17.wav",
+      "resources/afterflow-touch-17-up.wav",
+      "resources/afterflow-touch-17-hot.wav",
+      "resources/afterflow-touch-17-up-hot.wav",
+      "resources/afterflow-touch-18.wav",
+      "resources/afterflow-touch-18-up.wav",
+      "resources/afterflow-touch-18-hot.wav",
+      "resources/afterflow-touch-18-up-hot.wav",
+      "resources/afterflow-touch-19.wav",
+      "resources/afterflow-touch-19-up.wav",
+      "resources/afterflow-touch-19-hot.wav",
+      "resources/afterflow-touch-19-up-hot.wav",
+      "resources/afterflow-touch-20.wav",
+      "resources/afterflow-touch-20-up.wav",
+      "resources/afterflow-touch-20-hot.wav",
+      "resources/afterflow-touch-20-up-hot.wav",
+      "resources/afterflow-touch-21.wav",
+      "resources/afterflow-touch-21-up.wav",
+      "resources/afterflow-touch-21-hot.wav",
+      "resources/afterflow-touch-21-up-hot.wav",
+      "resources/afterflow-touch-22.wav",
+      "resources/afterflow-touch-22-up.wav",
+      "resources/afterflow-touch-22-hot.wav",
+      "resources/afterflow-touch-22-up-hot.wav",
+      "resources/afterflow-touch-23.wav",
+      "resources/afterflow-touch-23-up.wav",
+      "resources/afterflow-touch-23-hot.wav",
+      "resources/afterflow-touch-23-up-hot.wav",
+      "resources/afterflow-touch-24.wav",
+      "resources/afterflow-touch-24-up.wav",
+      "resources/afterflow-touch-24-hot.wav",
+      "resources/afterflow-touch-24-up-hot.wav",
+      "resources/afterflow-touch-25.wav",
+      "resources/afterflow-touch-25-up.wav",
+      "resources/afterflow-touch-25-hot.wav",
+      "resources/afterflow-touch-25-up-hot.wav",
+      "resources/afterflow-touch-26.wav",
+      "resources/afterflow-touch-26-up.wav",
+      "resources/afterflow-touch-26-hot.wav",
+      "resources/afterflow-touch-26-up-hot.wav",
+      "resources/afterflow-touch-27.wav",
+      "resources/afterflow-touch-27-up.wav",
+      "resources/afterflow-touch-27-hot.wav",
+      "resources/afterflow-touch-27-up-hot.wav",
+      "resources/afterflow-touch-28.wav",
+      "resources/afterflow-touch-28-up.wav",
+      "resources/afterflow-touch-28-hot.wav",
+      "resources/afterflow-touch-28-up-hot.wav",
+      "resources/afterflow-touch-29.wav",
+      "resources/afterflow-touch-29-up.wav",
+      "resources/afterflow-touch-29-hot.wav",
+      "resources/afterflow-touch-29-up-hot.wav",
+      "resources/afterflow-touch-30.wav",
+      "resources/afterflow-touch-30-up.wav",
+      "resources/afterflow-touch-30-hot.wav",
+      "resources/afterflow-touch-30-up-hot.wav",
+      "resources/afterflow-touch-31.wav",
+      "resources/afterflow-touch-31-up.wav",
+      "resources/afterflow-touch-31-hot.wav",
+      "resources/afterflow-touch-31-up-hot.wav",
+      "resources/afterflow-touch-32.wav",
+      "resources/afterflow-touch-32-up.wav",
+      "resources/afterflow-touch-32-hot.wav",
+      "resources/afterflow-touch-32-up-hot.wav",
+      "resources/afterflow-touch-33.wav",
+      "resources/afterflow-touch-33-up.wav",
+      "resources/afterflow-touch-33-hot.wav",
+      "resources/afterflow-touch-33-up-hot.wav",
+      "resources/afterflow-touch-34.wav",
+      "resources/afterflow-touch-34-up.wav",
+      "resources/afterflow-touch-34-hot.wav",
+      "resources/afterflow-touch-34-up-hot.wav",
+      "resources/afterflow-touch-35.wav",
+      "resources/afterflow-touch-35-up.wav",
+      "resources/afterflow-touch-35-hot.wav",
+      "resources/afterflow-touch-35-up-hot.wav",
+      "resources/afterflow-touch-36.wav",
+      "resources/afterflow-touch-36-up.wav",
+      "resources/afterflow-touch-36-hot.wav",
+      "resources/afterflow-touch-36-up-hot.wav",
+      "resources/afterflow-touch-37.wav",
+      "resources/afterflow-touch-37-up.wav",
+      "resources/afterflow-touch-37-hot.wav",
+      "resources/afterflow-touch-37-up-hot.wav",
+      "resources/afterflow-touch-38.wav",
+      "resources/afterflow-touch-38-up.wav",
+      "resources/afterflow-touch-38-hot.wav",
+      "resources/afterflow-touch-38-up-hot.wav",
+      "resources/afterflow-touch-39.wav",
+      "resources/afterflow-touch-39-up.wav",
+      "resources/afterflow-touch-39-hot.wav",
+      "resources/afterflow-touch-39-up-hot.wav",
+      "resources/afterflow-touch-40.wav",
+      "resources/afterflow-touch-40-up.wav",
+      "resources/afterflow-touch-40-hot.wav",
+      "resources/afterflow-touch-40-up-hot.wav",
+      "resources/afterflow-ui-tap.wav",
+      "resources/afterflow-ui-tab.wav",
+      "resources/afterflow-ui-on.wav",
+      "resources/afterflow-ui-off.wav",
+      "resources/afterflow-ui-open.wav",
+      "resources/afterflow-ui-close.wav"
+    ]
+  },
+  "settings": {
+    "terminal-title": {
+      "type": "title",
+      "name": "terminal",
+      "description": "terminal window options",
+      "platforms": [
+        "win",
+        "mac"
+      ]
+    },
+    "terminal-enabled": {
+      "type": "bool",
+      "name": "enable terminal",
+      "description": "show the terminal button in the after dav control panel",
+      "default": true,
+      "platforms": [
+        "win",
+        "mac"
+      ]
+    },
+    "terminal-disable": {
+      "type": "bool",
+      "name": "disable terminal completely",
+      "description": "completely disables the terminal subsystem to avoid lag and mid-click registration issues on all platforms",
+      "default": false
+    },
+    "keybinds-title": {
+      "type": "title",
+      "name": "keybinds",
+      "description": "assign keys to after dav. on mobile this needs an external keyboard"
+    },
+    "keybind-stage": {
+      "type": "keybind",
+      "name": "cycle stages",
+      "description": "cycle prediction stages",
+      "category": "gameplay",
+      "default": [
+        "F6"
+      ]
+    },
+    "keybind-terminal": {
+      "type": "keybind",
+      "name": "control panel",
+      "description": "open or close the after dav control panel",
+      "category": "universal",
+      "default": [
+        "F9"
+      ]
+    },
+    "keybind-click-p1": {
+      "type": "keybind",
+      "name": "player 1 click",
+      "description": "key that acts as the player 1 click. it goes through the assist like a real click",
+      "category": "gameplay",
+      "default": []
+    },
+    "keybind-click-p2": {
+      "type": "keybind",
+      "name": "player 2 click",
+      "description": "key that acts as the player 2 click, for two player levels and dual",
+      "category": "gameplay",
+      "default": []
+    },
+    "keybind-stage-prev": {
+      "type": "keybind",
+      "name": "previous stage",
+      "description": "go back one prediction stage",
+      "category": "gameplay",
+      "default": []
+    },
+    "keybind-click-sound": {
+      "type": "keybind",
+      "name": "toggle click sound",
+      "description": "turn the after dav click sound on or off",
+      "category": "gameplay",
+      "default": []
+    },
+    "keybind-perf-protection": {
+      "type": "keybind",
+      "name": "toggle performance protection",
+      "description": "turn performance protection on or off from anywhere",
+      "category": "gameplay",
+      "default": []
+    },
+    "stage-keys-title": {
+      "type": "title",
+      "name": "stage keys",
+      "description": "bind a key to a single stage and jump straight to it. empty means unbound"
+    },
+    "keybind-stage-tight": {
+      "type": "keybind",
+      "name": "stage: tight",
+      "description": "jump straight to tight (2 ticks all modes, 2 wave)",
+      "category": "gameplay",
+      "default": []
+    },
+    "keybind-stage-quick": {
+      "type": "keybind",
+      "name": "stage: quick",
+      "description": "jump straight to quick (4 ticks all modes, 4 wave)",
+      "category": "gameplay",
+      "default": []
+    },
+    "keybind-stage-steady": {
+      "type": "keybind",
+      "name": "stage: steady",
+      "description": "jump straight to steady (8 ticks all modes, 8 wave)",
+      "category": "gameplay",
+      "default": []
+    },
+    "keybind-stage-flow": {
+      "type": "keybind",
+      "name": "stage: flow",
+      "description": "jump straight to flow (16 ticks all modes, 8 wave)",
+      "category": "gameplay",
+      "default": []
+    },
+    "keybind-stage-deep": {
+      "type": "keybind",
+      "name": "stage: deep",
+      "description": "jump straight to deep (24 ticks all modes, 12 wave)",
+      "category": "gameplay",
+      "default": []
+    },
+    "keybind-stage-wide": {
+      "type": "keybind",
+      "name": "stage: wide",
+      "description": "jump straight to wide (32 ticks all modes, 16 wave)",
+      "category": "gameplay",
+      "default": []
+    },
+    "keybind-stage-max": {
+      "type": "keybind",
+      "name": "stage: max",
+      "description": "jump straight to max (40 ticks all modes, 20 wave)",
+      "category": "gameplay",
+      "default": []
+    },
+    "keybind-stage-ultra": {
+      "type": "keybind",
+      "name": "stage: ultra",
+      "description": "jump straight to ultra (80 ticks all modes, 40 wave)",
+      "category": "gameplay",
+      "default": []
+    },
+    "keybind-stage-raw": {
+      "type": "keybind",
+      "name": "stage: raw",
+      "description": "jump straight to raw (off, 100% raw input)",
+      "category": "gameplay",
+      "default": []
+    },
+    "keybind-stage-c1": {
+      "type": "keybind",
+      "name": "stage: custom 1",
+      "description": "jump straight to custom stage 1",
+      "category": "gameplay",
+      "default": []
+    },
+    "keybind-stage-c2": {
+      "type": "keybind",
+      "name": "stage: custom 2",
+      "description": "jump straight to custom stage 2",
+      "category": "gameplay",
+      "default": []
+    },
+    "keybind-stage-c3": {
+      "type": "keybind",
+      "name": "stage: custom 3",
+      "description": "jump straight to custom stage 3",
+      "category": "gameplay",
+      "default": []
+    },
+    "keybind-stage-c4": {
+      "type": "keybind",
+      "name": "stage: custom 4",
+      "description": "jump straight to custom stage 4",
+      "category": "gameplay",
+      "default": []
+    },
+    "spam-title": {
+      "type": "title",
+      "name": "spam assist",
+      "description": "hold your spam and the mod takes over, clicking at a steady rate you choose. the same options live in the spam tab of the panel"
+    },
+    "random-save-tick": {
+      "type": "bool",
+      "name": "random save tick",
+      "description": "when a jump can be saved on several ticks in a row, pick one of them at random instead of always the first one, so you are not always glued to the wall",
+      "default": true
+    },
+    "spam-enabled": {
+      "type": "bool",
+      "name": "spam assist",
+      "description": "master switch for spam assist",
+      "default": true
+    },
+    "keybind-spam-toggle": {
+      "type": "keybind",
+      "name": "toggle spam assist",
+      "description": "turn spam assist on or off from anywhere",
+      "category": "gameplay",
+      "default": [
+        "F7"
+      ]
+    },
+    "spam-trigger-cps": {
+      "type": "int",
+      "name": "trigger cps",
+      "description": "spam at least this fast and the assist takes over, from 3 up to 50 cps. stop spamming and you get control back",
+      "default": 6,
+      "min": 3,
+      "max": 50
+    },
+    "spam-quick-start": {
+      "type": "bool",
+      "name": "quick start",
+      "description": "take over after 2 fast clicks instead of 3. can trigger on fast double jumps",
+      "default": false
+    },
+    "spam-match-speed": {
+      "type": "bool",
+      "name": "match your speed",
+      "description": "spam at the rate you are clicking, perfectly even, instead of the cps set for each mode",
+      "default": false
+    },
+    "spam-go-straight": {
+      "type": "bool",
+      "name": "go straight",
+      "description": "ship, wave, ufo and swing hold the height you started spamming at so you fly flat. the mode cps is the fastest it clicks",
+      "default": true
+    },
+    "spam-ufo-straight": {
+      "type": "bool",
+      "name": "ufo go straight",
+      "description": "by default ufo spam climbs as fast as you would. turn on to make it hold its height like the ship",
+      "default": false
+    },
+    "spam-hold-percent": {
+      "type": "int",
+      "name": "hold per click",
+      "description": "how much of each click stays pressed when not going straight. higher makes the ship climb more",
+      "default": 50,
+      "min": 10,
+      "max": 90
+    },
+    "spam-wave-path": {
+      "type": "string",
+      "name": "wave path",
+      "description": "level follows go straight. up or down tilts the wave spam by the wave angle",
+      "default": "level",
+      "one-of": [
+        "level",
+        "up",
+        "down"
+      ]
+    },
+    "spam-wave-angle": {
+      "type": "int",
+      "name": "wave angle",
+      "description": "how steep up and down wave spam is, in degrees. 20 is a steady climb, 35 is steep",
+      "default": 20,
+      "min": 5,
+      "max": 35
+    },
+    "spam-mode-cube": {
+      "type": "bool",
+      "name": "cube spam",
+      "description": "let spam assist help in cube",
+      "default": true
+    },
+    "spam-cps-cube": {
+      "type": "int",
+      "name": "cube cps",
+      "description": "clicks per second (from 50 up it can lag) in cube",
+      "default": 30,
+      "min": 2,
+      "max": 200
+    },
+    "spam-mode-ship": {
+      "type": "bool",
+      "name": "ship spam",
+      "description": "let spam assist help in ship",
+      "default": true
+    },
+    "spam-cps-ship": {
+      "type": "int",
+      "name": "ship cps",
+      "description": "clicks per second (from 50 up it can lag) in ship",
+      "default": 20,
+      "min": 2,
+      "max": 200
+    },
+    "spam-mode-ball": {
+      "type": "bool",
+      "name": "ball spam",
+      "description": "let spam assist help in ball",
+      "default": true
+    },
+    "spam-cps-ball": {
+      "type": "int",
+      "name": "ball cps",
+      "description": "clicks per second (from 50 up it can lag) in ball",
+      "default": 30,
+      "min": 2,
+      "max": 200
+    },
+    "spam-mode-ufo": {
+      "type": "bool",
+      "name": "ufo spam",
+      "description": "let spam assist help in ufo",
+      "default": true
+    },
+    "spam-cps-ufo": {
+      "type": "int",
+      "name": "ufo cps",
+      "description": "clicks per second (from 50 up it can lag) in ufo",
+      "default": 24,
+      "min": 2,
+      "max": 200
+    },
+    "spam-mode-wave": {
+      "type": "bool",
+      "name": "wave spam",
+      "description": "let spam assist help in wave",
+      "default": true
+    },
+    "spam-cps-wave": {
+      "type": "int",
+      "name": "wave cps",
+      "description": "clicks per second (from 50 up it can lag) in wave",
+      "default": 15,
+      "min": 2,
+      "max": 200
+    },
+    "spam-mode-robot": {
+      "type": "bool",
+      "name": "robot spam",
+      "description": "let spam assist help in robot",
+      "default": true
+    },
+    "spam-cps-robot": {
+      "type": "int",
+      "name": "robot cps",
+      "description": "clicks per second (from 50 up it can lag) in robot",
+      "default": 30,
+      "min": 2,
+      "max": 200
+    },
+    "spam-mode-spider": {
+      "type": "bool",
+      "name": "spider spam",
+      "description": "let spam assist help in spider",
+      "default": true
+    },
+    "spam-cps-spider": {
+      "type": "int",
+      "name": "spider cps",
+      "description": "clicks per second (from 50 up it can lag) in spider",
+      "default": 30,
+      "min": 2,
+      "max": 200
+    },
+    "spam-mode-swing": {
+      "type": "bool",
+      "name": "swing spam",
+      "description": "let spam assist help in swing",
+      "default": true
+    },
+    "spam-cps-swing": {
+      "type": "int",
+      "name": "swing cps",
+      "description": "clicks per second (from 50 up it can lag) in swing",
+      "default": 30,
+      "min": 2,
+      "max": 200
+    },
+    "updates-title": {
+      "type": "title",
+      "name": "updates",
+      "description": "automatic update popup"
+    },
+    "update-check": {
+      "type": "bool",
+      "name": "check for updates",
+      "description": "when the game reaches the main menu, ask github if a newer version is out and show the update popup with its changelog. the popup has later, skip and update buttons. turn this off to never check. turning it off and on again forgets a skipped version",
+      "default": true
+    },
+    "ui-title": {
+      "type": "title",
+      "name": "ui customization",
+      "description": "customize the control panel appearance"
+    },
+    "ui-language": {
+      "type": "string",
+      "name": "language / idioma",
+      "description": "language of the control panel. you can also switch it with the EN / ES button inside the panel. / idioma del panel. tambien se cambia con el boton EN / ES dentro del panel",
+      "default": "en",
+      "one-of": [
+        "en",
+        "es"
+      ]
+    },
+    "ui-sounds": {
+      "type": "bool",
+      "name": "interface sounds / sonidos de interfaz",
+      "description": "play a short sound when you press buttons, switch tabs or open the panel. / reproduce un sonido corto al pulsar botones, cambiar de pestana o abrir el panel",
+      "default": true
+    },
+    "ui-sounds-volume": {
+      "type": "float",
+      "name": "interface sounds volume / volumen de sonidos",
+      "description": "volume of the interface sounds. / volumen de los sonidos de interfaz",
+      "default": 0.7,
+      "min": 0.05,
+      "max": 1.0,
+      "step": 0.05
+    },
+    "ui-primary-color": {
+      "type": "color",
+      "name": "primary color",
+      "description": "primary gradient color for the panel",
+      "default": "#E5232B"
+    },
+    "ui-secondary-color": {
+      "type": "color",
+      "name": "secondary color",
+      "description": "secondary gradient color for the panel",
+      "default": "#FF8A80"
+    },
+    "ui-surface-color": {
+      "type": "color",
+      "name": "surface color",
+      "description": "background color of the panel card",
+      "default": "#170C0D"
+    },
+    "ui-text-color": {
+      "type": "color",
+      "name": "text color",
+      "description": "color used for all panel text",
+      "default": "#F7E6E6"
+    },
+    "ui-panel-position": {
+      "type": "string",
+      "name": "panel position",
+      "description": "center is the classic panel. left and right open a half screen side panel with its own look and slide in animation",
+      "default": "center",
+      "one-of": [
+        "left",
+        "center",
+        "right"
+      ]
+    },
+    "ui-glow": {
+      "type": "bool",
+      "name": "glow",
+      "description": "draw a soft accent glow behind the panel",
+      "default": true
+    },
+    "ui-glass": {
+      "type": "bool",
+      "name": "glass look",
+      "description": "frosted glass surfaces instead of the flat classic panel (switch it live from the style cell in the settings tab)",
+      "default": true
+    },
+    "ui-panel-scale": {
+      "type": "float",
+      "name": "panel scale",
+      "description": "adjust the overall size of the control panel",
+      "default": 1.0,
+      "min": 0.4,
+      "max": 1.4,
+      "step": 0.05
+    },
+    "ui-font-scale": {
+      "type": "float",
+      "name": "font scale",
+      "description": "adjust the text size in the control panel",
+      "default": 1.2,
+      "min": 0.8,
+      "max": 2.0,
+      "step": 0.05
+    },
+    "mini-mode": {
+      "type": "bool",
+      "name": "minimized panel",
+      "description": "show a small floating panel with every stage, quick toggles and settings. drag it anywhere, resize it by dragging the corner grip or pinching, and tap the gear to change style, color, size and opacity. you can also switch to it with the mini button in the control panel",
+      "default": false
+    },
+    "mini-opacity": {
+      "type": "float",
+      "name": "minimized panel opacity",
+      "description": "how see-through the minimized panel is",
+      "default": 1.0,
+      "min": 0.3,
+      "max": 1.0,
+      "step": 0.05
+    },
+    "performance-title": {
+      "type": "title",
+      "name": "performance",
+      "description": "options for low end devices"
+    },
+    "potato-mode": {
+      "type": "bool",
+      "name": "potato mode",
+      "description": "for low end devices. turns off glass, glow and the floating button glass, refreshes the panel less often and caps the prediction time budget so the game keeps its frame rate. your saved glass and glow choices are kept and come back when you turn it off",
+      "default": false
+    },
+    "perf-protection": {
+      "type": "bool",
+      "name": "performance protection",
+      "description": "if the game drops frames while the assist is searching, the prediction time budget is lowered for a moment so the game stays smooth. it comes back by itself when the frames recover. off by default, turn it on to lower the search budget when the game drops frames",
+      "default": false
+    },
+    "sound-title": {
+      "type": "title",
+      "name": "click sound",
+      "description": "plays a click on the exact tick the click is really delivered, so it stays in sync with the predicted delay"
+    },
+    "click-sound-enabled": {
+      "type": "bool",
+      "name": "click sound",
+      "description": "play a click sound when your click is delivered to the game",
+      "default": false
+    },
+    "click-sound-volume": {
+      "type": "float",
+      "name": "click sound volume",
+      "description": "volume of the click sound, from 0% to 200%. it is independent from the geometry dash sfx volume. above 100% the sound gets louder and more saturated",
+      "default": 0.8,
+      "min": 0.0,
+      "max": 2.0,
+      "step": 0.05
+    },
+    "click-sound-release": {
+      "type": "bool",
+      "name": "release sound",
+      "description": "also play a sound when the click is released, on the same tick the release is really delivered",
+      "default": true
+    },
+    "fps-title": {
+      "type": "title",
+      "name": "fps",
+      "description": "lower the render resolution to gain fps. the same options live in the fps tab of the panel"
+    },
+    "fps-resolution": {
+      "type": "int",
+      "name": "resolution",
+      "description": "percent of the screen resolution the game is rendered at. 100 is normal, lower is faster",
+      "default": 100,
+      "min": 20,
+      "max": 100,
+      "control": {
+        "slider": true,
+        "arrows": true,
+        "input": true,
+        "arrow-step": 5,
+        "big-arrows": true,
+        "big-arrow-step": 20
+      }
+    },
+    "fps-filter": {
+      "type": "string",
+      "name": "render mode",
+      "description": "blurry smooths the low resolution image, pixelated keeps hard pixels, mixed blends both",
+      "default": "blurry",
+      "one-of": [
+        "blurry",
+        "pixelated",
+        "mixed"
+      ]
+    },
+    "fps-msaa": {
+      "type": "bool",
+      "name": "msaa 4x",
+      "description": "render with 4x multisampling to smooth edges",
+      "default": false,
+      "platforms": [
+        "win"
+      ]
+    },
+    "simple-title": {
+      "type": "title",
+      "name": "simple mode",
+      "description": "removes what is not needed to gain fps. every option can be turned on or off on its own. the same options live in the simple mode page of the fps tab"
+    },
+    "simple-mode": {
+      "type": "bool",
+      "name": "simple mode",
+      "description": "master switch. when on, every option below that is enabled is applied while you play a level",
+      "default": false
+    },
+    "simple-particles-player": {
+      "type": "bool",
+      "name": "remove player particles",
+      "description": "hides the particles that come out of your icon: ground dust, ship and ufo fire, click bursts. they stay hidden while this is on",
+      "default": true
+    },
+    "simple-particles-effects": {
+      "type": "bool",
+      "name": "remove effect particles",
+      "description": "hides the particles of portals, pads, orbs, triggers and bursts that are not next to your icon",
+      "default": true
+    },
+    "simple-particles-level": {
+      "type": "bool",
+      "name": "remove level particles",
+      "description": "hides the decoration particles placed inside the level. they come back when you restart the level after turning this off",
+      "default": true
+    },
+    "simple-trail-icon": {
+      "type": "bool",
+      "name": "remove icon trail",
+      "description": "hides the trail that follows your icon. the wave trail is not touched by this option",
+      "default": true
+    },
+    "simple-trail-fade": {
+      "type": "bool",
+      "name": "remove fade trail",
+      "description": "skips the trail that fades out behind your icon when it changes mode or dies",
+      "default": true
+    },
+    "simple-wave": {
+      "type": "bool",
+      "name": "hide wave trail",
+      "description": "the wave trail is very useful, so it stays visible by default. turn this on to hide it too",
+      "default": false
+    },
+    "simple-rings": {
+      "type": "bool",
+      "name": "remove ring effects",
+      "description": "skips the rings and circles drawn on portals, pads and mode changes",
+      "default": true
+    },
+    "simple-impacts": {
+      "type": "bool",
+      "name": "remove impact effects",
+      "description": "skips bump effects and the spider dash streak",
+      "default": true
+    },
+    "simple-spawn": {
+      "type": "bool",
+      "name": "remove spawn effect",
+      "description": "skips the effect drawn when you spawn or respawn",
+      "default": true
+    },
+    "simple-culling": {
+      "type": "bool",
+      "name": "better culling",
+      "description": "does not draw particles that are far outside the screen, so only what you can see is rendered",
+      "default": true
+    },
+    "simple-particles-coin": {
+      "type": "bool",
+      "name": "remove coin particles",
+      "description": "hides coin collect particles",
+      "default": true
+    },
+    "simple-particles-star": {
+      "type": "bool",
+      "name": "remove star particles",
+      "description": "hides star collect particles",
+      "default": true
+    },
+    "simple-particles-portal": {
+      "type": "bool",
+      "name": "remove portal particles",
+      "description": "hides portal activation particles",
+      "default": true
+    },
+    "simple-particles-pad": {
+      "type": "bool",
+      "name": "remove pad particles",
+      "description": "hides jump pad and jump ring particles",
+      "default": true
+    },
+    "simple-particles-orb": {
+      "type": "bool",
+      "name": "remove orb particles",
+      "description": "hides orb trigger particles",
+      "default": true
+    },
+    "simple-particles-death": {
+      "type": "bool",
+      "name": "remove death particles",
+      "description": "hides death explosion particles",
+      "default": true
+    },
+    "simple-particles-checkpoint": {
+      "type": "bool",
+      "name": "remove checkpoint particles",
+      "description": "hides checkpoint activation particles",
+      "default": true
+    },
+    "simple-particles-complete": {
+      "type": "bool",
+      "name": "remove complete particles",
+      "description": "hides level complete particles",
+      "default": true
+    },
+    "simple-grid": {
+      "type": "bool",
+      "name": "remove grid lines",
+      "description": "hides the grid lines in the editor and practice mode",
+      "default": false
+    },
+    "simple-border": {
+      "type": "bool",
+      "name": "remove border",
+      "description": "hides the level border frame",
+      "default": false
+    },
+    "extrap-title": {
+      "type": "title",
+      "name": "frame extrapolation",
+      "description": "skips drawing some frames and shows the last frame moved with the camera instead, so the game reaches a higher frame rate in heavy levels. the same options live in the boost page of the fps tab"
+    },
+    "fps-extrap": {
+      "type": "bool",
+      "name": "frame extrapolation",
+      "description": "master switch. the game logic keeps running every frame, only the drawing of some frames is replaced by the previous frame moved with the camera",
+      "default": false
+    },
+    "fps-extrap-ratio": {
+      "type": "int",
+      "name": "frames per real frame",
+      "description": "one real frame is drawn and the next ones are extrapolated. 2 doubles the drawing speed at most, 4 quadruples it. higher also means more visible ghosting",
+      "default": 2,
+      "min": 2,
+      "max": 4,
+      "control": {
+        "slider": true,
+        "arrows": true,
+        "input": true,
+        "arrow-step": 1
+      }
+    },
+    "fps-extrap-auto": {
+      "type": "bool",
+      "name": "only when the game is slow",
+      "description": "extrapolate only while real frames take longer than the frame rate limit. when the game is fast it draws every frame normally",
+      "default": true
+    },
+    "turbo-title": {
+      "type": "title",
+      "name": "turbo modules",
+      "description": "extra fps for heavy levels. the same options live in the boost page of the fps tab"
+    },
+    "fps-dynres": {
+      "type": "bool",
+      "name": "dynamic resolution",
+      "description": "lowers the render resolution by itself while the game is below its frame rate limit and raises it back when it recovers. the resolution above is the maximum. it never rebuilds the render target so it does not cause hitches",
+      "default": false
+    },
+    "fps-dynres-floor": {
+      "type": "int",
+      "name": "dynamic resolution floor",
+      "description": "lowest resolution the dynamic resolution may use, in percent of the screen",
+      "default": 50,
+      "min": 30,
+      "max": 90,
+      "control": {
+        "slider": true,
+        "arrows": true,
+        "input": true,
+        "arrow-step": 5,
+        "big-arrows": true,
+        "big-arrow-step": 10
+      }
+    },
+    "turbo-budget": {
+      "type": "bool",
+      "name": "particle budget",
+      "description": "draws at most a fixed number of particle systems per frame and never draws the ones far outside the screen. what stays on screen keeps looking the same",
+      "default": false
+    },
+    "turbo-budget-limit": {
+      "type": "int",
+      "name": "particle budget limit",
+      "description": "how many particle systems may be drawn in one frame",
+      "default": 16,
+      "min": 4,
+      "max": 128,
+      "control": {
+        "slider": true,
+        "arrows": true,
+        "input": true,
+        "arrow-step": 2,
+        "big-arrows": true,
+        "big-arrow-step": 16
+      }
+    },
+    "turbo-lite": {
+      "type": "bool",
+      "name": "auto lite",
+      "description": "when the game stays below its frame rate limit for a moment, hides particles, trails, rings, impacts and spawn effects by itself, and brings them back when the game is smooth again. the wave trail is never touched",
+      "default": false
+    },
+    "turbo-thin": {
+      "type": "bool",
+      "name": "particle density",
+      "description": "lowers how many particles every particle system emits, so effects stay but cost less. the slider below sets the percent that is kept. big gain on phones",
+      "default": false
+    },
+    "turbo-thin-percent": {
+      "type": "int",
+      "name": "particle density percent",
+      "description": "percent of the particles kept when particle density is on. lower is faster",
+      "default": 60,
+      "min": 10,
+      "max": 100,
+      "control": {
+        "slider": true,
+        "arrows": true,
+        "input": true,
+        "arrow-step": 5,
+        "big-arrows": true,
+        "big-arrow-step": 20
+      }
+    },
+    "turbo-freeze": {
+      "type": "bool",
+      "name": "offscreen freeze",
+      "description": "particle systems that are far outside the screen are not drawn and stop updating until they come back near. cuts cpu and gpu work in busy levels",
+      "default": false
+    },
+    "turbo-freeze-margin": {
+      "type": "int",
+      "name": "offscreen freeze distance",
+      "description": "how far outside the screen, in game units, a particle system must be to freeze. lower freezes sooner",
+      "default": 300,
+      "min": 100,
+      "max": 800,
+      "control": {
+        "slider": true,
+        "arrows": true,
+        "input": true,
+        "arrow-step": 25,
+        "big-arrows": true,
+        "big-arrow-step": 100
+      }
+    },
+    "turbo-clean": {
+      "type": "bool",
+      "name": "texture cleaner",
+      "description": "a few seconds after a level starts, frees textures that nothing uses anymore. less memory and fewer stutters, mostly on phones",
+      "default": false
+    },
+    "turbo-clean-delay": {
+      "type": "int",
+      "name": "texture cleaner delay",
+      "description": "seconds to wait after the level starts before cleaning",
+      "default": 4,
+      "min": 1,
+      "max": 30,
+      "control": {
+        "slider": true,
+        "arrows": true,
+        "input": true,
+        "arrow-step": 1,
+        "big-arrows": true,
+        "big-arrow-step": 5
+      }
+    },
+    "turbo-tex16": {
+      "type": "bool",
+      "name": "16 bit textures",
+      "description": "loads the game textures in 16 bit color instead of 32 bit. half the texture memory and bandwidth, the biggest gain on weak phones. takes effect after restarting the game",
+      "default": false
+    },
+    "turbo-cool": {
+      "type": "bool",
+      "name": "cool mode",
+      "description": "limits the frame rate in menus, pause and the level complete screen so the phone stays cool and does not throttle when you play",
+      "default": false
+    },
+    "turbo-cool-fps": {
+      "type": "int",
+      "name": "cool mode fps",
+      "description": "frame rate used in menus and pause while cool mode is on",
+      "default": 30,
+      "min": 15,
+      "max": 60,
+      "control": {
+        "slider": true,
+        "arrows": true,
+        "input": true,
+        "arrow-step": 5,
+        "big-arrows": false
+      }
+    },
+    "turbo-buffer16": {
+      "type": "bool",
+      "name": "light buffer",
+      "description": "draws the reduced resolution frame into a 16 bit color buffer and turns off dithering. less memory bandwidth per frame on phones. the buffer part works while the resolution is below 100%, dynamic resolution or extrapolation is on, and not with msaa",
+      "default": false
+    },
+    "turbo-noglow": {
+      "type": "bool",
+      "name": "no glow",
+      "description": "disables the glow effect on portals, pads, orbs and the player. major fps gain on low end devices",
+      "default": false
+    },
+    "turbo-noground": {
+      "type": "bool",
+      "name": "no ground",
+      "description": "hides the ground layer (floor) in levels. big fps gain on heavy levels",
+      "default": false
+    },
+    "turbo-nomiddleground": {
+      "type": "bool",
+      "name": "no middleground",
+      "description": "hides the middleground layer (decorations behind the player). big fps gain on heavy levels",
+      "default": false
+    },
+    "turbo-nodeathfx": {
+      "type": "bool",
+      "name": "no death effect",
+      "description": "disables the death explosion and flash effect. reduces lag spikes on death",
+      "default": false
+    },
+    "turbo-noshake": {
+      "type": "bool",
+      "name": "no screen shake",
+      "description": "disables screen shake from triggers and impacts. reduces micro stutters",
+      "default": false
+    },
+    "turbo-nomenuparticles": {
+      "type": "bool",
+      "name": "no menu particles",
+      "description": "disables particles in menus (main menu, level select, etc). keeps menus smooth",
+      "default": false
+    },
+    "turbo-nobg": {
+      "type": "bool",
+      "name": "no background",
+      "description": "hides the level background layer. huge fps gain on very heavy levels",
+      "default": false
+    },
+    "turbo-lowresbg": {
+      "type": "bool",
+      "name": "low res background",
+      "description": "renders the background at quarter resolution. keeps parallax but saves fill rate",
+      "default": false
+    },
+    "turbo-noparticles": {
+      "type": "bool",
+      "name": "no particles at all",
+      "description": "completely disables all particle systems in levels. maximum fps for potato devices",
+      "default": false
+    },
+    "turbo-notrails": {
+      "type": "bool",
+      "name": "no trails at all",
+      "description": "completely disables all motion trails (player, wave, etc). maximum fps for potato devices",
+      "default": false
+    },
+    "turbo-noshadows": {
+      "type": "bool",
+      "name": "no shadows",
+      "description": "disables all shadow rendering in levels. major fps boost on low-end devices",
+      "default": false
+    },
+    "turbo-nopostprocessing": {
+      "type": "bool",
+      "name": "no post processing",
+      "description": "disables post-processing effects (color grading, vignette, etc). saves gpu time",
+      "default": false
+    },
+    "turbo-nobloom": {
+      "type": "bool",
+      "name": "no bloom",
+      "description": "disables bloom/glow effects. reduces gpu load significantly",
+      "default": false
+    },
+    "turbo-nolensflare": {
+      "type": "bool",
+      "name": "no lens flare",
+      "description": "disables lens flare effects. saves gpu bandwidth",
+      "default": false
+    },
+    "turbo-nomotionblur": {
+      "type": "bool",
+      "name": "no motion blur",
+      "description": "disables motion blur. reduces fragment shader complexity",
+      "default": false
+    },
+    "turbo-noambientocclusion": {
+      "type": "bool",
+      "name": "no ambient occlusion",
+      "description": "disables ambient occlusion. saves gpu compute",
+      "default": false
+    },
+    "turbo-noreflections": {
+      "type": "bool",
+      "name": "no reflections",
+      "description": "disables screen-space reflections. major gpu savings",
+      "default": false
+    },
+    "turbo-nowatereffects": {
+      "type": "bool",
+      "name": "no water effects",
+      "description": "disables water rendering and effects. saves gpu on water levels",
+      "default": false
+    },
+    "turbo-nofog": {
+      "type": "bool",
+      "name": "no fog",
+      "description": "disables fog rendering. reduces overdraw",
+      "default": false
+    },
+    "turbo-noclouds": {
+      "type": "bool",
+      "name": "no clouds",
+      "description": "disables cloud rendering. saves gpu on levels with sky",
+      "default": false
+    },
+    "lift-title": {
+      "type": "title",
+      "name": "lift",
+      "description": "extra fps features that trim wasted work without changing how the level plays"
+    },
+    "lift-hud": {
+      "type": "bool",
+      "name": "hud stride",
+      "description": "refreshes the progress bar and percent only every few frames instead of every frame",
+      "default": true
+    },
+    "lift-particles": {
+      "type": "bool",
+      "name": "particle stride",
+      "description": "when the game runs behind, particle systems simulate every other frame with the full elapsed time so they look the same for half the cpu",
+      "default": true
+    },
+    "lift-streak": {
+      "type": "bool",
+      "name": "trail stride",
+      "description": "when the game runs behind, motion trails update every other frame with the full elapsed time",
+      "default": true
+    },
+    "lift-sprite": {
+      "type": "bool",
+      "name": "skip invisible sprites",
+      "description": "does not draw sprites that are fully transparent inside a level",
+      "default": true
+    },
+    "lift-label": {
+      "type": "bool",
+      "name": "label cache",
+      "description": "ignores text updates that set the same text again so the label is not rebuilt every frame",
+      "default": true
+    },
+    "fast-switch-title": {
+      "type": "title",
+      "name": "fast start pos switch",
+      "description": "removes the freeze when you switch start positions or reset a level"
+    },
+    "fast-switch": {
+      "type": "bool",
+      "name": "fast switch",
+      "description": "for a short moment after a reset the mod defers particles, cleanup and performance sampling so the switch loads as fast as possible. it may look like it loads, that is expected",
+      "default": true
+    },
+    "fast-switch-frames": {
+      "type": "int",
+      "name": "fast switch length",
+      "description": "how many frames the fast switch window lasts. raise it on slow devices",
+      "default": 40,
+      "min": 10,
+      "max": 200,
+      "control": {
+        "slider": true,
+        "arrows": true,
+        "input": true,
+        "arrow-step": 5,
+        "big-arrows": true,
+        "big-arrow-step": 20
+      }
+    },
+    "click-sound": {
+      "type": "int",
+      "name": "click sound choice",
+      "description": "which click sound plays on any device (1-40 pc style, 41-80 touch style, 81 randomly picks from fifteen click variations cut exactly at the click). also picked from the sounds button in the panel",
+      "default": 81,
+      "min": 1,
+      "max": 81
+    },
+    "mobile-title": {
+      "type": "title",
+      "name": "mobile",
+      "description": "android and ios options",
+      "platforms": [
+        "android",
+        "ios"
+      ]
+    },
+    "mobile-floating-button": {
+      "type": "bool",
+      "name": "floating af button",
+      "description": "show the draggable af button on screen as the only af button. when it is on, the pause menu button and the button in all modes are not created",
+      "default": true,
+      "platforms": [
+        "android",
+        "ios"
+      ]
+    },
+    "mobile-launcher-glass": {
+      "type": "bool",
+      "name": "glass floating button",
+      "description": "draw the floating af button as a see-through frosted glass disc. long press the button to flip it on the fly",
+      "default": true,
+      "platforms": [
+        "android",
+        "ios"
+      ]
+    },
+    "mobile-hide-pause-button": {
+      "type": "bool",
+      "name": "hide pause button",
+      "description": "hide every af button (floating button, button in all modes and pause menu button) visually while keeping its touch area active",
+      "default": false,
+      "platforms": [
+        "android",
+        "ios"
+      ]
+    },
+    "mobile-button-all-modes": {
+      "type": "bool",
+      "name": "button in all modes",
+      "description": "show the small draggable af button in menus and levels too, not only in the pause menu. drag it to place it, tap it to open the panel",
+      "default": false,
+      "platforms": [
+        "android",
+        "ios"
+      ]
+    },
+    "mobile-launcher-opacity": {
+      "type": "float",
+      "name": "floating button opacity",
+      "description": "how see-through the floating af button is",
+      "default": 1.0,
+      "min": 0.1,
+      "max": 1.0,
+      "step": 0.05,
+      "platforms": [
+        "android",
+        "ios"
+      ]
+    },
+    "mobile-launcher-size": {
+      "type": "float",
+      "name": "floating button size",
+      "description": "size of the floating af button",
+      "default": 1.0,
+      "min": 0.5,
+      "max": 2.0,
+      "step": 0.05,
+      "platforms": [
+        "android",
+        "ios"
+      ]
+    },
+    "mobile-launcher-glow": {
+      "type": "bool",
+      "name": "floating button glow",
+      "description": "soft glow behind the logo when the glass look is off",
+      "default": true,
+      "platforms": [
+        "android",
+        "ios"
+      ]
+    },
+    "mobile-launcher-custom-color": {
+      "type": "bool",
+      "name": "custom button color",
+      "description": "use the color below for the floating button instead of the theme accent",
+      "default": false,
+      "platforms": [
+        "android",
+        "ios"
+      ]
+    },
+    "mobile-launcher-color": {
+      "type": "color",
+      "name": "floating button color",
+      "description": "color of the floating af button when custom button color is on",
+      "default": "#E5232B",
+      "platforms": [
+        "android",
+        "ios"
+      ]
+    },
+    "mobile-long-phone-mode": {
+      "type": "bool",
+      "name": "long phone mode",
+      "description": "lets the floating af button and the pause menu button go flush against every screen edge, ignoring the notch and rounded corner safe area. reopen the panel or the pause menu to apply",
+      "default": false,
+      "platforms": [
+        "android",
+        "ios"
+      ]
+    }
+  }
+}
