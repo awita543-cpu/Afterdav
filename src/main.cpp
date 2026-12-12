@@ -6577,6 +6577,8 @@ finally {
         float m_deckScaleY = 1.f;
         CCPoint m_deckTarget;
         CCSprite* m_blurBg = nullptr;
+        CCDrawNode* m_pcCard = nullptr;
+        void animateCard(bool show);
         void refreshBlurBg(bool fadeIn);
         float m_launcherScale = 1.f;
         bool m_isOpen = false;
@@ -9160,7 +9162,17 @@ finally {
         auto const alignment = panelPosition();
         bool const sideStyle = alignment == "left" || alignment == "right";
         float const halfWidth = safeArea.size.width * 0.5f;
-        if (sideStyle) {
+        constexpr float PC_MARGIN = 16.f;
+        constexpr float PC_PAD = 10.f;
+        bool const pcCard = pcLayoutOn();
+        if (pcCard) {
+            float const availWidth = safeArea.size.width * 0.56f - (PC_MARGIN + PC_PAD) * 2.f;
+            float const availHeight = safeArea.size.height - (PC_MARGIN + PC_PAD) * 2.f;
+            float const cardFit = std::min(availWidth / DECK_WIDTH, availHeight / DECK_VIEW_HEIGHT);
+            m_deckScale = std::max(cardFit * getUIPanelScale(), 0.15f);
+            m_deckScale = std::min(m_deckScale, std::min(availWidth / DECK_WIDTH, availHeight / DECK_VIEW_HEIGHT) * 1.4f);
+        }
+        else if (sideStyle) {
             float const sideFit = std::min(0.98f * (halfWidth - 14.f) / DECK_WIDTH, fitScale);
             m_deckScale = std::min(std::max(sideFit * getUIPanelScale(), 0.15f), fitScale);
         }
@@ -9183,7 +9195,10 @@ finally {
         }
         m_sideStyle = alignment;
         float deckX = safeArea.getMidX();
-        if (alignment == "left") {
+        if (pcCard) {
+            deckX = safeArea.getMinX() + PC_MARGIN + PC_PAD + DECK_WIDTH * m_deckScale * 0.5f;
+        }
+        else if (alignment == "left") {
             deckX = safeArea.getMinX() + halfWidth * 0.5f;
         }
         else if (alignment == "right") {
@@ -9239,10 +9254,11 @@ finally {
             return;
         }
         auto const winSize = CCDirector::get()->getWinSize();
-        auto const size = texture->getContentSize();
-        if (size.width < 1.f || size.height < 1.f) {
-            return;
+        if (m_blurBg && m_blurBg->getTexture() != texture) {
+            m_blurBg->removeFromParentAndCleanup(true);
+            m_blurBg = nullptr;
         }
+        bool created = false;
         if (!m_blurBg) {
             m_blurBg = CCSprite::createWithTexture(texture);
             if (!m_blurBg) {
@@ -9251,25 +9267,85 @@ finally {
             m_blurBg->setAnchorPoint(CCPoint(0.f, 0.f));
             m_blurBg->setPosition(CCPoint(0.f, 0.f));
             m_blurBg->setFlipY(true);
-            m_blurBg->setOpacity(0);
+            m_blurBg->setOpacity(fadeIn ? 0 : 255);
             addChild(m_blurBg, -1);
+            created = true;
         }
-        else if (m_blurBg->getTexture() != texture) {
-            m_blurBg->setTexture(texture);
-            m_blurBg->setTextureRect(CCRect(0.f, 0.f, size.width, size.height));
+        auto const size = m_blurBg->getContentSize();
+        if (size.width < 1.f || size.height < 1.f) {
+            return;
         }
         m_blurBg->setScaleX(winSize.width / size.width);
         m_blurBg->setScaleY(winSize.height / size.height);
         bool const wasHidden = !m_blurBg->isVisible();
         m_blurBg->setVisible(true);
-        if (fadeIn || wasHidden) {
+        if (!created && (fadeIn || wasHidden)) {
             m_blurBg->stopAllActions();
             m_blurBg->setOpacity(0);
             m_blurBg->runAction(CCEaseOut::create(CCFadeTo::create(animTime(0.32f), 255), 2.f));
         }
+        else if (created && fadeIn) {
+            m_blurBg->runAction(CCEaseOut::create(CCFadeTo::create(animTime(0.32f), 255), 2.f));
+        }
+    }
+
+    void AfterdavOverlay::animateCard(bool show) {
+        constexpr float PAD = 10.f;
+        float const width = DECK_WIDTH * m_deckScale + PAD * 2.f;
+        float const height = DECK_VIEW_HEIGHT * m_deckScale + PAD * 2.f;
+        CCPoint const target(m_deckTarget.x - width * 0.5f, m_safeArea.getMidY() - height * 0.5f);
+        float const slide = 52.f * m_deckScale;
+        if (!m_pcCard) {
+            m_pcCard = makeDrawNode();
+            if (!m_pcCard) {
+                return;
+            }
+            m_pcCard->setVisible(false);
+            addChild(m_pcCard, 0);
+        }
+        m_pcCard->stopAllActions();
+        if (!show) {
+            if (!m_pcCard->isVisible()) {
+                return;
+            }
+            m_pcCard->runAction(CCSequence::create(
+                CCEaseIn::create(CCMoveBy::create(animTime(0.16f), CCPoint(-24.f * m_deckScale, 0.f)), 1.6f),
+                CallFuncExt::create([this] {
+                    if (m_pcCard) {
+                        m_pcCard->setVisible(false);
+                    }
+                }),
+                nullptr
+            ));
+            return;
+        }
+        m_pcCard->clear();
+        ccColor4F const none = { 0.f, 0.f, 0.f, 0.f };
+        for (int ring = 4; ring >= 1; --ring) {
+            float const spread = 3.f * static_cast<float>(ring);
+            drawCurvedRectFlat(m_pcCard, CCRect(-spread, -spread - 2.f, width + spread * 2.f, height + spread * 2.f), 12.f + spread, color4(0, 0, 0, 20), none, 0.f);
+        }
+        auto const surface = getUISurfaceColor();
+        drawCurvedRectFlat(m_pcCard, CCRect(0.f, 0.f, width, height), 12.f, color4(surface, bgBlurOn() ? 214 : 238), color4(accentColor(), 120), 1.f);
+        m_pcCard->setVisible(true);
+        m_pcCard->setPosition(target + CCPoint(-slide, 0.f));
+        m_pcCard->runAction(CCEaseExponentialOut::create(CCMoveTo::create(animTime(0.42f), target)));
     }
 
     void AfterdavOverlay::animateSide(bool show) {
+        if (pcLayoutOn()) {
+            if (m_sideBack) {
+                m_sideBack->setVisible(false);
+            }
+            if (m_sideEdge) {
+                m_sideEdge->setVisible(false);
+            }
+            animateCard(show);
+            return;
+        }
+        if (m_pcCard) {
+            m_pcCard->setVisible(false);
+        }
         auto const winSize = CCDirector::get()->getWinSize();
         auto const alignment = panelPosition();
         bool const left = alignment == "left";
@@ -12341,7 +12417,7 @@ finally {
         FLAlertLayer::create(
             tr2("help", "ayuda").c_str(),
             tr2(
-                "AfterDav v4.3.6\n\n"
+                "AfterDav v4.3.7\n\n"
                 "F6 - cycle stages\n"
                 "F9 - open panel\n"
                 "F7 - toggle spam\n\n"
@@ -12354,9 +12430,10 @@ finally {
                 "Click sounds: 81 choices (40 PC + 40 Touch + Random)\n"
                 "Spam CPS: 2-200 per mode\n"
                 "Wave assist: scales 0-380 ticks\n\n"
-                "9 Turbo modules: No Glow, Ground, Middleground, Death FX,\n"
-                "Shake, Menu Particles, Background, No Particles, No Trails",
-                "AfterDav v4.3.6\n\n"
+                "14 Boost modules: No Glow, Ground, Middleground, Death FX,\n"
+                "Shake, Menu Particles, Background, No Particles, No Trails,\n"
+                "Shine, Orb Rings, Spider Dash, Wave Trail, Progress Bar",
+                "AfterDav v4.3.7\n\n"
                 "F6 - cambiar etapa\n"
                 "F9 - abrir panel\n"
                 "F7 - alternar spam\n\n"
@@ -12369,8 +12446,9 @@ finally {
                 "Sonidos de clic: 81 opciones (40 PC + 40 Touch + Aleatorio)\n"
                 "Spam CPS: 2-200 por modo\n"
                 "Asistencia wave: escala 0-380 ticks\n\n"
-                "9 módulos Turbo: Sin Brillo, Suelo, Intermedio, Muerte FX,\n"
-                "Temblor, Partículas Menú, Fondo, Sin Partículas, Sin Estelas"
+                "14 módulos Boost: Sin Brillo, Suelo, Intermedio, Muerte FX,\n"
+                "Temblor, Partículas Menú, Fondo, Sin Partículas, Sin Estelas,\n"
+                "Destellos, Anillos, Rastro Araña, Estela Onda, Barra Progreso"
             ).c_str(),
             "OK"
         )->show();
@@ -12451,6 +12529,15 @@ finally {
     bool AfterdavOverlay::handleScrollWheel(float y) {
         if (!m_isOpen || !m_deck || m_tutorialStep >= 0 || m_creditsLayer || m_soundLayer) {
             return false;
+        }
+        if (auto* scene = CCDirector::get()->getRunningScene()) {
+            if (auto* children = scene->getChildren()) {
+                for (auto* child : CCArrayExt<CCNode*>(children)) {
+                    if (child && child->isVisible() && typeinfo_cast<FLAlertLayer*>(child)) {
+                        return false;
+                    }
+                }
+            }
         }
         if (m_prefsLayer) {
             if (y == 0.f || !m_prefCapture.empty()) {
