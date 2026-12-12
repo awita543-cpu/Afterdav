@@ -1,3 +1,11 @@
+# 4.2.9
+
+- New: Unlock FPS (beta), in FPS > Boost. Android only. Raises the game frame limit and turns vsync off so frames are rendered past the screen refresh rate when the device allows it. The screen still displays at most its refresh rate, and some phones keep the limit anyway. Uses more battery and heat.
+- Change: Performance modules keep using the original frame rate target while Unlock FPS is on.
+- Change: Cool mode still limits menus and pause while Unlock FPS is on.
+- Change: The Boost page rows are more compact to fit the new switch.
+- Build: Version bumped to 4.2.9.
+
 # 4.2.8
 
 - New: FPS HUD. Shrink mini mode to 70% or less and it turns into a movable card with live FPS, frame time, min, max, average, 1% low, drop counter, verdict, resolution, temperature and a color graph. Tap it to go back to mini mode. Stats reset when entering or leaving a level.
