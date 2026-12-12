@@ -1,3 +1,10 @@
+# 4.2.1
+
+- Fix: compilation errors on Android (ButtonSprite langBtn cast, loc() table merge, tutorial lambda arity)
+- Fix: UI language cycle EN → ES → RU working correctly in panel and versions page
+- Fix: orb buffer warning shows EN/ES/RU texts
+- Build: Version bumped to 4.2.1
+
 # 4.2.0
 
 - New: 20 new PC click sounds (afterflow-pc-21 through afterflow-pc-40) and 20 new touch click sounds (afterflow-touch-21 through afterflow-touch-40), each with press/release/hot variants.

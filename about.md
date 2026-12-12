@@ -6,6 +6,12 @@ a predictive input cheat that fixes your early clicks and makes them accurate.
 
 built for **geometry dash 2.2** (gd 2.2091, geode 6.0.0) on windows, macos, android and ios. **f6** cycles stages anywhere. **f9** opens a custom in-game control panel with stage controls, a live log, copy log and a terminal shortcut. on mobile, a draggable **AF** button opens the same panel. both desktop keys are geode keybinds, so you can rebind them in mod settings or the keybinds popup.
 
+## v4.2.1
+
+- Fix: Android compilation (ButtonSprite, loc(), tutorial)
+- Fix: EN/ES/RU language cycle in panel and versions
+- Fix: Orb buffer warning with 3 languages
+
 ## v4.2.0
 
 - 40 new click sounds (20 PC + 20 Touch) with press/release/hot variants

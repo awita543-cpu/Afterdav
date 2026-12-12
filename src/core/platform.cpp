@@ -9,7 +9,7 @@ using namespace geode::prelude;
 namespace {
 
 constexpr char const* PROFILE_KEY = "platform-profile";
-constexpr char const* PROFILE_VERSION = "4.2.0";
+constexpr char const* PROFILE_VERSION = "4.2.1";
 
 void setBool(char const* key, bool value) {
     auto* mod = Mod::get();

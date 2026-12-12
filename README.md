@@ -1,6 +1,6 @@
-# DAV MOD 4.2.0
+# DAV MOD 4.2.1
 
-Frame extrapolation, dynamic resolution, particle budget and auto lite: fps modules for heavy levels on every platform. 4.2.0 adds 40 new click sounds, Russian language, spam CPS up to 200, 10 new FPS Turbo modules, wave assist scaled at every tick 0–380, mobile optimizations, and redesigned Versions page.
+Frame extrapolation, dynamic resolution, particle budget and auto lite: fps modules for heavy levels on every platform. 4.2.1 fixes Android compilation, EN/ES/RU language cycle, and orb buffer warning. 4.2.0 adds 40 new click sounds, Russian language, spam CPS up to 200, 10 new FPS Turbo modules, wave assist scaled at every tick 0–380, mobile optimizations, and redesigned Versions page.
 
 # DavMod
 
