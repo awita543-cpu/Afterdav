@@ -306,20 +306,12 @@ namespace {
 
     constexpr char const* ORB_WARNING_HIDDEN = "orb-buffer-warning-hidden";
 
-    void showOrbBufferWarning(bool spanish, bool russian) {
+    void showOrbBufferWarning(bool spanish) {
         std::string body;
         std::string title;
         std::string dontShow;
         std::string langBtn;
-        if (russian) {
-            title = "предупреждение";
-            body = "orb buffer имеет ошибки и не работает в некоторых случаях.\n"
-                   "может пропускать некоторые орбы, клик может прийти поздно и очень длинные окна могут лагать.\n"
-                   "используй на свой страх и риск.";
-            dontShow = "не показывать снова";
-            langBtn = "EN";
-        }
-        else if (spanish) {
+        if (spanish) {
             title = "advertencia";
             body = "el orb buffer tiene bugs y no funciona en algunos casos.\n"
                    "puede fallar con ciertos orbs, el click puede llegar tarde y las ventanas muy largas pueden dar lag.\n"
@@ -352,10 +344,10 @@ namespace {
         }
         auto* caption = ButtonSprite::create(langBtn.c_str(), 36, true, "bigFont.fnt", "GJ_button_01.png", 26.f, 0.6f);
         Ref<FLAlertLayer> alertRef = alert;
-        auto* toggle = CCMenuItemExt::createSpriteExtra(caption, [alertRef, spanish, russian](CCMenuItemSpriteExtra*) {
-            Loader::get()->queueInMainThread([alertRef, spanish, russian] {
+        auto* toggle = CCMenuItemExt::createSpriteExtra(caption, [alertRef, spanish](CCMenuItemSpriteExtra*) {
+            Loader::get()->queueInMainThread([alertRef, spanish] {
                 alertRef->removeFromParentAndCleanup(true);
-                showOrbBufferWarning(!spanish, !russian);
+                showOrbBufferWarning(!spanish);
             });
         });
         auto const worldPoint = background->convertToWorldSpace(ccp(30.f, background->getContentSize().height - 24.f));
@@ -3279,8 +3271,7 @@ finally {
         if (enabled && !Mod::get()->getSavedValue<bool>(ORB_WARNING_HIDDEN, false)) {
             std::string const lang = Mod::get()->getSettingValue<std::string>("ui-language");
             bool const spanish = lang == "es";
-            bool const russian = lang == "ru";
-            Loader::get()->queueInMainThread([spanish, russian] { showOrbBufferWarning(spanish, russian); });
+            Loader::get()->queueInMainThread([spanish] { showOrbBufferWarning(spanish); });
         }
     }
 
