@@ -16,7 +16,7 @@
 
 using namespace geode::prelude;
 
-namespace afterflow::phone {
+namespace afterdav::phone {
 
 namespace {
 
@@ -252,5 +252,5 @@ int temperatureCelsius() {
 }
 
 $on_mod(Loaded) {
-    afterflow::phone::applyTextureFormat();
+    afterdav::phone::applyTextureFormat();
 }

@@ -6,6 +6,16 @@ a predictive input cheat that fixes your early clicks and makes them accurate.
 
 built for **geometry dash 2.2** (gd 2.2091, geode 6.0.0) on windows, macos, android and ios. **f6** cycles stages anywhere. **f9** opens a custom in-game control panel with stage controls, a live log, copy log and a terminal shortcut. on mobile, a draggable **AF** button opens the same panel. both desktop keys are geode keybinds, so you can rebind them in mod settings or the keybinds popup.
 
+## v4.2.7
+
+- Fix: crash when selecting any color (theme list declared 47 entries but only 46 existed)
+- Fix: crash when opening FPS > Simple mode (names for the 10 new options were missing, and the layout only had 3 rows for 5)
+- Fix: "disable terminal completely" now really turns logging off (no terminal, no log file, no live log) and takes effect instantly
+- Fix: color picker no longer overlaps the glow / panel / font / style settings (2 compact rows)
+- Fix: crash when opening the click sounds menu; the 156 missing sound files (21-40) are now included; random pack no longer replaces PC sound 21
+- Rename: every Afterflow reference is now Afterdav (code and resource files)
+- Build: version 4.2.7
+
 ## v4.2.5
 
 - Fix: Language cycling in mini mode and versions page (EN/ES only)
@@ -115,27 +125,27 @@ at 60 fps one frame is 4 ticks so 4 ticks is `1.0f @ 60fps` and 16 ticks is `4.0
 
 the **TERMINAL** button in the control panel opens the after dav log window. the **enable terminal** setting shows or hides that button; it defaults to on. the terminal is not available on mobile.
 
-the game runs as a windows process under proton so it cannot start a linux program directly. after dav writes a live log to `/dev/shm/afterflow-<user>/terminal.log` (where `<user>` is your linux username) and drops a trigger file at `/dev/shm/afterflow-<user>/open-kitty`. `/dev/shm` is memory-backed, so the log and runtime files disappear on reboot; if `/dev/shm` is unavailable after dav falls back to `/tmp/afterflow-<user>`. a small systemd user service watches the trigger and toggles the real **kitty** window on the host while tailing that log.
+the game runs as a windows process under proton so it cannot start a linux program directly. after dav writes a live log to `/dev/shm/afterdav-<user>/terminal.log` (where `<user>` is your linux username) and drops a trigger file at `/dev/shm/afterdav-<user>/open-kitty`. `/dev/shm` is memory-backed, so the log and runtime files disappear on reboot; if `/dev/shm` is unavailable after dav falls back to `/tmp/afterdav-<user>`. a small systemd user service watches the trigger and toggles the real **kitty** window on the host while tailing that log.
 
-on native windows the terminal button launches **powershell** directly with a small winforms log viewer (title `Afterflow`). the log is a transient `%TEMP%\afterflow-terminal-<pid>.log` opened with delete-on-close, so windows removes it when the game exits. the viewer stays on top and tails the log. the systemd/kitty path is only used under proton.
+on native windows the terminal button launches **powershell** directly with a small winforms log viewer (title `Afterdav`). the log is a transient `%TEMP%\afterdav-terminal-<pid>.log` opened with delete-on-close, so windows removes it when the game exits. the viewer stays on top and tails the log. the systemd/kitty path is only used under proton.
 
 if the viewer does not appear, after dav writes the powershell error to the terminal log and the geode console. if the game is in exclusive fullscreen, switch to borderless or windowed so the viewer can be raised above it.
 
-on native macos the terminal button opens **terminal.app** with a bash log viewer (title `Afterflow`) that tails `$TMPDIR/afterflow-<user>/terminal.log`. the runtime directory is per-user and temporary, and no service or extra dependency is needed.
+on native macos the terminal button opens **terminal.app** with a bash log viewer (title `Afterdav`) that tails `$TMPDIR/afterdav-<user>/terminal.log`. the runtime directory is per-user and temporary, and no service or extra dependency is needed.
 
 the terminal captures **f6** and **f9** so key escape sequences are not echoed. f6 forwards a stage cycle request to the game and f9 closes the terminal window. on linux the kitty window maps f6 directly to a cycle helper, and on windows the log viewer handles f6 itself. if you rebind the settings the in-game keys change but the terminal's capture keys stay f6/f9. the same capture works in the native windows and macos terminals.
 
-the service is included as `afterflow-terminal-watch.sh` + `afterflow-terminal.service`:
+the service is included as `afterdav-terminal-watch.sh` + `afterdav-terminal.service`:
 
 ```sh
-install -Dm755 afterflow-terminal-watch.sh ~/.local/bin/afterflow-terminal-watch.sh
+install -Dm755 afterdav-terminal-watch.sh ~/.local/bin/afterdav-terminal-watch.sh
 mkdir -p ~/.config/systemd/user
-cp afterflow-terminal.service ~/.config/systemd/user/
+cp afterdav-terminal.service ~/.config/systemd/user/
 systemctl --user daemon-reload
-systemctl --user enable --now afterflow-terminal.service
+systemctl --user enable --now afterdav-terminal.service
 ```
 
-the service starts with your user session and reads the running compositor environment itself (hyprland, sway, niri, kde, gnome, or x11), so you do not need to import wayland variables manually. after updating, re-copy both the script and the unit, then run `systemctl --user daemon-reload`, `systemctl --user enable afterflow-terminal.service`, and `systemctl --user restart afterflow-terminal.service`. if the terminal button does nothing, check `/dev/shm/afterflow-<user>/watch.log`, `/dev/shm/afterflow-<user>/kitty.log`, and `journalctl --user -u afterflow-terminal.service`; `watch.log` records the detected wayland and display values.
+the service starts with your user session and reads the running compositor environment itself (hyprland, sway, niri, kde, gnome, or x11), so you do not need to import wayland variables manually. after updating, re-copy both the script and the unit, then run `systemctl --user daemon-reload`, `systemctl --user enable afterdav-terminal.service`, and `systemctl --user restart afterdav-terminal.service`. if the terminal button does nothing, check `/dev/shm/afterdav-<user>/watch.log`, `/dev/shm/afterdav-<user>/kitty.log`, and `journalctl --user -u afterdav-terminal.service`; `watch.log` records the detected wayland and display values.
 
 requires `kitty` on linux/proton. native windows uses powershell and needs no service. on hyprland the service also applies a floating centered window rule and raises the window above the game. on other compositors the log window still opens but placement is left to the window manager.
 

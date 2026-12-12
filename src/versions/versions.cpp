@@ -12,7 +12,7 @@ using namespace geode::prelude;
 namespace {
     constexpr char const* LIST_URL = "https://api.github.com/repos/awita543-cpu/Afterdav/releases?per_page=100";
     constexpr char const* DOWNLOAD_URL = "https://github.com/awita543-cpu/Afterdav/releases/download/";
-#ifndef AFTERFLOW_LEGACY_GEODE
+#ifndef AFTERDAV_LEGACY_GEODE
     constexpr char const* ASSET = "after.dav.geode";
 #else
     constexpr char const* ASSET = "after.dav-2.2081.geode";
@@ -40,12 +40,12 @@ namespace {
     }
 
     char const* displayFont() {
-        static char const* font = geode::cocos::fileExistsInSearchPaths("afterflow-display.fnt"_spr) ? "afterflow-display.fnt"_spr : "bigFont.fnt";
+        static char const* font = geode::cocos::fileExistsInSearchPaths("afterdav-display.fnt"_spr) ? "afterdav-display.fnt"_spr : "bigFont.fnt";
         return font;
     }
 
     char const* bodyFont() {
-        static char const* font = geode::cocos::fileExistsInSearchPaths("afterflow-body.fnt"_spr) ? "afterflow-body.fnt"_spr : "bigFont.fnt";
+        static char const* font = geode::cocos::fileExistsInSearchPaths("afterdav-body.fnt"_spr) ? "afterdav-body.fnt"_spr : "bigFont.fnt";
         return font;
     }
 
@@ -282,7 +282,7 @@ namespace {
             async::spawn(
                 web::WebRequest()
                     .header("Accept", "application/vnd.github+json")
-                    .userAgent("Afterflow-Versions")
+                    .userAgent("Afterdav-Versions")
                     .get(LIST_URL),
                 [self, generation](web::WebResponse response) {
                     std::vector<Release> found;
@@ -425,7 +425,7 @@ namespace {
             setStatus(fmt::format("{} {}...", text("Downloading", "Descargando"), tag));
             Ref<VersionsLayer> self = this;
             auto request = web::WebRequest();
-            request.userAgent("Afterflow-Versions");
+            request.userAgent("Afterdav-Versions");
             async::spawn(
                 request.get(fmt::format("{}{}/{}", DOWNLOAD_URL, tag, ASSET)),
                 [self, newest](web::WebResponse response) {
@@ -493,7 +493,7 @@ namespace {
     };
 }
 
-namespace afterflow::versions {
+namespace afterdav::versions {
 
 void open(bool spanish, cocos2d::ccColor3B accent) {
     if (auto layer = VersionsLayer::create(spanish, accent)) {

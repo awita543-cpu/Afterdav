@@ -1,4 +1,4 @@
-#include "core/afterflow.hpp"
+#include "core/afterdav.hpp"
 #include <Geode/utils/cocos.hpp>
 #include <algorithm>
 #include <array>
@@ -11,7 +11,7 @@
 
 using namespace geode::prelude;
 
-namespace afterflow {
+namespace afterdav {
 
 std::chrono::steady_clock::time_point g_silentUntil;
 
@@ -36,7 +36,7 @@ bool clickReleaseOn() {
 }
 
 std::string clickSoundBaseName(bool touchSet, int variant, bool hot, bool release) {
-    std::string name = touchSet ? "afterflow-touch-" : "afterflow-pc-";
+    std::string name = touchSet ? "afterdav-touch-" : "afterdav-pc-";
     if (variant < 10) {
         name += "0";
     }
@@ -73,7 +73,7 @@ std::string clickSoundPath(bool touchSet, int variant, bool hot, bool release) {
         chosen = resolveSoundFile(clickSoundBaseName(touchSet, variant, hot, false));
     }
     if (chosen.empty()) {
-        chosen = resolveSoundFile("afterflow-click.wav");
+        chosen = resolveSoundFile("afterdav-click.wav");
     }
     cache[key] = chosen;
     return chosen;
@@ -179,7 +179,7 @@ void warmClickSounds() {
             bool const touchSet = choice > SOUND_VARIANTS;
             warmUi(clickSoundPath(touchSet, touchSet ? choice - SOUND_VARIANTS : choice, false, false));
         }
-        warmUi(resolveSoundFile("afterflow-click.wav"));
+        warmUi(resolveSoundFile("afterdav-click.wav"));
     }
     catch (...) {
     }
@@ -193,7 +193,7 @@ void playSoundVariant(bool touchSet, int variant, float volume, bool release) {
         }
         bool const boosted = volume > 1.f;
         std::string soundPath;
-        if (variant == 21) {
+        if (variant == SOUND_VARIANTS + 1) {
             static std::array<char const*, 15> const randomPack = {
                 "afterdav-click-01.wav",
                 "afterdav-click-02.wav",
@@ -251,7 +251,7 @@ void playSoundVariant(bool touchSet, int variant, float volume, bool release) {
 void playChosenSound(float volume, bool release) {
     int const choice = clickSoundChoice();
     if (choice == SOUND_VARIANTS * 2 + 1) {
-        playSoundVariant(false, 21, volume, release);
+        playSoundVariant(false, SOUND_VARIANTS + 1, volume, release);
         return;
     }
     bool const touchSet = choice > SOUND_VARIANTS;

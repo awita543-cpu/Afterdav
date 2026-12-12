@@ -4,7 +4,7 @@
 
 #include <string>
 
-namespace afterflow::fps {
+namespace afterdav::fps {
 
 inline constexpr int OVERLAY_TAG = 1095912535;
 inline constexpr int RESOLUTION_MIN = 20;

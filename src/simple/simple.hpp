@@ -2,7 +2,7 @@
 
 #include <Geode/Geode.hpp>
 
-namespace afterflow::simple {
+namespace afterdav::simple {
 
 enum class Opt {
     PlayerParticles,

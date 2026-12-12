@@ -2,7 +2,7 @@
 
 #include <Geode/Geode.hpp>
 
-namespace afterflow::extra {
+namespace afterdav::extra {
 
 inline constexpr int THIN_MIN = 10;
 inline constexpr int THIN_MAX = 100;

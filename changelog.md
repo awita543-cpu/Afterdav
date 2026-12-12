@@ -1,3 +1,17 @@
+# 4.2.7
+
+- Fix: Crash when selecting any color. The theme table declared 47 entries but only 46 existed, so the last slot was empty. The count is now derived from the table itself.
+- Fix: Crash when opening FPS > Simple mode. The 10 new options had no names and the layout only had 3 rows for 5. Layout is now 5 rows with all names in EN/ES.
+- Fix: Disable terminal completely now works: logging stops entirely (terminal, log file and live log), the terminal closes right away and it can be switched back on live.
+- Fix: New colors overlapped the settings below them. The picker is now 2 compact rows; mini mode and the preferences sheet were adjusted too.
+- Fix: Crash when opening the click sounds menu. Only 20 of the 40 sound names per set existed, so half the buttons had no label. All 80 names are in and the grid is now 7 columns so it fits.
+- Fix: The 156 sound files for click sounds 21-40 (PC) and 22-40 (touch) were listed in mod.json but missing from the build. They are now included, so every sound plays its own file.
+- Fix: The random click pack was wired to slot 21, so PC sound 21 played a random click instead of its own file. Random now has its own slot.
+- Fix: FPS > Extra tables (min, max, step) now cover all 17 rows.
+- Docs: the changelog/README/help for 4.2.0 and 4.2.3 listed turbo modules that do not exist in the build (Low Res Background, Shadows, Post Processing, Bloom, Lens Flare, Motion Blur, AO, Reflections, Water, Fog, Clouds). The help now lists the 9 that really exist.
+- Rename: Afterflow is now Afterdav everywhere (namespaces, files, resources, build).
+- Build: Version bumped to 4.2.7.
+
 # 4.2.6
 
 - Fix: Simple mode crash on entry (OPT_COUNT array size mismatch).
@@ -34,7 +48,7 @@
 
 # 4.2.0
 
-- New: 20 new PC click sounds (afterflow-pc-21 through afterflow-pc-40) and 20 new touch click sounds (afterflow-touch-21 through afterflow-touch-40), each with press/release/hot variants.
+- New: 20 new PC click sounds (afterdav-pc-21 through afterdav-pc-40) and 20 new touch click sounds (afterdav-touch-21 through afterdav-touch-40), each with press/release/hot variants.
 - New: Spam assist CPS limit increased from 150 to 200 for all modes.
 - New: 10 FPS Turbo modules — No Glow, No Ground, No Middleground, No Death Effect, No Screen Shake, No Menu Particles, No Background, Low Res Background, No Particles At All, No Trails At All. All off by default, live in FPS → Extra page.
 - Performance: Wave assist now scales help at every tick from 0 to 380, not just at max window. The prediction time budget and search density grow smoothly per tick so even small windows feel stronger.

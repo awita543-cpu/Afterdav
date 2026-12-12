@@ -14,7 +14,7 @@
 
 using namespace geode::prelude;
 
-namespace afterflow::lift {
+namespace afterdav::lift {
 
 namespace {
 
@@ -133,7 +133,7 @@ uint32_t frame() {
 
 class $modify(LiftPlayLayer, PlayLayer) {
     void updateProgressbar() {
-        if (afterflow::lift::hudSkip()) {
+        if (afterdav::lift::hudSkip()) {
             return;
         }
         PlayLayer::updateProgressbar();
@@ -148,8 +148,8 @@ class $modify(LiftParticleSystem, CCParticleSystem) {
 
     void update(float delta) {
         auto* fields = m_fields.self();
-        bool const switching = afterflow::lift::switching() && afterflow::lift::inLevel();
-        bool const eased = afterflow::lift::particlesOn() && afterflow::lift::pressure() && afterflow::lift::inLevel();
+        bool const switching = afterdav::lift::switching() && afterdav::lift::inLevel();
+        bool const eased = afterdav::lift::particlesOn() && afterdav::lift::pressure() && afterdav::lift::inLevel();
         if (!switching && !eased) {
             if (fields->carry > 0.f) {
                 delta += fields->carry;
@@ -177,7 +177,7 @@ class $modify(LiftMotionStreak, CCMotionStreak) {
 
     void update(float delta) {
         auto* fields = m_fields.self();
-        if (!afterflow::lift::streakOn() || !afterflow::lift::pressure() || !afterflow::lift::inLevel()) {
+        if (!afterdav::lift::streakOn() || !afterdav::lift::pressure() || !afterdav::lift::inLevel()) {
             if (fields->carry > 0.f) {
                 delta += fields->carry;
                 fields->carry = 0.f;
@@ -198,7 +198,7 @@ class $modify(LiftMotionStreak, CCMotionStreak) {
 
 class $modify(LiftSprite, CCSprite) {
     void draw() {
-        if (afterflow::lift::spriteOn() && this->getOpacity() == 0 && afterflow::lift::inLevel()) {
+        if (afterdav::lift::spriteOn() && this->getOpacity() == 0 && afterdav::lift::inLevel()) {
             return;
         }
         CCSprite::draw();
@@ -207,7 +207,7 @@ class $modify(LiftSprite, CCSprite) {
 
 class $modify(LiftLabel, CCLabelBMFont) {
     void setString(char const* newString, bool needUpdateLabel) {
-        if (needUpdateLabel && newString && afterflow::lift::labelOn()) {
+        if (needUpdateLabel && newString && afterdav::lift::labelOn()) {
             char const* current = this->getString();
             if (current && std::strcmp(current, newString) == 0) {
                 return;

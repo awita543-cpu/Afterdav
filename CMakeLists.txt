@@ -11,7 +11,7 @@ if (APPLE)
 endif()
 set(CMAKE_CXX_VISIBILITY_PRESET hidden)
 
-project(Afterflow VERSION 4.2.5)
+project(Afterdav VERSION 4.2.7)
 
 file(GLOB_RECURSE SOURCES CONFIGURE_DEPENDS src/*.cpp)
 
@@ -42,8 +42,8 @@ if (WIN32)
 endif()
 
 if (GEODE_VERSION VERSION_LESS 6.0.0)
-    message(STATUS "Afterflow: building against the legacy Geode ${GEODE_VERSION} api")
-    target_compile_definitions(${PROJECT_NAME} PRIVATE AFTERFLOW_LEGACY_GEODE=1)
+    message(STATUS "Afterdav: building against the legacy Geode ${GEODE_VERSION} api")
+    target_compile_definitions(${PROJECT_NAME} PRIVATE AFTERDAV_LEGACY_GEODE=1)
 
     if (TARGET GeodeBindings)
         if (CMAKE_CXX_COMPILER_ID MATCHES "Clang")
@@ -61,14 +61,14 @@ if ("${CMAKE_SYSTEM_NAME}" STREQUAL "iOS" OR IOS)
         VERBATIM
     )
 endif()
-option(AFTERFLOW_PURGE_UNZIPPED "Clear Geode's extracted-mod cache after each build" ON)
+option(AFTERDAV_PURGE_UNZIPPED "Clear Geode's extracted-mod cache after each build" ON)
 
-if (AFTERFLOW_PURGE_UNZIPPED AND WIN32)
-    set(AFTERFLOW_PURGE_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/tools/purge-unzipped.ps1")
-    if (EXISTS "${AFTERFLOW_PURGE_SCRIPT}")
+if (AFTERDAV_PURGE_UNZIPPED AND WIN32)
+    set(AFTERDAV_PURGE_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/tools/purge-unzipped.ps1")
+    if (EXISTS "${AFTERDAV_PURGE_SCRIPT}")
         add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
             COMMAND powershell -NoProfile -ExecutionPolicy Bypass
-                    -File "${AFTERFLOW_PURGE_SCRIPT}"
+                    -File "${AFTERDAV_PURGE_SCRIPT}"
             COMMENT "Clearing Geode extracted-mod cache (after.dav)"
             VERBATIM
         )

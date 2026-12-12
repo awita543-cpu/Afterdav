@@ -2,7 +2,7 @@
 #include <Geode/Geode.hpp>
 #include <random>
 #include "spam/spam.hpp"
-#include "core/afterflow.hpp"
+#include "core/afterdav.hpp"
 #include "core/delay_search.hpp"
 #include "customization/themes.hpp"
 #include "spam/spam_config.hpp"
@@ -76,7 +76,7 @@
 #endif
 
 using namespace geode::prelude;
-using namespace afterflow;
+using namespace afterdav;
 
 namespace {
 
@@ -113,7 +113,7 @@ namespace {
 #ifdef _WIN32
     HANDLE g_terminalLogHandle = INVALID_HANDLE_VALUE;
     std::mutex g_terminalLogIoMutex;
-    std::string g_windowsTerminalLogFileName = "afterflow-terminal.log";
+    std::string g_windowsTerminalLogFileName = "afterdav-terminal.log";
 #endif
 
     constexpr uint64_t typeBit(GameObjectType objectType) {
@@ -159,7 +159,7 @@ namespace {
         return objectType < 64 && ((typeMask >> objectType) & 1);
     }
 
-#ifdef AFTERFLOW_LEGACY_GEODE
+#ifdef AFTERDAV_LEGACY_GEODE
     using GameIntList = gd::vector<int>;
     using GameObjectList = gd::vector<GameObject*>;
 #else
@@ -717,7 +717,7 @@ namespace {
     void cycleStage(int direction);
     void setStageIndex(int stageIndex);
     void toggleTerminal();
-    void toggleAfterflowPanel();
+    void toggleAfterdavPanel();
     std::string stageText();
 
     float stepScale() {
@@ -778,14 +778,14 @@ namespace {
             std::string user = wineUser();
             std::error_code errorCode;
             auto sharedMemoryRoot = std::filesystem::path("Z:\\dev\\shm");
-            auto sharedMemoryDirectory = sharedMemoryRoot / ("afterflow-" + user);
+            auto sharedMemoryDirectory = sharedMemoryRoot / ("afterdav-" + user);
             if (std::filesystem::is_directory(sharedMemoryRoot, errorCode)) {
                 std::filesystem::create_directories(sharedMemoryDirectory, errorCode);
                 if (!errorCode) {
                     return sharedMemoryDirectory;
                 }
             }
-            auto fallbackDirectory = std::filesystem::path("Z:\\tmp") / ("afterflow-" + user);
+            auto fallbackDirectory = std::filesystem::path("Z:\\tmp") / ("afterdav-" + user);
             std::filesystem::create_directories(fallbackDirectory, errorCode);
             return fallbackDirectory;
         }();
@@ -905,7 +905,7 @@ namespace {
     std::filesystem::path macRuntimeDir() {
         static std::filesystem::path const runtimeDirectory = [] {
             auto directory = tempDirectory();
-            auto name = "afterflow-" + wineUser();
+            auto name = "afterdav-" + wineUser();
             return directory.empty() ? std::filesystem::path(name) : directory / name;
         }();
         return runtimeDirectory;
@@ -948,6 +948,11 @@ namespace {
             return false;
         }
         return Mod::get()->getSettingValue<bool>("terminal-enabled");
+    }
+
+    bool logsDisabled() {
+        auto* mod = Mod::get();
+        return mod && mod->hasSetting("terminal-disable") && mod->getSettingValue<bool>("terminal-disable");
     }
 
     ccColor3B getUIPrimaryColor() {
@@ -994,7 +999,7 @@ namespace {
     }
 
     std::filesystem::path macTerminalCommandPath() {
-        return macRuntimeDir() / "afterflow-terminal.command";
+        return macRuntimeDir() / "afterdav-terminal.command";
     }
 
     std::filesystem::path macTerminalPidPath() {
@@ -1031,40 +1036,40 @@ namespace {
 #ifdef _WIN32
         auto fileName = g_windowsTerminalLogFileName;
 #else
-        std::string fileName = "afterflow-terminal.log";
+        std::string fileName = "afterdav-terminal.log";
 #endif
         return directory.empty() ? std::filesystem::path(fileName) : directory / fileName;
     }
 
     std::filesystem::path windowsTerminalScriptPath() {
         auto directory = tempDirectory();
-        return directory.empty() ? std::filesystem::path("afterflow-terminal.vbs") : directory / "afterflow-terminal.vbs";
+        return directory.empty() ? std::filesystem::path("afterdav-terminal.vbs") : directory / "afterdav-terminal.vbs";
     }
 
     std::filesystem::path windowsTerminalLegacyBatchPath() {
         auto directory = tempDirectory();
-        return directory.empty() ? std::filesystem::path("afterflow-terminal.bat") : directory / "afterflow-terminal.bat";
+        return directory.empty() ? std::filesystem::path("afterdav-terminal.bat") : directory / "afterdav-terminal.bat";
     }
 
     std::filesystem::path windowsTerminalPowerShellPath() {
         auto directory = tempDirectory();
-        return directory.empty() ? std::filesystem::path("afterflow-terminal.ps1") : directory / "afterflow-terminal.ps1";
+        return directory.empty() ? std::filesystem::path("afterdav-terminal.ps1") : directory / "afterdav-terminal.ps1";
     }
 
     std::filesystem::path windowsTerminalPidPath() {
         auto directory = tempDirectory();
-        return directory.empty() ? std::filesystem::path("afterflow-terminal.pid") : directory / "afterflow-terminal.pid";
+        return directory.empty() ? std::filesystem::path("afterdav-terminal.pid") : directory / "afterdav-terminal.pid";
     }
 
     std::filesystem::path windowsTerminalClosePath() {
         auto directory = tempDirectory();
-        return directory.empty() ? std::filesystem::path("afterflow-terminal.close") : directory / "afterflow-terminal.close";
+        return directory.empty() ? std::filesystem::path("afterdav-terminal.close") : directory / "afterdav-terminal.close";
     }
 
 #ifdef _WIN32
     std::filesystem::path windowsTerminalErrorPath() {
         auto directory = tempDirectory();
-        return directory.empty() ? std::filesystem::path("afterflow-terminal.error") : directory / "afterflow-terminal.error";
+        return directory.empty() ? std::filesystem::path("afterdav-terminal.error") : directory / "afterdav-terminal.error";
     }
 #endif
 
@@ -1086,7 +1091,7 @@ namespace {
             return macRuntimeDir() / "cycle-stage";
         }
         auto directory = tempDirectory();
-        return directory.empty() ? std::filesystem::path("afterflow-cycle-stage") : directory / "afterflow-cycle-stage";
+        return directory.empty() ? std::filesystem::path("afterdav-cycle-stage") : directory / "afterdav-cycle-stage";
     }
 
     void writeWineTerminalScript() {
@@ -1098,9 +1103,9 @@ namespace {
         outputFile << R"SH(#!/usr/bin/env bash
 set -u
 export PATH="/usr/local/bin:/usr/bin:/bin:${PATH:-}"
-RUNDIR="/dev/shm/afterflow-$(id -un)"
+RUNDIR="/dev/shm/afterdav-$(id -un)"
 if [ ! -d /dev/shm ] || [ ! -w /dev/shm ]; then
-    RUNDIR="/tmp/afterflow-$(id -un)"
+    RUNDIR="/tmp/afterdav-$(id -un)"
 fi
 mkdir -p "$RUNDIR" 2>/dev/null || true
 chmod 700 "$RUNDIR" 2>/dev/null || true
@@ -1110,7 +1115,7 @@ PIDFILE="$RUNDIR/kitty.pid"
 CYCLE="$RUNDIR/cycle-stage"
 CYCLE_HELPER="$RUNDIR/cycle-helper.sh"
 KITTY_CONF="$RUNDIR/kitty.conf"
-CLASS="afterflow"
+CLASS="afterdav"
 
 if [ "${1:-}" = "--inside" ]; then
     clear
@@ -1176,7 +1181,7 @@ raise_window() {
     fi
     [ -n "${ws:-}" ] || ws=1
     local cls
-    for cls in afterflow afterflow-nocapture; do
+    for cls in afterdav afterdav-nocapture; do
         hyprctl dispatch "hl.dsp.window.move({ workspace = $ws, window = \"class:$cls\" })" >/dev/null 2>&1 || true
         hyprctl dispatch "hl.dsp.window.center({ window = \"class:$cls\" })" >/dev/null 2>&1 || true
         hyprctl dispatch "hl.dsp.window.bring_to_top({ window = \"class:$cls\" })" >/dev/null 2>&1 || true
@@ -1187,7 +1192,7 @@ raise_window() {
 
 terminal_running() {
     if command -v hyprctl >/dev/null 2>&1; then
-        if hyprctl clients -j 2>/dev/null | grep -q '"class": "afterflow'; then
+        if hyprctl clients -j 2>/dev/null | grep -q '"class": "afterdav'; then
             return 0
         fi
     fi
@@ -1198,7 +1203,7 @@ terminal_running() {
             local args
             args="$(ps -p "$pid" -o args= 2>/dev/null || true)"
             case "$args" in
-                *--class*afterflow*|*afterflow-terminal.sh*) return 0 ;;
+                *--class*afterdav*|*afterdav-terminal.sh*) return 0 ;;
             esac
         fi
         rm -f "$PIDFILE"
@@ -1210,7 +1215,7 @@ if terminal_running; then
     if command -v jq >/dev/null 2>&1; then
         active_ws="$(hyprctl activeworkspace -j 2>/dev/null | jq -r '.id // empty' | head -n 1)"
         active_addr="$(hyprctl activewindow -j 2>/dev/null | jq -r '.address // empty' | head -n 1)"
-        terminal_info="$(hyprctl clients -j 2>/dev/null | jq -r '.[] | select(.class == "afterflow" or .class == "afterflow-nocapture") | "\(.address) \(.workspace.id)"' | head -n 1)"
+        terminal_info="$(hyprctl clients -j 2>/dev/null | jq -r '.[] | select(.class == "afterdav" or .class == "afterdav-nocapture") | "\(.address) \(.workspace.id)"' | head -n 1)"
         terminal_addr="${terminal_info%% *}"
         terminal_ws="${terminal_info##* }"
         if [ -n "${terminal_addr:-}" ] && { [ "$terminal_addr" != "${active_addr:-}" ] || [ "$terminal_ws" != "${active_ws:-}" ]; }; then
@@ -1227,7 +1232,7 @@ if [ -z "$KITTY" ]; then
     echo "kitty not found on path" >"$RUNDIR/kitty.log"
     exit 1
 fi
-nohup "$KITTY" --config "$KITTY_CONF" --title "After Dav" --class "$CLASS" --instance-group afterflow \
+nohup "$KITTY" --config "$KITTY_CONF" --title "After Dav" --class "$CLASS" --instance-group afterdav \
     -o confirm_os_window_close=0 -o close_on_child_death=yes \
     -o initial_window_width=100c -o initial_window_height=30c -o remember_window_size=no \
     /bin/bash "$0" --inside >"$RUNDIR/kitty.log" 2>&1 &
@@ -1253,7 +1258,7 @@ set -u
 
 export PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:${PATH:-}"
 
-RUNDIR="__AFTERFLOW_RUNDIR__"
+RUNDIR="__AFTERDAV_RUNDIR__"
 LOG="$RUNDIR/terminal.log"
 CLOSE="$RUNDIR/close"
 PIDFILE="$RUNDIR/terminal.pid"
@@ -1309,7 +1314,7 @@ while true; do
 done
 )SH";
 
-        std::string marker = "RUNDIR=\"__AFTERFLOW_RUNDIR__\"";
+        std::string marker = "RUNDIR=\"__AFTERDAV_RUNDIR__\"";
         auto replacement = "RUNDIR=" + shellQuote(macRuntimeDir().string());
         auto markerPosition = script.find(marker);
         if (markerPosition != std::string::npos) {
@@ -1334,16 +1339,16 @@ done
         }
         std::string script = R"PS($ErrorActionPreference = 'Stop'
 
-$log = Join-Path $PSScriptRoot 'afterflow-terminal.log'
-$trigger = Join-Path $PSScriptRoot 'afterflow-cycle-stage'
-$pidFile = Join-Path $PSScriptRoot 'afterflow-terminal.pid'
-$closeFile = Join-Path $PSScriptRoot 'afterflow-terminal.close'
-$errorFile = Join-Path $PSScriptRoot 'afterflow-terminal.error'
+$log = Join-Path $PSScriptRoot 'afterdav-terminal.log'
+$trigger = Join-Path $PSScriptRoot 'afterdav-cycle-stage'
+$pidFile = Join-Path $PSScriptRoot 'afterdav-terminal.pid'
+$closeFile = Join-Path $PSScriptRoot 'afterdav-terminal.close'
+$errorFile = Join-Path $PSScriptRoot 'afterdav-terminal.error'
 $script:lastCycleAt = [DateTime]::MinValue
 $script:closing = $false
 $script:triggerPaths = @($trigger)
 if ($env:TEMP) {
-    $script:triggerPaths += (Join-Path $env:TEMP 'afterflow-cycle-stage')
+    $script:triggerPaths += (Join-Path $env:TEMP 'afterdav-cycle-stage')
 }
 $script:triggerPaths = @($script:triggerPaths | Select-Object -Unique)
 
@@ -1509,9 +1514,9 @@ finally {
 
 #ifdef _WIN32
         auto logName = "'" + g_windowsTerminalLogFileName + "'";
-        auto logPosition = script.find("'afterflow-terminal.log'");
+        auto logPosition = script.find("'afterdav-terminal.log'");
         if (logPosition != std::string::npos) {
-            script.replace(logPosition, std::string("'afterflow-terminal.log'").size(), logName);
+            script.replace(logPosition, std::string("'afterdav-terminal.log'").size(), logName);
         }
 #endif
         outputFile << script;
@@ -1532,7 +1537,7 @@ finally {
                       "scriptDir = fso.GetParentFolderName(WScript.ScriptFullName)\r\n"
                       "ps = fso.BuildPath(fso.GetSpecialFolder(1).Path, \"WindowsPowerShell\\v1.0\\powershell.exe\")\r\n"
                       "q = Chr(34)\r\n"
-                      "command = q & ps & q & \" -NoLogo -NoProfile -STA -ExecutionPolicy Bypass -File \" & q & scriptDir & \"\\afterflow-terminal.ps1\" & q\r\n"
+                      "command = q & ps & q & \" -NoLogo -NoProfile -STA -ExecutionPolicy Bypass -File \" & q & scriptDir & \"\\afterdav-terminal.ps1\" & q\r\n"
                       "CreateObject(\"WScript.Shell\").Run command, 0, False\r\n";
     }
 
@@ -1569,11 +1574,11 @@ finally {
             auto directory = tempDirectory();
             if (!directory.empty()) {
                 std::error_code errorCode;
-                std::filesystem::remove(directory / "afterflow-terminal.log", errorCode);
+                std::filesystem::remove(directory / "afterdav-terminal.log", errorCode);
             }
             return;
         }
-        auto legacyRuntimeDirectory = std::filesystem::path("Z:\\tmp") / ("afterflow-" + wineUser());
+        auto legacyRuntimeDirectory = std::filesystem::path("Z:\\tmp") / ("afterdav-" + wineUser());
         if (wineRuntimeDir() == legacyRuntimeDirectory) {
             return;
         }
@@ -1600,8 +1605,17 @@ finally {
             auto& worker = logWorker();
             std::lock_guard<std::mutex> lock(worker.mutex);
             worker.path.clear();
+            if (logsDisabled()) {
+                worker.pending.clear();
+            }
         }
         writeTerminalFlags();
+        if (logsDisabled()) {
+#ifdef _WIN32
+            closeTerminalLog();
+#endif
+            return;
+        }
         if (hostOS() == HostOS::Linux) {
             ensureWineRuntimeDir();
             auto logPath = terminalLogPath();
@@ -1630,7 +1644,7 @@ finally {
         }
         else {
 #ifdef _WIN32
-            g_windowsTerminalLogFileName = fmt::format("afterflow-terminal-{}.log", GetCurrentProcessId());
+            g_windowsTerminalLogFileName = fmt::format("afterdav-terminal-{}.log", GetCurrentProcessId());
             closeTerminalLog();
             resetWindowsTerminalState();
             auto logPath = terminalLogPath().wstring();
@@ -1662,6 +1676,11 @@ finally {
         while (g_recentLog.size() > RECENT_LOG_CAPACITY) {
             g_recentLog.pop_front();
         }
+    }
+
+    void clearRecentLog() {
+        std::lock_guard<std::mutex> lock(g_recentLogMutex);
+        g_recentLog.clear();
     }
 
     std::vector<std::string> recentLogSnapshot() {
@@ -1719,6 +1738,9 @@ finally {
     }
 
     void appendTerminalLog(std::string const& message) {
+        if (logsDisabled()) {
+            return;
+        }
         pushRecentLog(message);
         if (isMobileHost()) {
             return;
@@ -1865,7 +1887,7 @@ finally {
         });
         listenForKeybindSettingPresses(KEYBIND_TERMINAL, [](Keybind const&, bool isDown, bool isRepeat, double) {
             if (isDown && !isRepeat) {
-                toggleAfterflowPanel();
+                toggleAfterdavPanel();
             }
             return true;
         });
@@ -2135,8 +2157,8 @@ finally {
         say("downloading update from {} (target v{})", assetUrl, latestVersion);
 
         auto request = web::WebRequest();
-        request.userAgent("Afterflow-Updater");
-#ifdef AFTERFLOW_LEGACY_GEODE
+        request.userAgent("Afterdav-Updater");
+#ifdef AFTERDAV_LEGACY_GEODE
         request.timeout(std::chrono::seconds(120));
 #else
         request.timeout(asp::Duration::fromSecs(120));
@@ -2683,7 +2705,7 @@ finally {
         async::spawn(
             web::WebRequest()
                 .header("Accept", "application/vnd.github+json")
-                .userAgent("Afterflow-Updater")
+                .userAgent("Afterdav-Updater")
                 .get(RELEASES_API_URL),
             [isLoud, installedVersion](web::WebResponse webResponse) {
                 if (!webResponse.ok()) {
@@ -3655,14 +3677,14 @@ finally {
     constexpr float LANG_W = TAB_ITEM_W - FOOT_MINI_W - FOOT_CONF_W - FOOT_GAP * 2.f;
     constexpr float LANG_X = TAB_ITEM_X + FOOT_MINI_W + FOOT_CONF_W + FOOT_GAP * 2.f;
 
-    constexpr int THEMES_PER_ROW = 14;
-    constexpr int THEME_ROW_COUNT = (THEME_COUNT + THEMES_PER_ROW - 1) / THEMES_PER_ROW;
-    constexpr float SWATCH_PITCH = 44.f;
-    constexpr float SWATCH_RADIUS = 16.f;
-    constexpr float SWATCH_HIT = 40.f;
-    constexpr float SWATCH_ROW_PITCH = 44.f;
+    constexpr int THEME_ROW_COUNT = 2;
+    constexpr int THEMES_PER_ROW = (THEME_COUNT + THEME_ROW_COUNT - 1) / THEME_ROW_COUNT;
+    constexpr float SWATCH_PITCH = (CONTENT_WIDTH - 48.f) / static_cast<float>(THEMES_PER_ROW);
+    constexpr float SWATCH_RADIUS = 12.f;
+    constexpr float SWATCH_HIT = 32.f;
+    constexpr float SWATCH_ROW_PITCH = 36.f;
     constexpr float SWATCH_X = CONTENT_X + CONTENT_WIDTH * 0.5f - static_cast<float>(THEMES_PER_ROW - 1) * SWATCH_PITCH * 0.5f;
-    constexpr float SWATCH_Y = 276.f;
+    constexpr float SWATCH_Y = 278.f;
     constexpr float THEME_LABEL_Y = 308.f;
     constexpr float SETTINGS_DIVIDER_TOP = 218.f;
     constexpr float SETTINGS_DIVIDER_BOTTOM = 80.f;
@@ -3670,9 +3692,12 @@ finally {
     constexpr float CREDITS_CARD_WIDTH = 452.f;
     constexpr float CREDITS_CARD_HEIGHT = 442.f;
     constexpr float SOUND_CARD_WIDTH = 452.f;
-    constexpr float SOUND_CARD_HEIGHT = 464.f;
+    constexpr float SOUND_CARD_HEIGHT = 500.f;
     constexpr float SOUND_VOLUME_STEP = 0.05f;
-    constexpr int SOUND_COLUMNS = 5;
+    constexpr int SOUND_COLUMNS = 7;
+    constexpr float SOUND_CELL_GAP = 6.f;
+    constexpr float SOUND_CELL_PITCH = 32.f;
+    constexpr float SOUND_CELL_H = 27.f;
     constexpr int SOUND_BAR_SLICES = 48;
     constexpr float SETTINGS_ROW_Y[2] = { 176.f, 116.f };
     constexpr float SETTINGS_NAME_SCALE = 0.40f;
@@ -3860,12 +3885,12 @@ finally {
     }
 
     char const* displayFont() {
-        static char const* font = geode::cocos::fileExistsInSearchPaths("afterflow-display.fnt"_spr) ? "afterflow-display.fnt"_spr : "bigFont.fnt";
+        static char const* font = geode::cocos::fileExistsInSearchPaths("afterdav-display.fnt"_spr) ? "afterdav-display.fnt"_spr : "bigFont.fnt";
         return font;
     }
 
     char const* bodyFont() {
-        static char const* font = geode::cocos::fileExistsInSearchPaths("afterflow-body.fnt"_spr) ? "afterflow-body.fnt"_spr : "bigFont.fnt";
+        static char const* font = geode::cocos::fileExistsInSearchPaths("afterdav-body.fnt"_spr) ? "afterdav-body.fnt"_spr : "bigFont.fnt";
         return font;
     }
 
@@ -3985,7 +4010,7 @@ finally {
             {
                 "A live feed of everything AfterDav does: stage changes, saved clicks, predictions and update checks.\nCOPY puts the log on your clipboard.\nEXPAND opens a bigger log view you can scroll.\nSAFE MODE keeps the levels you pass from counting as completed.\nTERMINAL opens the log in its own window (PC only).",
                 "A stage is how many ticks AfterDav may hold a click back to fix it. 4 ticks is one frame at 60 fps.\nHigher stages fix earlier clicks but cost more performance.\nThe last stage (raw) turns the assist off and sends your clicks untouched.\n+ custom copies the selected stage so you can edit its delay, up to 4 custom stages.",
-                "Theme: 28 colors for the whole panel, red is the default.\nGlow, style (glass, classic or potato), panel size and font size.\nSounds picks your click sound. Click sound, button look and button on/off are in the top row.\nExport copies your setup as text, import loads it back.\nTutorial replays the quick tour. Diagnostics copies version, device, settings and the last log lines for a bug report.\nCredits shows who made the mod.",
+                "Theme: 46 colors for the whole panel, red is the default.\nGlow, style (glass, classic or potato), panel size and font size.\nSounds picks your click sound. Click sound, button look and button on/off are in the top row.\nExport copies your setup as text, import loads it back.\nTutorial replays the quick tour. Diagnostics copies version, device, settings and the last log lines for a bug report.\nCredits shows who made the mod.",
                 "Ticks per mode lets each vehicle (cube, ship, ball, ufo, wave, robot, spider, swing) use its own delay instead of the stage one.\nAuto means that mode follows the stage.\nTop row -5 / +5, bottom row - / +, tap a tile to go back to auto.",
                 "Hold your spam and the mod clicks for you at a steady, even rate. Stop and you get the button back.\nTrigger cps: how fast you must spam to start it (3 to 50).\nQuick start: takes over after 2 clicks instead of 3.\nGo straight: ship, wave, ufo and swing keep their height.\nMatch speed: copies your own spam speed.\nEach mode tile turns it on or off and sets its cps.",
                 "Draws the whole game at a lower resolution to gain fps, then stretches it to your screen. The panel stays sharp.\nResolution goes from 100% (normal) down to 20%. Use - / + or tap a preset.\nBlurry smooths the stretched image. Pixelated keeps hard square pixels. Mixed blends both looks.\nMSAA 4x smooths jagged edges (Windows only).\nBelow the controls you can see how many pixels the game is really drawing.\nThe three buttons at the bottom switch between the resolution, simple mode and boost pages.\nSIMPLE MODE: the big button turns it on or off. Then pick what to remove: player particles, effect particles (portals, pads, orbs), level particles (decoration), icon trail, fade trail, rings, impacts, spawn effect, or hide the wave trail. Each option works alone or together.\nBetter culling skips drawing particles outside the screen. The wave trail stays visible unless you hide it. ALL BUT WAVE picks everything except the wave, NONE clears every option.\nBOOST: FRAME EXTRAPOLATION skips drawing some frames and shows the last one moved with the camera, RATIO says how many frames share one real frame and AUTO does it only when the game is slow. DYNAMIC RES lowers the resolution by itself under load and raises it back, the resolution of the first page is its maximum and FLOOR its minimum. PARTICLE BUDGET draws only LIMIT particle systems per frame and skips the ones far outside the screen. AUTO LITE hides particles, trails, rings, impacts and spawn effects while the game is slow and brings them back after. The wave trail is never touched.",
@@ -3993,7 +4018,7 @@ finally {
             {
                 "Registro en vivo de todo lo que hace AfterDav: cambios de etapa, clics guardados, predicciones y búsqueda de actualizaciones.\nCOPIAR pasa el registro al portapapeles.\nAMPLIAR abre una vista más grande con desplazamiento.\nSAFE MODE evita que los niveles que pases cuenten como completados.\nTERMINAL abre el registro en su propia ventana (solo PC).",
                 "Una etapa es cuántos ticks puede retener AfterDav un clic para corregirlo. 4 ticks es un frame a 60 fps.\nLas etapas altas corrigen clics más adelantados pero gastan más rendimiento.\nLa última etapa (raw) apaga la asistencia y manda tus clics sin tocar.\n+ custom copia la etapa elegida para que edites su retraso, hasta 4 etapas personalizadas.",
-                "Tema: 28 colores para todo el panel, el rojo es el de fábrica.\nBrillo, estilo (cristal, clásico o patata), tamaño del panel y del texto.\nSonidos elige el sonido de tu clic. El sonido de clic, el estilo del botón y el botón flotante están en la fila de arriba.\nExportar copia tu configuración como texto, importar la carga de nuevo.\nTutorial repite el recorrido rápido. Diagnóstico copia versión, dispositivo, ajustes y las últimas líneas del registro para reportar un fallo.\nCréditos muestra quién hizo el mod.",
+                "Tema: 46 colores para todo el panel, el rojo es el de fábrica.\nBrillo, estilo (cristal, clásico o patata), tamaño del panel y del texto.\nSonidos elige el sonido de tu clic. El sonido de clic, el estilo del botón y el botón flotante están en la fila de arriba.\nExportar copia tu configuración como texto, importar la carga de nuevo.\nTutorial repite el recorrido rápido. Diagnóstico copia versión, dispositivo, ajustes y las últimas líneas del registro para reportar un fallo.\nCréditos muestra quién hizo el mod.",
                 "Ticks por modo deja que cada vehículo (cube, ship, ball, ufo, wave, robot, spider, swing) use su propio retraso en vez del de la etapa.\nAuto significa que ese modo sigue la etapa.\nFila de arriba -5 / +5, abajo - / +, toca un recuadro para volver a auto.",
                 "Mantén tu spam y el mod clickea por ti a un ritmo constante y parejo. Cuando paras, recuperas el botón.\nCps de activación: qué tan rápido debes spamear para que empiece (3 a 50).\nInicio rápido: toma el control tras 2 clics en vez de 3.\nIr recto: ship, wave, ufo y swing mantienen su altura.\nIgualar velocidad: copia tu propia velocidad de spam.\nCada recuadro de modo lo activa o apaga y fija sus cps.",
                 "Dibuja todo el juego a menor resolución para ganar fps y lo estira a tu pantalla. El panel se ve nítido igual.\nLa resolución va de 100% (normal) a 20%. Usa - / + o toca un preset.\nBorroso suaviza la imagen estirada. Pixelado deja píxeles cuadrados duros. Mixto combina ambos looks.\nMSAA 4x suaviza los bordes dentados (solo Windows).\nDebajo de los controles ves cuántos píxeles dibuja realmente el juego.\nLos tres botones de abajo cambian entre las páginas de resolución, modo simple y boost.\nMODO SIMPLE: el botón grande lo activa o apaga. Luego elige qué quitar: partículas del jugador, de efectos (portales, pads, orbes), del nivel (decoración), trail del icono, trail fade, anillos, impactos, efecto de spawn, o inclusive ocultar el trail del wave. Cada opción funciona sola o junto a otras.\nMejor culling evita dibujar partículas fuera de la pantalla. El trail del wave se queda visible salvo que lo ocultes. TODO MENOS WAVE elige todo menos el wave, NINGUNO limpia todas las opciones.\nBOOST: EXTRAPOLACIÓN DE FRAMES omite dibujar algunos frames y muestra el último movido con la cámara, RATIO dice cuántos frames comparten un frame real y AUTO lo hace solo cuando el juego va lento. RES DINÁMICA baja la resolución sola bajo carga y la sube de nuevo, la resolución de la primera página es su máximo y MÍNIMO su piso. LÍMITE DE PARTÍCULAS dibuja solo TOPE sistemas por frame y omite los que están lejos de la pantalla. AUTO LITE oculta partículas, trails, anillos, impactos y efectos de spawn mientras el juego va lento y los devuelve después. El trail del wave nunca se toca.",
@@ -4042,10 +4067,10 @@ finally {
         }
 
         bool init() override {
-            if (!CCSprite::initWithFile("afterflow-logo-base.png"_spr)) {
+            if (!CCSprite::initWithFile("afterdav-logo-base.png"_spr)) {
                 return false;
             }
-            m_detail = CCSprite::create("afterflow-logo-detail.png"_spr);
+            m_detail = CCSprite::create("afterdav-logo-detail.png"_spr);
             if (m_detail) {
                 m_detail->setAnchorPoint(CCPoint(0.f, 0.f));
                 m_detail->setPosition(CCPoint(0.f, 0.f));
@@ -4077,7 +4102,7 @@ finally {
     CCSprite* makeLogoMark(float size, ccColor3B const* overrideColor = nullptr) {
         CCSprite* sprite = ThemedLogo::create();
         if (!sprite) {
-            sprite = CCSprite::create("afterflow-logo.png"_spr);
+            sprite = CCSprite::create("afterdav-logo.png"_spr);
         }
         if (!sprite) {
             return nullptr;
@@ -4990,12 +5015,15 @@ finally {
     constexpr float FPS_TIP_Y = 68.f;
     constexpr float FPS_SWITCH_Y = -10.f;
     constexpr float FPS_SWITCH_H = 36.f;
-    constexpr int SIMPLE_OPT_COUNT = afterflow::simple::OPT_COUNT;
-    constexpr float SIMPLE_TOP_Y = 280.f;
-    constexpr float SIMPLE_TOP_H = 38.f;
-    constexpr float SIMPLE_ROW_Y[3] = { 232.f, 186.f, 140.f };
-    constexpr float SIMPLE_ROW_H = 40.f;
+    constexpr int SIMPLE_OPT_COUNT = afterdav::simple::OPT_COUNT;
+    constexpr int SIMPLE_ROW_COUNT = (SIMPLE_OPT_COUNT + 3) / 4;
+    constexpr float SIMPLE_TOP_Y = 284.f;
+    constexpr float SIMPLE_TOP_H = 34.f;
+    constexpr float SIMPLE_ROW_Y[SIMPLE_ROW_COUNT] = { 246.f, 208.f, 170.f, 132.f, 94.f };
+    constexpr float SIMPLE_ROW_H = 32.f;
     constexpr float SIMPLE_INFO_Y[3] = { 112.f, 86.f, 60.f };
+    constexpr float SIMPLE_PANE_INFO_Y[3] = { 76.f, 58.f, 40.f };
+    static_assert(SIMPLE_ROW_COUNT == 5, "simple mode layout expects 5 rows of 4 options");
 
     CCRect fpsChipRect(int index) { return spamChipRect(index); }
     CCRect fpsResRect() { return CCRect(spamColX(0), FPS_RES_Y, SPAM_COL_W * 2.f + SPAM_COL_GAP, FPS_RES_H); }
@@ -5019,9 +5047,9 @@ finally {
     int g_extraScroll = 0;
     constexpr int EXTRA_TILE_COUNT = EXTRA_ROW_COUNT * 2;
     constexpr float EXTRA_ROW_H = 42.f;
-    constexpr int EXTRA_MIN[EXTRA_ROW_COUNT] = { extra::THIN_MIN, extra::FREEZE_MIN, extra::CLEAN_MIN, fps::DYNAMIC_FLOOR_MIN, turbo::BUDGET_MIN, 0, phone::COOL_MIN, 0, 0, 0, 0 };
-    constexpr int EXTRA_MAX[EXTRA_ROW_COUNT] = { extra::THIN_MAX, extra::FREEZE_MAX, extra::CLEAN_MAX, fps::DYNAMIC_FLOOR_MAX, turbo::BUDGET_MAX, 0, phone::COOL_MAX, 0, 0, 0, 0 };
-    constexpr int EXTRA_STEP[EXTRA_ROW_COUNT] = { extra::THIN_STEP, extra::FREEZE_STEP, extra::CLEAN_STEP, fps::DYNAMIC_FLOOR_STEP, 2, 1, phone::COOL_STEP, 1, 1, 1, 1 };
+    constexpr int EXTRA_MIN[EXTRA_ROW_COUNT] = { extra::THIN_MIN, extra::FREEZE_MIN, extra::CLEAN_MIN, fps::DYNAMIC_FLOOR_MIN, turbo::BUDGET_MIN, 0, phone::COOL_MIN, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+    constexpr int EXTRA_MAX[EXTRA_ROW_COUNT] = { extra::THIN_MAX, extra::FREEZE_MAX, extra::CLEAN_MAX, fps::DYNAMIC_FLOOR_MAX, turbo::BUDGET_MAX, 0, phone::COOL_MAX, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+    constexpr int EXTRA_STEP[EXTRA_ROW_COUNT] = { extra::THIN_STEP, extra::FREEZE_STEP, extra::CLEAN_STEP, fps::DYNAMIC_FLOOR_STEP, 2, 1, phone::COOL_STEP, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 };
     constexpr float EXTRA_TRACK_PAD = 12.f;
 
     CCRect extraTileRect(int index) {
@@ -5073,7 +5101,7 @@ finally {
             case 5: return phone::texturesOn();
             case 6: return phone::coolOn();
             case 7: return phone::bufferOn();
-            default: return afterflow::boost::on(row - 8);
+            default: return afterdav::boost::on(row - 8);
         }
     }
 
@@ -5087,7 +5115,7 @@ finally {
             case 5: phone::setTextures(!phone::texturesOn()); break;
             case 6: phone::setCool(!phone::coolOn()); break;
             case 7: phone::setBuffer(!phone::bufferOn()); break;
-            default: afterflow::boost::toggle(row - 8); break;
+            default: afterdav::boost::toggle(row - 8); break;
         }
     }
 
@@ -5303,20 +5331,20 @@ finally {
 
     CCRect soundCellRect(int index) {
         auto card = soundCardRect();
-        float const cellWidth = (SOUND_CARD_WIDTH - 40.f - 8.f * static_cast<float>(SOUND_COLUMNS - 1)) / static_cast<float>(SOUND_COLUMNS);
+        float const cellWidth = (SOUND_CARD_WIDTH - 40.f - SOUND_CELL_GAP * static_cast<float>(SOUND_COLUMNS - 1)) / static_cast<float>(SOUND_COLUMNS);
         int const column = index % SOUND_COLUMNS;
         int const row = index / SOUND_COLUMNS;
         return CCRect(
-            card.getMinX() + 20.f + static_cast<float>(column) * (cellWidth + 8.f),
-            card.getMaxY() - 232.f - static_cast<float>(row) * 40.f,
+            card.getMinX() + 20.f + static_cast<float>(column) * (cellWidth + SOUND_CELL_GAP),
+            card.getMaxY() - 228.f - static_cast<float>(row) * SOUND_CELL_PITCH,
             cellWidth,
-            32.f
+            SOUND_CELL_H
         );
     }
 
     CCRect soundExtraRect() {
         auto card = soundCardRect();
-        return CCRect(card.getMinX() + 20.f, card.getMaxY() - 392.f, SOUND_CARD_WIDTH - 40.f, 32.f);
+        return CCRect(card.getMinX() + 20.f, card.getMaxY() - 428.f, SOUND_CARD_WIDTH - 40.f, 32.f);
     }
 
     CCRect configButtonRect(int index) {
@@ -5925,7 +5953,7 @@ finally {
             case TF_FOOTER: return CCRect(TAB_ITEM_X - 3.f, FOOT_Y - 4.f, TAB_ITEM_W + 6.f, FOOT_H + 8.f);
             case TF_FPSBOX: return CCRect(SPAM_INNER_X - 4.f, FPS_SWITCH_Y - 4.f, SPAM_INNER_W + 8.f, SPAM_CHIP_Y + SPAM_CHIP_H - FPS_SWITCH_Y + 10.f);
             case TF_BOOSTBOX: return CCRect(SPAM_INNER_X - 4.f, BOOST_ROW_Y[3] - 6.f, SPAM_INNER_W + 8.f, BOOST_ROW_Y[0] + BOOST_ROW_H - BOOST_ROW_Y[3] + 12.f);
-            case TF_SIMPLEBOX: return CCRect(SPAM_INNER_X - 4.f, SIMPLE_ROW_Y[2] - 6.f, SPAM_INNER_W + 8.f, SIMPLE_TOP_Y + SIMPLE_TOP_H - SIMPLE_ROW_Y[2] + 12.f);
+            case TF_SIMPLEBOX: return CCRect(SPAM_INNER_X - 4.f, SIMPLE_ROW_Y[SIMPLE_ROW_COUNT - 1] - 6.f, SPAM_INNER_W + 8.f, SIMPLE_TOP_Y + SIMPLE_TOP_H - SIMPLE_ROW_Y[SIMPLE_ROW_COUNT - 1] + 12.f);
             case TF_HELP: return CCRect(HELP_X, HELP_Y, HELP_W, DISMISS_HEIGHT);
             case TF_LANG: return CCRect(LANG_X, FOOT_Y, LANG_W, FOOT_H);
             case TF_DISMISS: return CCRect(DISMISS_X, DISMISS_Y, DISMISS_WIDTH, DISMISS_HEIGHT);
@@ -6092,12 +6120,12 @@ finally {
         ));
     }
 
-    class AfterflowMini;
+    class AfterdavMini;
 
-    class AfterflowOverlay : public CCLayer {
+    class AfterdavOverlay : public CCLayer {
     public:
-        static AfterflowOverlay* create();
-        ~AfterflowOverlay() override;
+        static AfterdavOverlay* create();
+        ~AfterdavOverlay() override;
         bool init() override;
         void onEnter() override;
         void onExit() override;
@@ -6132,7 +6160,7 @@ finally {
                 closePanel();
             }
         }
-#ifdef AFTERFLOW_LEGACY_GEODE
+#ifdef AFTERDAV_LEGACY_GEODE
         void scrollWheel(float y, float x) override;
 #else
         bool scrollWheel(float y, float x) override;
@@ -6495,7 +6523,7 @@ finally {
         CCNode* m_dismissButton = nullptr;
         CCNode* m_langButton = nullptr;
         CCNode* m_miniButton = nullptr;
-        AfterflowMini* m_mini = nullptr;
+        AfterdavMini* m_mini = nullptr;
         CCNode* m_helpButton = nullptr;
         CCNode* m_terminalButton = nullptr;
         CCRect m_safeArea;
@@ -6581,10 +6609,10 @@ finally {
         return area;
     }
 
-    class AfterflowMini : public CCLayer {
+    class AfterdavMini : public CCLayer {
     public:
-        static AfterflowMini* create(AfterflowOverlay* owner) {
-            auto* mini = new AfterflowMini();
+        static AfterdavMini* create(AfterdavOverlay* owner) {
+            auto* mini = new AfterdavMini();
             if (mini && mini->init(owner)) {
                 mini->autorelease();
                 return mini;
@@ -6593,7 +6621,7 @@ finally {
             return nullptr;
         }
 
-        bool init(AfterflowOverlay* owner) {
+        bool init(AfterdavOverlay* owner) {
             if (!CCLayer::init()) {
                 return false;
             }
@@ -6634,8 +6662,8 @@ finally {
             m_shown = shown;
             setVisible(shown);
             resetGesture();
-            unschedule(schedule_selector(AfterflowMini::glassTick));
-            unschedule(schedule_selector(AfterflowMini::fpsTick));
+            unschedule(schedule_selector(AfterdavMini::glassTick));
+            unschedule(schedule_selector(AfterdavMini::fpsTick));
             if (!shown) {
                 return;
             }
@@ -6643,8 +6671,8 @@ finally {
             loadGeometry();
             rebuild();
             refreshBackdrop();
-            schedule(schedule_selector(AfterflowMini::glassTick), 0.5f);
-            schedule(schedule_selector(AfterflowMini::fpsTick), 0.5f);
+            schedule(schedule_selector(AfterdavMini::glassTick), 0.5f);
+            schedule(schedule_selector(AfterdavMini::fpsTick), 0.5f);
         }
 
         void refresh() {
@@ -6659,8 +6687,8 @@ finally {
 
         void onExit() override {
             resetGesture();
-            unschedule(schedule_selector(AfterflowMini::glassTick));
-            unschedule(schedule_selector(AfterflowMini::fpsTick));
+            unschedule(schedule_selector(AfterdavMini::glassTick));
+            unschedule(schedule_selector(AfterdavMini::fpsTick));
             CCLayer::onExit();
         }
 
@@ -6829,7 +6857,7 @@ finally {
             ccColor3B tint = { 255, 255, 255 };
         };
 
-        AfterflowOverlay* m_owner = nullptr;
+        AfterdavOverlay* m_owner = nullptr;
         CCNode* m_root = nullptr;
         CCNode* m_content = nullptr;
         CCDrawNode* m_shadow = nullptr;
@@ -6871,34 +6899,34 @@ finally {
 
         static bool moduleOn(int index) {
             switch (index) {
-                case 0: return afterflow::simple::masterOn();
-                case 1: return afterflow::turbo::liteOn();
-                case 2: return afterflow::turbo::budgetOn();
-                case 3: return afterflow::extra::thinOn();
-                case 4: return afterflow::extra::freezeOn();
-                case 5: return afterflow::extra::cleanOn();
-                case 6: return afterflow::phone::texturesOn();
-                case 7: return afterflow::phone::coolOn();
-                case 8: return afterflow::phone::bufferOn();
-                case 9: return afterflow::fps::dynamicResolution();
-                default: return afterflow::boost::on(index - 10);
+                case 0: return afterdav::simple::masterOn();
+                case 1: return afterdav::turbo::liteOn();
+                case 2: return afterdav::turbo::budgetOn();
+                case 3: return afterdav::extra::thinOn();
+                case 4: return afterdav::extra::freezeOn();
+                case 5: return afterdav::extra::cleanOn();
+                case 6: return afterdav::phone::texturesOn();
+                case 7: return afterdav::phone::coolOn();
+                case 8: return afterdav::phone::bufferOn();
+                case 9: return afterdav::fps::dynamicResolution();
+                default: return afterdav::boost::on(index - 10);
             }
         }
 
         static void toggleModule(int index) {
             bool const next = !moduleOn(index);
             switch (index) {
-                case 0: afterflow::simple::setMaster(next); break;
-                case 1: afterflow::turbo::setLite(next); break;
-                case 2: afterflow::turbo::setBudget(next); break;
-                case 3: afterflow::extra::setThin(next); break;
-                case 4: afterflow::extra::setFreeze(next); break;
-                case 5: afterflow::extra::setClean(next); break;
-                case 6: afterflow::phone::setTextures(next); break;
-                case 7: afterflow::phone::setCool(next); break;
-                case 8: afterflow::phone::setBuffer(next); break;
-                case 9: afterflow::fps::setDynamicResolution(next); break;
-                default: afterflow::boost::toggle(index - 10); break;
+                case 0: afterdav::simple::setMaster(next); break;
+                case 1: afterdav::turbo::setLite(next); break;
+                case 2: afterdav::turbo::setBudget(next); break;
+                case 3: afterdav::extra::setThin(next); break;
+                case 4: afterdav::extra::setFreeze(next); break;
+                case 5: afterdav::extra::setClean(next); break;
+                case 6: afterdav::phone::setTextures(next); break;
+                case 7: afterdav::phone::setCool(next); break;
+                case 8: afterdav::phone::setBuffer(next); break;
+                case 9: afterdav::fps::setDynamicResolution(next); break;
+                default: afterdav::boost::toggle(index - 10); break;
             }
         }
 
@@ -6906,7 +6934,7 @@ finally {
             if (!m_fpsLabel || !m_shown) {
                 return;
             }
-            int const value = afterflow::turbo::fpsNow();
+            int const value = afterdav::turbo::fpsNow();
             if (value == m_fpsShown) {
                 return;
             }
@@ -7524,9 +7552,9 @@ finally {
                         break;
                     }
                     case Look::Swatch: {
-                        m_bg->drawCircle(center, 7.5f, color4(item.tint, A(255)), 1.f, panelTint(A(60)), 22);
+                        m_bg->drawCircle(center, 7.f, color4(item.tint, A(255)), 1.f, panelTint(A(60)), 22);
                         if (item.on) {
-                            m_bg->drawCircle(center, 10.5f, none, 1.8f, color4(onSurfaceStrong(), A(240)), 26);
+                            m_bg->drawCircle(center, 9.4f, none, 1.6f, color4(onSurfaceStrong(), A(240)), 26);
                         }
                         break;
                     }
@@ -7590,7 +7618,7 @@ finally {
                 return;
             }
             m_content->removeAllChildrenWithCleanup(true);
-            m_fpsShown = afterflow::turbo::fpsNow();
+            m_fpsShown = afterdav::turbo::fpsNow();
             bool const minimized = m_scale <= 0.7f;
             float const labelScale = minimized ? 0.35f : 0.5f;
             float const labelY = minimized ? 6.f : 9.f;
@@ -7602,7 +7630,7 @@ finally {
                 auto* director = CCDirector::sharedDirector();
                 if (director) {
                     CCSize const win = director->getWinSize();
-                    int const temp = afterflow::phone::temperatureCelsius();
+                    int const temp = afterdav::phone::temperatureCelsius();
                     std::string extra = fmt::format("{}x{}", static_cast<int>(win.width), static_cast<int>(win.height));
                     if (temp >= 0) {
                         extra += fmt::format("  {}°C", temp);
@@ -7685,46 +7713,46 @@ finally {
             auto* mod = Mod::get();
             switch (hit) {
                 case Hit::Stage:
-                    playUiSound("afterflow-ui-tap.wav");
+                    playUiSound("afterdav-ui-tap.wav");
                     setStageIndex(index);
                     refresh();
                     break;
                 case Hit::Orb:
-                    playUiSound("afterflow-ui-tap.wav");
+                    playUiSound("afterdav-ui-tap.wav");
                     setOrbBufferEnabled(!state.orbBufferEnabled);
                     rebuild();
                     break;
                 case Hit::Spam:
-                    playUiSound("afterflow-ui-tap.wav");
+                    playUiSound("afterdav-ui-tap.wav");
                     spamToggle();
                     rebuild();
                     break;
                 case Hit::Gear:
-                    playUiSound("afterflow-ui-tab.wav");
+                    playUiSound("afterdav-ui-tab.wav");
                     m_page = m_page == Page::Settings ? Page::Modes : Page::Settings;
                     rebuild();
                     refreshBackdrop();
                     break;
                 case Hit::FpsPage:
-                    playUiSound("afterflow-ui-tab.wav");
+                    playUiSound("afterdav-ui-tab.wav");
                     m_page = m_page == Page::Fps ? Page::Modes : Page::Fps;
                     rebuild();
                     refreshBackdrop();
                     break;
                 case Hit::Module:
-                    playUiSound("afterflow-ui-tap.wav");
+                    playUiSound("afterdav-ui-tap.wav");
                     toggleModule(index);
                     rebuild();
                     break;
                 case Hit::Expand: {
-                    Ref<AfterflowOverlay> owner = m_owner;
+                    Ref<AfterdavOverlay> owner = m_owner;
                     if (owner) {
                         owner->openPanel();
                     }
                     break;
                 }
                 case Hit::Close: {
-                    playUiSound("afterflow-ui-close.wav");
+                    playUiSound("afterdav-ui-close.wav");
                     mod->setSettingValue<bool>(MINI_MODE_KEY, false);
                     if (m_owner) {
                         m_owner->syncMini();
@@ -7732,7 +7760,7 @@ finally {
                     break;
                 }
                 case Hit::Style: {
-                    playUiSound("afterflow-ui-tap.wav");
+                    playUiSound("afterdav-ui-tap.wav");
                     int const next = (miniStyleIndex() + 1) % 3;
                     mod->setSettingValue<bool>("potato-mode", next == 2);
                     if (next != 2) {
@@ -7753,7 +7781,7 @@ finally {
                     if (index < 0 || index >= THEME_COUNT) {
                         break;
                     }
-                    playUiSound("afterflow-ui-tap.wav");
+                    playUiSound("afterdav-ui-tap.wav");
                     auto const& theme = THEMES[index];
                     mod->setSettingValue<ccColor3B>("ui-primary-color", hexColor(theme.primary));
                     mod->setSettingValue<ccColor3B>("ui-secondary-color", hexColor(theme.secondary));
@@ -7768,7 +7796,7 @@ finally {
                 }
                 case Hit::SizeDown:
                 case Hit::SizeUp: {
-                    playUiSound("afterflow-ui-tap.wav");
+                    playUiSound("afterdav-ui-tap.wav");
                     float const step = hit == Hit::SizeUp ? 0.1f : -0.1f;
                     m_scale = clampScale(std::round((m_scale + step) * 10.f) / 10.f);
                     rebuild();
@@ -7777,7 +7805,7 @@ finally {
                 }
                 case Hit::OpacityDown:
                 case Hit::OpacityUp: {
-                    playUiSound("afterflow-ui-tap.wav");
+                    playUiSound("afterdav-ui-tap.wav");
                     float const step = hit == Hit::OpacityUp ? 0.05f : -0.05f;
                     float const next = std::clamp(std::round((miniOpacity() + step) * 20.f) / 20.f, MINI_OPACITY_MIN, 1.f);
                     mod->setSettingValue<double>(MINI_OPACITY_KEY, static_cast<double>(next));
@@ -7785,7 +7813,7 @@ finally {
                     break;
                 }
                 case Hit::Language: {
-                    playUiSound("afterflow-ui-tap.wav");
+                    playUiSound("afterdav-ui-tap.wav");
                     std::string const current = Mod::get()->getSettingValue<std::string>("ui-language");
                     std::string next = current == "en" ? "es" : "en";
                     mod->setSettingValue<std::string>("ui-language", next);
@@ -7796,14 +7824,14 @@ finally {
                     break;
                 }
                 case Hit::More: {
-                    playUiSound("afterflow-ui-tap.wav");
+                    playUiSound("afterdav-ui-tap.wav");
                     if (m_owner) {
                         m_owner->openPrefsFromMini();
                     }
                     break;
                 }
                 case Hit::Help: {
-                    playUiSound("afterflow-ui-tap.wav");
+                    playUiSound("afterdav-ui-tap.wav");
                     if (m_owner) {
                         m_owner->showHelp();
                     }
@@ -7815,8 +7843,8 @@ finally {
         }
     };
 
-    AfterflowOverlay* AfterflowOverlay::create() {
-        auto* overlay = new AfterflowOverlay();
+    AfterdavOverlay* AfterdavOverlay::create() {
+        auto* overlay = new AfterdavOverlay();
         if (overlay && overlay->init()) {
             overlay->autorelease();
             return overlay;
@@ -7825,7 +7853,7 @@ finally {
         return nullptr;
     }
 
-    bool AfterflowOverlay::init() {
+    bool AfterdavOverlay::init() {
         if (!CCLayer::init()) {
             return false;
         }
@@ -7912,7 +7940,7 @@ finally {
         addChild(m_launcher, 2);
         rebuildLauncher();
 
-        m_mini = AfterflowMini::create(this);
+        m_mini = AfterdavMini::create(this);
         if (m_mini) {
             addChild(m_mini, 3);
         }
@@ -7923,7 +7951,7 @@ finally {
         return true;
     }
 
-    void AfterflowOverlay::buildDeck() {
+    void AfterdavOverlay::buildDeck() {
         ccColor4F none = color4(0, 0, 0, 0);
 
         m_shell = nullptr;
@@ -8791,7 +8819,7 @@ finally {
         for (int index = 0; index < 3; ++index) {
             if (auto* label = makeLabel("-", false, 0.44f, index == 0 ? softTextColor() : faintTextColor())) {
                 label->setAnchorPoint(CCPoint(0.f, 0.5f));
-                label->setPosition(CCPoint(SPAM_INNER_X + 2.f, SIMPLE_INFO_Y[index]));
+                label->setPosition(CCPoint(SPAM_INNER_X + 2.f, SIMPLE_PANE_INFO_Y[index]));
                 m_simplePane->addChild(label, 2);
                 m_simpleInfoLabels[index] = label;
             }
@@ -8889,7 +8917,7 @@ finally {
         buildTutorialLayer();
     }
 
-    void AfterflowOverlay::rebuildDeck() {
+    void AfterdavOverlay::rebuildDeck() {
         if (!m_deck) {
             return;
         }
@@ -8913,7 +8941,7 @@ finally {
         }
     }
 
-    void AfterflowOverlay::layout() {
+    void AfterdavOverlay::layout() {
         auto winSize = CCDirector::get()->getWinSize();
         setContentSize(winSize);
         if (m_scrim) {
@@ -9000,7 +9028,7 @@ finally {
         }
     }
 
-    void AfterflowOverlay::animateSide(bool show) {
+    void AfterdavOverlay::animateSide(bool show) {
         auto const winSize = CCDirector::get()->getWinSize();
         auto const alignment = Mod::get()->getSettingValue<std::string>("ui-panel-position");
         bool const left = alignment == "left";
@@ -9064,7 +9092,7 @@ finally {
         m_sideEdge->runAction(CCEaseExponentialOut::create(CCMoveTo::create(animTime(0.3f), CCPoint(edgeOn, 0.f))));
     }
 
-    void AfterflowOverlay::restyle() {
+    void AfterdavOverlay::restyle() {
         if (!m_deck) {
             return;
         }
@@ -9081,7 +9109,7 @@ finally {
         refresh();
     }
 
-    void AfterflowOverlay::rebuildLauncher() {
+    void AfterdavOverlay::rebuildLauncher() {
         if (!m_launcher) {
             return;
         }
@@ -9112,7 +9140,7 @@ finally {
         }
     }
 
-    void AfterflowOverlay::redrawLauncherGlass() {
+    void AfterdavOverlay::redrawLauncherGlass() {
         if (!m_launcherGlass) {
             return;
         }
@@ -9122,7 +9150,7 @@ finally {
         drawLauncherGlass(m_launcherGlass, CCRect(3.f, 3.f, 62.f, 62.f), m_launcherGlassLive, launcherOpacity(), launcherColor());
     }
 
-    void AfterflowOverlay::launcherGlassTick(float) {
+    void AfterdavOverlay::launcherGlassTick(float) {
         if (!isMobileHost() || !m_launcher || !m_launcher->isVisible() || m_isOpen || !m_launcherGlass || !getLauncherGlass()) {
             return;
         }
@@ -9142,7 +9170,7 @@ finally {
         }
     }
 
-    void AfterflowOverlay::launcherHoldTick(float) {
+    void AfterdavOverlay::launcherHoldTick(float) {
         if (!m_isDraggingLauncher || m_launcherMoved || !m_launcher) {
             return;
         }
@@ -9166,11 +9194,11 @@ finally {
         say("floating button glass {}", glassOn ? "on" : "off");
     }
 
-    CCPoint AfterflowOverlay::defaultLauncherPosition() const {
+    CCPoint AfterdavOverlay::defaultLauncherPosition() const {
         return CCPoint(m_safeArea.getMaxX() - 44.f, m_safeArea.getMaxY() - 104.f);
     }
 
-    CCPoint AfterflowOverlay::clampLauncherPosition(CCPoint const& position) const {
+    CCPoint AfterdavOverlay::clampLauncherPosition(CCPoint const& position) const {
         auto const area = buttonArea(m_safeArea);
         float const margin = 34.f * m_launcherScale + (longPhoneMode() ? 0.f : 2.f);
         float minX = area.getMinX() + margin;
@@ -9186,7 +9214,7 @@ finally {
         return CCPoint(std::clamp(position.x, minX, maxX), std::clamp(position.y, minY, maxY));
     }
 
-    void AfterflowOverlay::saveLauncherPosition() {
+    void AfterdavOverlay::saveLauncherPosition() {
         auto const area = buttonArea(m_safeArea);
         float width = std::max(1.f, area.size.width);
         float height = std::max(1.f, area.size.height);
@@ -9196,7 +9224,7 @@ finally {
         Mod::get()->setSavedValue("ui-button-y", normalizedY);
     }
 
-    void AfterflowOverlay::applyTheme(int index) {
+    void AfterdavOverlay::applyTheme(int index) {
         if (index < 0 || index >= THEME_COUNT) {
             return;
         }
@@ -9208,7 +9236,7 @@ finally {
         rebuildDeck();
     }
 
-    void AfterflowOverlay::buildCreditsLayer() {
+    void AfterdavOverlay::buildCreditsLayer() {
         if (!m_deck || m_creditsLayer) {
             return;
         }
@@ -9364,14 +9392,14 @@ finally {
         }
     }
 
-    void AfterflowOverlay::closeCreditsLayer() {
+    void AfterdavOverlay::closeCreditsLayer() {
         if (m_creditsLayer) {
             m_creditsLayer->removeFromParentAndCleanup(true);
             m_creditsLayer = nullptr;
         }
     }
 
-    void AfterflowOverlay::closePrefsLayer() {
+    void AfterdavOverlay::closePrefsLayer() {
         if (m_prefsLayer) {
             m_prefsLayer->removeFromParentAndCleanup(true);
             m_prefsLayer = nullptr;
@@ -9379,19 +9407,19 @@ finally {
         m_prefHits.clear();
     }
 
-    void AfterflowOverlay::dismissPrefsLayer() {
+    void AfterdavOverlay::dismissPrefsLayer() {
         auto* layer = m_prefsLayer;
         m_prefsLayer = nullptr;
         m_prefHits.clear();
         dismissSheetLayer(layer);
     }
 
-    void AfterflowOverlay::reopenPrefs(int animation) {
+    void AfterdavOverlay::reopenPrefs(int animation) {
         closePrefsLayer();
         buildPrefsLayer(animation);
     }
 
-    void AfterflowOverlay::beginPrefCapture(std::string const& setting) {
+    void AfterdavOverlay::beginPrefCapture(std::string const& setting) {
         if (setting.empty()) {
             return;
         }
@@ -9403,7 +9431,7 @@ finally {
         reopenPrefs();
     }
 
-    void AfterflowOverlay::cancelPrefCapture() {
+    void AfterdavOverlay::cancelPrefCapture() {
         if (m_prefCapture.empty()) {
             return;
         }
@@ -9413,7 +9441,7 @@ finally {
         reopenPrefs();
     }
 
-    void AfterflowOverlay::applyPrefKey(Keybind const& keybind, bool clear) {
+    void AfterdavOverlay::applyPrefKey(Keybind const& keybind, bool clear) {
         auto const settingName = m_prefCapture;
         m_prefCapture.clear();
         g_stageKeyCapture = false;
@@ -9436,7 +9464,7 @@ finally {
         reopenPrefs();
     }
 
-    void AfterflowOverlay::handlePrefsTap(CCPoint const& point) {
+    void AfterdavOverlay::handlePrefsTap(CCPoint const& point) {
         auto const card = prefsCardRect();
         if (!card.containsPoint(point)) {
             m_prefCapture.clear();
@@ -9448,7 +9476,7 @@ finally {
             if (!hit.rect.containsPoint(point)) {
                 continue;
             }
-            playUiSound("afterflow-ui-tap.wav");
+            playUiSound("afterdav-ui-tap.wav");
             if (hit.action != PrefAction::Key && !m_prefCapture.empty()) {
                 m_prefCapture.clear();
                 g_stageKeyCapture = false;
@@ -9536,7 +9564,7 @@ finally {
         }
     }
 
-    void AfterflowOverlay::buildPrefsLayer(int animation) {
+    void AfterdavOverlay::buildPrefsLayer(int animation) {
         if (!m_deck || m_prefsLayer) {
             return;
         }
@@ -9718,16 +9746,17 @@ finally {
             }
         }
         else if (m_prefsPage == 1) {
-            float const pitch = (width - 44.f) / static_cast<float>(THEMES_PER_ROW);
+            constexpr int PREFS_THEMES_PER_ROW = 12;
+            float const pitch = (width - 44.f) / static_cast<float>(PREFS_THEMES_PER_ROW);
             auto const current = getUIPrimaryColor();
             auto* swatches = makeDrawNode();
             if (swatches) {
                 sheet->addChild(swatches, 2);
             }
             for (int index = 0; index < THEME_COUNT; ++index) {
-                int const column = index % THEMES_PER_ROW;
-                int const row = index / THEMES_PER_ROW;
-                CCPoint const center(22.f + pitch * (static_cast<float>(column) + 0.5f), top - 40.f - static_cast<float>(row) * 62.f);
+                int const column = index % PREFS_THEMES_PER_ROW;
+                int const row = index / PREFS_THEMES_PER_ROW;
+                CCPoint const center(22.f + pitch * (static_cast<float>(column) + 0.5f), top - 40.f - static_cast<float>(row) * 50.f);
                 auto const color = hexColor(THEMES[index].primary);
                 bool const selected = color.r == current.r && color.g == current.g && color.b == current.b;
                 if (swatches) {
@@ -9740,7 +9769,7 @@ finally {
                         32
                     );
                 }
-                addHit(CCRect(center.x - pitch * 0.5f, center.y - 28.f, pitch, 56.f), PrefAction::Theme, "", index);
+                addHit(CCRect(center.x - pitch * 0.5f, center.y - 24.f, pitch, 48.f), PrefAction::Theme, "", index);
             }
             addHint("tap a color to apply it", 40.f);
         }
@@ -9837,14 +9866,18 @@ finally {
         {
             "mouse", "gaming", "old mouse", "blue", "red", "brown", "membrane", "laptop", "thock", "topre",
             "silver", "cream", "tactile", "typewriter", "low", "trackpad", "button", "dome", "bar", "optical",
+            "pink", "green", "purple", "yellow", "white", "black", "orange", "teal", "jade", "amber",
+            "bamboo", "hybrid", "ceramic", "glass", "metal", "chalk", "rubber", "soft tap", "crisp", "snap",
         },
         {
             "deep mouse", "heavy mouse", "soft key", "clicky", "muted", "felt", "foam", "gasket", "poron", "lubed",
             "heavy blue", "heavy red", "heavy brown", "low thock", "deep thock", "thud", "knock", "tap", "wood tap", "desk",
+            "air tap", "glass tap", "pebble", "bubble", "pop", "tick", "soft click", "flick", "pluck", "drum",
+            "bell", "chime", "clap", "cork", "cap", "latch", "switch", "zip", "stone", "spring",
         },
     };
 
-    void AfterflowOverlay::buildSoundLayer(bool animate) {
+    void AfterdavOverlay::buildSoundLayer(bool animate) {
         if (!m_deck || m_soundLayer) {
             return;
         }
@@ -9957,7 +9990,7 @@ finally {
         drawSoundCells();
     }
 
-    void AfterflowOverlay::closeSoundLayer() {
+    void AfterdavOverlay::closeSoundLayer() {
         m_soundDragging = false;
         m_soundBarNode = nullptr;
         m_soundCellsNode = nullptr;
@@ -9967,7 +10000,7 @@ finally {
         }
     }
 
-    void AfterflowOverlay::dismissSoundLayer() {
+    void AfterdavOverlay::dismissSoundLayer() {
         m_soundDragging = false;
         m_soundBarNode = nullptr;
         m_soundCellsNode = nullptr;
@@ -9976,7 +10009,7 @@ finally {
         dismissSheetLayer(layer);
     }
 
-    void AfterflowOverlay::drawSoundVolume() {
+    void AfterdavOverlay::drawSoundVolume() {
         if (!m_soundBarNode) {
             return;
         }
@@ -10028,7 +10061,7 @@ finally {
         }
     }
 
-    void AfterflowOverlay::drawSoundCells() {
+    void AfterdavOverlay::drawSoundCells() {
         if (!m_soundCellsNode) {
             return;
         }
@@ -10071,7 +10104,7 @@ finally {
                 back->setPosition(CCPoint(rect.getMinX() - card.getMinX() + 2.f, rect.getMinY() - card.getMinY()));
                 m_soundCellsNode->addChild(back, 0);
             }
-            std::string const text = set == 1 ? "mobile - 20 sounds" : "pc - 20 sounds";
+            std::string const text = set == 1 ? "mobile - 40 sounds" : "pc - 40 sounds";
             if (auto* label = makeLabel(text, false, 0.46f, active ? accentColor() : softTextColor())) {
                 label->setPosition(CCPoint(
                     rect.getMinX() - card.getMinX() + rect.size.width * 0.5f,
@@ -10099,7 +10132,8 @@ finally {
             }
             back->setPosition(CCPoint(rect.getMinX() - card.getMinX(), rect.getMinY() - card.getMinY()));
             m_soundCellsNode->addChild(back, 0);
-            if (auto* label = makeLabel(SOUND_NAMES[m_soundSet][index], false, 0.42f, selected ? accentColor() : softTextColor())) {
+            char const* const soundName = SOUND_NAMES[m_soundSet][index];
+            if (auto* label = makeLabel(soundName ? soundName : "?", false, 0.42f, selected ? accentColor() : softTextColor())) {
                 label->setPosition(CCPoint(
                     rect.getMinX() - card.getMinX() + rect.size.width * 0.5f,
                     rect.getMinY() - card.getMinY() + rect.size.height * 0.5f
@@ -10131,7 +10165,7 @@ finally {
         }
     }
 
-    void AfterflowOverlay::setSoundVolume(float volume) {
+    void AfterdavOverlay::setSoundVolume(float volume) {
         long const steps = std::clamp(
             std::lround(volume / SOUND_VOLUME_STEP),
             0L,
@@ -10145,13 +10179,13 @@ finally {
         drawSoundVolume();
     }
 
-    void AfterflowOverlay::setSoundVolumeFromX(float x) {
+    void AfterdavOverlay::setSoundVolumeFromX(float x) {
         auto const bar = soundBarRect();
         float const ratio = std::clamp((x - bar.getMinX()) / bar.size.width, 0.f, 1.f);
         setSoundVolume(ratio * SOUND_VOLUME_MAX);
     }
 
-    void AfterflowOverlay::pickSound(bool touchSet, int variant) {
+    void AfterdavOverlay::pickSound(bool touchSet, int variant) {
         Mod::get()->setSettingValue<int64_t>("click-sound", static_cast<int64_t>(variant + (touchSet ? SOUND_VARIANTS : 0)));
         drawSoundCells();
         if (m_soundLayer) {
@@ -10165,7 +10199,7 @@ finally {
         }
     }
 
-    void AfterflowOverlay::handleSoundTap(CCPoint const& point) {
+    void AfterdavOverlay::handleSoundTap(CCPoint const& point) {
         if (soundCloseHit().containsPoint(point) || !soundCardRect().containsPoint(point)) {
             dismissSoundLayer();
             return;
@@ -10209,7 +10243,7 @@ finally {
         }
     }
 
-    void AfterflowOverlay::buildLogLayer() {
+    void AfterdavOverlay::buildLogLayer() {
         if (!m_deck || m_logLayer) {
             return;
         }
@@ -10319,7 +10353,7 @@ finally {
         refresh();
     }
 
-    void AfterflowOverlay::closeLogLayer() {
+    void AfterdavOverlay::closeLogLayer() {
         m_logViewDragging = false;
         m_logViewDragMoved = false;
         if (m_logLayer) {
@@ -10334,7 +10368,7 @@ finally {
         m_logViewBar = nullptr;
     }
 
-    void AfterflowOverlay::applyChip() {
+    void AfterdavOverlay::applyChip() {
         if (!m_chipBar) {
             return;
         }
@@ -10361,7 +10395,7 @@ finally {
         }
     }
 
-    void AfterflowOverlay::applyTab() {
+    void AfterdavOverlay::applyTab() {
         if (m_activeTab < 0) { m_activeTab = 0; }
         if (m_activeTab >= TAB_COUNT) { m_activeTab = TAB_COUNT - 1; }
 
@@ -10485,7 +10519,7 @@ finally {
         if (m_terminalButton) { m_terminalButton->setVisible(false); }
     }
 
-    void AfterflowOverlay::openSpamWarn(int cps) {
+    void AfterdavOverlay::openSpamWarn(int cps) {
         if (!m_spamWarn || !m_spamWarnBar) {
             return;
         }
@@ -10523,14 +10557,14 @@ finally {
         m_spamWarnOpen = true;
     }
 
-    void AfterflowOverlay::closeSpamWarn() {
+    void AfterdavOverlay::closeSpamWarn() {
         m_spamWarnOpen = false;
         if (m_spamWarn) {
             m_spamWarn->setVisible(false);
         }
     }
 
-    void AfterflowOverlay::refreshSpam() {
+    void AfterdavOverlay::refreshSpam() {
         if (!m_spamBar || !m_spamPane || m_activeTab != 4) {
             return;
         }
@@ -10639,7 +10673,7 @@ finally {
         }
     }
 
-    void AfterflowOverlay::refreshFps() {
+    void AfterdavOverlay::refreshFps() {
         if (!m_fpsBar || !m_fpsPane || m_activeTab != 5) {
             return;
         }
@@ -10763,7 +10797,7 @@ finally {
         }
     }
 
-    void AfterflowOverlay::refreshFpsSwitch() {
+    void AfterdavOverlay::refreshFpsSwitch() {
         if (!m_fpsSwitchBar) {
             return;
         }
@@ -10773,7 +10807,7 @@ finally {
             + (turbo::budgetOn() ? 1 : 0) + (turbo::liteOn() ? 1 : 0);
         int const extraCount = (extra::thinOn() ? 1 : 0) + (extra::freezeOn() ? 1 : 0) + (extra::cleanOn() ? 1 : 0)
             + (phone::texturesOn() ? 1 : 0) + (phone::coolOn() ? 1 : 0) + (phone::bufferOn() ? 1 : 0)
-            + afterflow::boost::activeCount();
+            + afterdav::boost::activeCount();
         std::string const signature = fmt::format("{}|{}|{}|{}|{}", m_fpsPage, master, es, boostCount, extraCount);
         bool const redraw = signature != m_fpsSwitchSignature;
         if (redraw) {
@@ -10798,7 +10832,7 @@ finally {
         spamSetText(m_fpsSwitchLabels[3], fmt::format("extra: {}/15", extraCount), 0.54f, switchWidth);
     }
 
-    void AfterflowOverlay::refreshSimple() {
+    void AfterdavOverlay::refreshSimple() {
         if (!m_simpleBar || !m_simplePane) {
             return;
         }
@@ -10839,10 +10873,14 @@ finally {
         static char const* const namesEn[SIMPLE_OPT_COUNT] = {
             "no player particles", "no effect particles", "no level particles", "no icon trail", "no fade trail",
             "hide wave trail", "no rings", "no impacts", "no spawn fx", "better culling",
+            "no coin particles", "no star particles", "no portal particles", "no pad particles", "no orb particles",
+            "no death particles", "no checkpoint fx", "no complete fx", "hide grid lines", "hide border",
         };
         static char const* const namesEs[SIMPLE_OPT_COUNT] = {
             "sin partículas jugador", "sin partículas efectos", "sin partículas nivel", "sin trail icono", "sin trail fade",
             "ocultar wave", "sin anillos", "sin impactos", "sin spawn fx", "mejor culling",
+            "sin partículas moneda", "sin partículas estrella", "sin partículas portal", "sin partículas pad", "sin partículas orbe",
+            "sin partículas muerte", "sin fx checkpoint", "sin fx completar", "ocultar cuadrícula", "ocultar borde",
         };
         spamSetText(m_simpleMasterLabel, es ? (master ? "modo simple: on" : "modo simple: off")
                                             : (master ? "simple mode: on" : "simple mode: off"), 0.62f, SPAM_COL_W * 2.f - 16.f);
@@ -10851,7 +10889,8 @@ finally {
         for (int index = 0; index < SIMPLE_OPT_COUNT; ++index) {
             bool const on = simple::optionOn(index);
             std::string const state = es ? (on ? " sí" : " no") : (on ? " on" : " off");
-            spamSetText(m_simpleOptLabels[index], std::string(es ? namesEs[index] : namesEn[index]) + ":" + state, 0.52f, SPAM_COL_W - 12.f);
+            char const* const optName = es ? namesEs[index] : namesEn[index];
+            spamSetText(m_simpleOptLabels[index], std::string(optName ? optName : "?") + ":" + state, 0.52f, SPAM_COL_W - 12.f);
         }
 
         int const active = simple::optionsOnCount();
@@ -10889,7 +10928,7 @@ finally {
         }
     }
 
-    void AfterflowOverlay::refreshExtra() {
+    void AfterdavOverlay::refreshExtra() {
         if (!m_extraBar || !m_extraPane) {
             return;
         }
@@ -11020,7 +11059,7 @@ finally {
         }
     }
 
-    void AfterflowOverlay::setExtraFromX(float x) {
+    void AfterdavOverlay::setExtraFromX(float x) {
         if (m_extraRow < 0 || m_extraRow >= EXTRA_ROW_COUNT) {
             return;
         }
@@ -11043,7 +11082,7 @@ finally {
         }
     }
 
-    void AfterflowOverlay::refreshBoost() {
+    void AfterdavOverlay::refreshBoost() {
         if (!m_boostBar || !m_boostPane) {
             return;
         }
@@ -11143,7 +11182,7 @@ finally {
         }
     }
 
-    void AfterflowOverlay::refresh() {
+    void AfterdavOverlay::refresh() {
         if (!m_deck) {
             return;
         }
@@ -11736,7 +11775,7 @@ finally {
             for (int index = 0; index < THEME_COUNT; ++index) {
                 ccColor3B const candidate = hexColor(THEMES[index].primary);
                 if (candidate.r == primary.r && candidate.g == primary.g && candidate.b == primary.b) {
-                    themeName = THEMES[index].name;
+                    themeName = THEMES[index].name ? THEMES[index].name : "";
                     break;
                 }
             }
@@ -11790,25 +11829,25 @@ finally {
         updateHints();
     }
 
-    void AfterflowOverlay::updateHints() {
+    void AfterdavOverlay::updateHints() {
         if (m_stageHintKeyLabel) { m_stageHintKeyLabel->setVisible(false); }
         if (m_stageHintLabel) { m_stageHintLabel->setVisible(false); }
         if (m_panelHintKeyLabel) { m_panelHintKeyLabel->setVisible(false); }
         if (m_panelHintLabel) { m_panelHintLabel->setVisible(false); }
     }
-    void AfterflowOverlay::tickRefresh(float) {
+    void AfterdavOverlay::tickRefresh(float) {
         if (m_isOpen) {
             refresh();
         }
     }
 
-    void AfterflowOverlay::openPanel() {
+    void AfterdavOverlay::openPanel() {
         if (m_isOpen) {
             return;
         }
         m_isOpen = true;
         syncMini();
-        playUiSound("afterflow-ui-open.wav");
+        playUiSound("afterdav-ui-open.wav");
         m_logScroll = 0.f;
         m_logViewScroll = 0.f;
         m_logLastCount = 0;
@@ -11834,8 +11873,8 @@ finally {
             }),
             nullptr
         ));
-        schedule(schedule_selector(AfterflowOverlay::tickRefresh), potatoMode() ? 0.5f : 0.2f);
-        schedule(schedule_selector(AfterflowOverlay::animTick));
+        schedule(schedule_selector(AfterdavOverlay::tickRefresh), potatoMode() ? 0.5f : 0.2f);
+        schedule(schedule_selector(AfterdavOverlay::animTick));
 
         m_scrim->stopAllActions();
         m_scrim->setVisible(true);
@@ -11853,7 +11892,7 @@ finally {
         }
     }
 
-    void AfterflowOverlay::closePanel() {
+    void AfterdavOverlay::closePanel() {
         if (!m_isOpen) {
             return;
         }
@@ -11874,8 +11913,8 @@ finally {
         m_logDragging = false;
         m_logDragMoved = false;
         m_isOpen = false;
-        unschedule(schedule_selector(AfterflowOverlay::tickRefresh));
-        unschedule(schedule_selector(AfterflowOverlay::animTick));
+        unschedule(schedule_selector(AfterdavOverlay::tickRefresh));
+        unschedule(schedule_selector(AfterdavOverlay::animTick));
 
         m_deck->stopAllActions();
         m_deck->runAction(CCSequence::create(
@@ -11922,12 +11961,12 @@ finally {
         syncMini();
     }
 
-    void AfterflowOverlay::requestOpenPanel() {
+    void AfterdavOverlay::requestOpenPanel() {
         if (m_isOpen || m_openQueued) {
             return;
         }
         m_openQueued = true;
-        Ref<AfterflowOverlay> self = this;
+        Ref<AfterdavOverlay> self = this;
         Loader::get()->queueInMainThread([self] {
             self->m_openQueued = false;
             auto* scene = CCScene::get();
@@ -11938,7 +11977,7 @@ finally {
         });
     }
 
-    void AfterflowOverlay::togglePanel() {
+    void AfterdavOverlay::togglePanel() {
         if (g_stageKeyCapture) {
             cancelStageKeyCapture();
             return;
@@ -11951,7 +11990,7 @@ finally {
         }
     }
 
-    void AfterflowOverlay::syncMini() {
+    void AfterdavOverlay::syncMini() {
         bool const wanted = miniRequested() && !m_isOpen && !inEditor();
         if (m_mini && m_mini->shown() != wanted) {
             m_mini->setShown(wanted);
@@ -11961,18 +12000,18 @@ finally {
         }
     }
 
-    void AfterflowOverlay::openPrefsFromMini() {
+    void AfterdavOverlay::openPrefsFromMini() {
         openPanel();
         if (m_isOpen && m_tutorialStep < 0 && !m_prefsLayer) {
             buildPrefsLayer(1);
         }
     }
 
-    void AfterflowOverlay::showHelp() {
+    void AfterdavOverlay::showHelp() {
         FLAlertLayer::create(
             tr2("help", "ayuda").c_str(),
             tr2(
-                "AfterDav v4.2.3\n\n"
+                "AfterDav v4.2.7\n\n"
                 "F6 - cycle stages\n"
                 "F9 - open panel\n"
                 "F7 - toggle spam\n\n"
@@ -11985,12 +12024,9 @@ finally {
                 "Click sounds: 81 choices (40 PC + 40 Touch + Random)\n"
                 "Spam CPS: 2-200 per mode\n"
                 "Wave assist: scales 0-380 ticks\n\n"
-                "10 Turbo modules: No Glow, Ground, Middleground, Death FX,\n"
-                "Shake, Menu Particles, Background, Low Res BG,\n"
-                "No Particles, No Trails, No Shadows, No Post Processing,\n"
-                "No Bloom, No Lens Flare, No Motion Blur, No AO,\n"
-                "No Reflections, No Water, No Fog, No Clouds",
-                "AfterDav v4.2.3\n\n"
+                "9 Turbo modules: No Glow, Ground, Middleground, Death FX,\n"
+                "Shake, Menu Particles, Background, No Particles, No Trails",
+                "AfterDav v4.2.7\n\n"
                 "F6 - cambiar etapa\n"
                 "F9 - abrir panel\n"
                 "F7 - alternar spam\n\n"
@@ -12003,17 +12039,14 @@ finally {
                 "Sonidos de clic: 81 opciones (40 PC + 40 Touch + Aleatorio)\n"
                 "Spam CPS: 2-200 por modo\n"
                 "Asistencia wave: escala 0-380 ticks\n\n"
-                "10 módulos Turbo: Sin Brillo, Suelo, Intermedio, Muerte FX,\n"
-                "Temblor, Partículas Menú, Fondo, Fondo Baja Res,\n"
-                "Sin Partículas, Sin Estelas, Sin Sombras, Sin Post Proc,\n"
-                "Sin Bloom, Sin Lens Flare, Sin Motion Blur, Sin AO,\n"
-                "Sin Reflejos, Sin Agua, Sin Niebla, Sin Nubes"
+                "9 módulos Turbo: Sin Brillo, Suelo, Intermedio, Muerte FX,\n"
+                "Temblor, Partículas Menú, Fondo, Sin Partículas, Sin Estelas"
             ).c_str(),
             "OK"
         )->show();
     }
 
-    void AfterflowOverlay::popupTick(float) {
+    void AfterdavOverlay::popupTick(float) {
         syncMini();
         auto* scene = CCScene::get();
         bool popupOpen = false;
@@ -12037,15 +12070,15 @@ finally {
         }
     }
 
-    void AfterflowOverlay::onEnter() {
+    void AfterdavOverlay::onEnter() {
         if (!isMobileHost()) {
             setMouseEnabled(m_isOpen);
         }
         CCLayer::onEnter();
         layout();
         refresh();
-        unschedule(schedule_selector(AfterflowOverlay::popupTick));
-        schedule(schedule_selector(AfterflowOverlay::popupTick), 0.15f);
+        unschedule(schedule_selector(AfterdavOverlay::popupTick));
+        schedule(schedule_selector(AfterdavOverlay::popupTick), 0.15f);
         if (m_deck && !m_isOpen) {
             m_deck->setVisible(false);
         }
@@ -12055,14 +12088,14 @@ finally {
         if (m_launcher) {
             m_launcher->setVisible(showFloatingLauncher() && !m_isOpen && !miniRequested());
         }
-        unschedule(schedule_selector(AfterflowOverlay::launcherGlassTick));
+        unschedule(schedule_selector(AfterdavOverlay::launcherGlassTick));
         if (isMobileHost()) {
-            schedule(schedule_selector(AfterflowOverlay::launcherGlassTick), 0.25f);
+            schedule(schedule_selector(AfterdavOverlay::launcherGlassTick), 0.25f);
             launcherGlassTick(0.f);
         }
     }
 
-    void AfterflowOverlay::onExit() {
+    void AfterdavOverlay::onExit() {
         if (!isMobileHost()) {
             setMouseEnabled(false);
         }
@@ -12072,20 +12105,20 @@ finally {
         m_isDraggingLauncher = false;
         m_pressedTarget = HitTarget::None;
         m_pressedNode = nullptr;
-        unschedule(schedule_selector(AfterflowOverlay::tickRefresh));
-        unschedule(schedule_selector(AfterflowOverlay::animTick));
-        unschedule(schedule_selector(AfterflowOverlay::popupTick));
-        unschedule(schedule_selector(AfterflowOverlay::launcherGlassTick));
-        unschedule(schedule_selector(AfterflowOverlay::launcherHoldTick));
+        unschedule(schedule_selector(AfterdavOverlay::tickRefresh));
+        unschedule(schedule_selector(AfterdavOverlay::animTick));
+        unschedule(schedule_selector(AfterdavOverlay::popupTick));
+        unschedule(schedule_selector(AfterdavOverlay::launcherGlassTick));
+        unschedule(schedule_selector(AfterdavOverlay::launcherHoldTick));
         m_launcherLongPressed = false;
         CCLayer::onExit();
     }
 
-    void AfterflowOverlay::registerWithTouchDispatcher() {
+    void AfterdavOverlay::registerWithTouchDispatcher() {
         CCDirector::get()->getTouchDispatcher()->addTargetedDelegate(this, PANEL_TOUCH_PRIORITY, true);
     }
 
-    bool AfterflowOverlay::handleScrollWheel(float y) {
+    bool AfterdavOverlay::handleScrollWheel(float y) {
         if (!m_isOpen || !m_deck || m_tutorialStep >= 0 || m_creditsLayer || m_soundLayer) {
             return false;
         }
@@ -12131,17 +12164,17 @@ finally {
         return true;
     }
 
-#ifdef AFTERFLOW_LEGACY_GEODE
-    void AfterflowOverlay::scrollWheel(float y, float) {
+#ifdef AFTERDAV_LEGACY_GEODE
+    void AfterdavOverlay::scrollWheel(float y, float) {
         handleScrollWheel(y);
     }
 #else
-    bool AfterflowOverlay::scrollWheel(float y, float) {
+    bool AfterdavOverlay::scrollWheel(float y, float) {
         return handleScrollWheel(y);
     }
 #endif
 
-    bool AfterflowOverlay::ccTouchBegan(CCTouch* touch, CCEvent*) {
+    bool AfterdavOverlay::ccTouchBegan(CCTouch* touch, CCEvent*) {
         if (!touch || m_popupHidden) {
             return false;
         }
@@ -12251,15 +12284,15 @@ finally {
                 m_launcher->stopAllActions();
                 m_launcher->setScale(m_launcherScale * 1.08f);
                 m_launcherLongPressed = false;
-                unschedule(schedule_selector(AfterflowOverlay::launcherHoldTick));
-                scheduleOnce(schedule_selector(AfterflowOverlay::launcherHoldTick), 0.55f);
+                unschedule(schedule_selector(AfterdavOverlay::launcherHoldTick));
+                scheduleOnce(schedule_selector(AfterdavOverlay::launcherHoldTick), 0.55f);
                 return true;
             }
         }
         return false;
     }
 
-    void AfterflowOverlay::ccTouchMoved(CCTouch* touch, CCEvent*) {
+    void AfterdavOverlay::ccTouchMoved(CCTouch* touch, CCEvent*) {
         if (!touch) {
             return;
         }
@@ -12275,7 +12308,7 @@ finally {
             float deltaY = local.y - m_launcherDragStart.y;
             if (deltaX * deltaX + deltaY * deltaY > 64.f) {
                 m_launcherMoved = true;
-                unschedule(schedule_selector(AfterflowOverlay::launcherHoldTick));
+                unschedule(schedule_selector(AfterdavOverlay::launcherHoldTick));
             }
             m_launcherPosition = clampLauncherPosition(CCPoint(local.x + m_launcherDragOffset.x, local.y + m_launcherDragOffset.y));
             m_launcher->setPosition(m_launcherPosition);
@@ -12381,13 +12414,13 @@ finally {
         }
     }
 
-    void AfterflowOverlay::ccTouchEnded(CCTouch* touch, CCEvent*) {
+    void AfterdavOverlay::ccTouchEnded(CCTouch* touch, CCEvent*) {
         if (!touch) {
             return;
         }
         if (m_isDraggingLauncher) {
             m_isDraggingLauncher = false;
-            unschedule(schedule_selector(AfterflowOverlay::launcherHoldTick));
+            unschedule(schedule_selector(AfterdavOverlay::launcherHoldTick));
             if (m_launcher) {
                 m_launcher->stopAllActions();
                 m_launcher->setScale(m_launcherScale);
@@ -12513,7 +12546,7 @@ finally {
             if (pressed == HitTarget::TutorialSkip || pressed == HitTarget::TutorialNext) {
                 CCPoint deckPoint = m_deck->convertToNodeSpace(touch->getLocation());
                 if (tutorialHit(deckPoint) == pressed) {
-                    playUiSound("afterflow-ui-tap.wav");
+                    playUiSound("afterdav-ui-tap.wav");
                     if (pressed == HitTarget::TutorialSkip) {
                         finishTutorial();
                     }
@@ -12558,7 +12591,7 @@ finally {
         restorePressed();
     }
 
-    void AfterflowOverlay::ccTouchCancelled(CCTouch*, CCEvent*) {
+    void AfterdavOverlay::ccTouchCancelled(CCTouch*, CCEvent*) {
         m_soundDragging = false;
         m_logDragging = false;
         m_logDragMoved = false;
@@ -12576,7 +12609,7 @@ finally {
         if (m_isDraggingLauncher) {
             m_isDraggingLauncher = false;
             m_launcherLongPressed = false;
-            unschedule(schedule_selector(AfterflowOverlay::launcherHoldTick));
+            unschedule(schedule_selector(AfterdavOverlay::launcherHoldTick));
             if (m_launcher) {
                 m_launcher->stopAllActions();
                 m_launcher->setScale(m_launcherScale);
@@ -12601,7 +12634,7 @@ finally {
         m_pressedTarget = HitTarget::None;
     }
 
-    AfterflowOverlay::HitTarget AfterflowOverlay::tutorialHit(CCPoint const& point) const {
+    AfterdavOverlay::HitTarget AfterdavOverlay::tutorialHit(CCPoint const& point) const {
         if (m_tutorialStep < 0 || !m_tutCard) {
             return HitTarget::None;
         }
@@ -12616,7 +12649,7 @@ finally {
         return HitTarget::None;
     }
 
-    void AfterflowOverlay::clearTutorialLayer() {
+    void AfterdavOverlay::clearTutorialLayer() {
         if (m_tutorialLayer) {
             m_tutorialLayer->removeFromParentAndCleanup(true);
         }
@@ -12629,7 +12662,7 @@ finally {
         m_tutClosing = false;
     }
 
-    void AfterflowOverlay::startTutorial() {
+    void AfterdavOverlay::startTutorial() {
         endTickEdit();
         m_draggingSlider = false;
         clearTutorialLayer();
@@ -12637,7 +12670,7 @@ finally {
         showTutorialStep();
     }
 
-    void AfterflowOverlay::showTutorialStep() {
+    void AfterdavOverlay::showTutorialStep() {
         auto steps = tutorialSteps();
         if (m_tutorialStep < 0 || m_tutorialStep >= static_cast<int>(steps.size())) {
             return;
@@ -12659,7 +12692,7 @@ finally {
         beginTutorialMotion(step);
     }
 
-    void AfterflowOverlay::advanceTutorial() {
+    void AfterdavOverlay::advanceTutorial() {
         if (m_tutTapNow && !m_tutActionDone) {
             int pendingTab = tutorialTabFor(m_tutKindNow);
             if (pendingTab >= 0 && pendingTab < TAB_COUNT && pendingTab != m_activeTab) {
@@ -12676,7 +12709,7 @@ finally {
         showTutorialStep();
     }
 
-    void AfterflowOverlay::finishTutorial() {
+    void AfterdavOverlay::finishTutorial() {
         m_tutorialStep = -1;
         Mod::get()->setSavedValue<bool>(TUTORIAL_DONE_KEY, true);
         (void)Mod::get()->saveData();
@@ -12689,7 +12722,7 @@ finally {
         }
     }
 
-    void AfterflowOverlay::buildTutorialLayer() {
+    void AfterdavOverlay::buildTutorialLayer() {
         auto steps = tutorialSteps();
         if (!m_deck || m_tutorialStep < 0 || m_tutorialStep >= static_cast<int>(steps.size())) {
             return;
@@ -12812,7 +12845,7 @@ finally {
         makeDeckButton(m_tutCard, tutorialNextRect(zero), isLast ? "done" : (isFirst ? "go" : "next"), true, false, 0.62f);
     }
 
-    void AfterflowOverlay::beginTutorialMotion(TutorialStep const& step) {
+    void AfterdavOverlay::beginTutorialMotion(TutorialStep const& step) {
         if (!m_tutorialLayer) {
             return;
         }
@@ -12841,7 +12874,7 @@ finally {
         }
     }
 
-    void AfterflowOverlay::tutorialFrame(float dt) {
+    void AfterdavOverlay::tutorialFrame(float dt) {
         if (!m_tutorialLayer || !m_tutShade || !m_tutCard || !m_tutCursor || !m_tutFx) {
             return;
         }
@@ -13011,7 +13044,7 @@ finally {
         }
     }
 
-    int AfterflowOverlay::tabSlotOfId(int id) const {
+    int AfterdavOverlay::tabSlotOfId(int id) const {
         for (int slot = 0; slot < TAB_COUNT; ++slot) {
             if (m_tabOrder[slot] == id) {
                 return slot;
@@ -13020,12 +13053,12 @@ finally {
         return 0;
     }
 
-    int AfterflowOverlay::tabSlotAtY(float y) const {
+    int AfterdavOverlay::tabSlotAtY(float y) const {
         float const rel = (TAB_TOP - y) / TAB_PITCH;
         return std::clamp(static_cast<int>(std::floor(rel)), 0, TAB_COUNT - 1);
     }
 
-    void AfterflowOverlay::layoutTabLabels() {
+    void AfterdavOverlay::layoutTabLabels() {
         int const activeSlot = tabSlotOfId(m_activeTab);
         for (int slot = 0; slot < TAB_COUNT; ++slot) {
             auto* label = m_tabLabels[slot];
@@ -13047,7 +13080,7 @@ finally {
         }
     }
 
-    void AfterflowOverlay::drawTabIndicator() {
+    void AfterdavOverlay::drawTabIndicator() {
         if (!m_tabBar) {
             return;
         }
@@ -13075,7 +13108,7 @@ finally {
         drawPill(y, TAB_ITEM_H + stretch);
     }
 
-    void AfterflowOverlay::animTick(float dt) {
+    void AfterdavOverlay::animTick(float dt) {
         if (!m_isOpen) {
             return;
         }
@@ -13129,7 +13162,7 @@ finally {
         tutorialFrame(dt);
     }
 
-    void AfterflowOverlay::beginTickEdit(int row) {
+    void AfterdavOverlay::beginTickEdit(int row) {
         if (row < 0 || row > 2 || !m_tickInputs[row] || (row < 2 && !customStageFor(state.stageIndex))) {
             return;
         }
@@ -13140,9 +13173,9 @@ finally {
         m_tickInputs[row]->focus();
     }
 
-    void AfterflowOverlay::endTickEdit() {
+    void AfterdavOverlay::endTickEdit() {
         if (m_editingRow >= 0 && m_editingRow < 3 && m_tickInputs[m_editingRow]) {
-#ifdef AFTERFLOW_LEGACY_GEODE
+#ifdef AFTERDAV_LEGACY_GEODE
             m_tickInputs[m_editingRow]->defocus();
 #else
             m_tickInputs[m_editingRow]->unfocus();
@@ -13151,7 +13184,7 @@ finally {
         m_editingRow = -1;
     }
 
-    void AfterflowOverlay::onTickInput(int row, std::string const& text) {
+    void AfterdavOverlay::onTickInput(int row, std::string const& text) {
         if (m_suppressTickInput || row < 0 || row > 2) {
             return;
         }
@@ -13209,7 +13242,7 @@ finally {
         }
     }
 
-    void AfterflowOverlay::setSliderFromX(float x) {
+    void AfterdavOverlay::setSliderFromX(float x) {
         if (m_sliderRow == 2) {
             float const orbRatio = std::clamp((x - STAGE_BAR_X) / STAGE_BAR_WIDTH, 0.f, 1.f);
             int const orbValue = std::clamp(static_cast<int>(std::lround(orbRatio * static_cast<float>(ORB_BUFFER_MAX))), 0, ORB_BUFFER_MAX);
@@ -13236,7 +13269,7 @@ finally {
         setStageIndex(state.stageIndex);
     }
 
-    AfterflowOverlay::HitTarget AfterflowOverlay::hitTest(CCPoint const& point, int* stageSlot) const {
+    AfterdavOverlay::HitTarget AfterdavOverlay::hitTest(CCPoint const& point, int* stageSlot) const {
         if (logoRect().containsPoint(point)) {
             return HitTarget::Logo;
         }
@@ -13519,7 +13552,7 @@ finally {
         return HitTarget::None;
     }
 
-    CCNode* AfterflowOverlay::nodeForTarget(HitTarget target) const {
+    CCNode* AfterdavOverlay::nodeForTarget(HitTarget target) const {
         switch (target) {
             case HitTarget::Dismiss: return m_dismissButton;
             case HitTarget::Lang: return m_langButton;
@@ -13545,7 +13578,7 @@ finally {
         }
     }
 
-    void AfterflowOverlay::pressTarget(HitTarget target) {
+    void AfterdavOverlay::pressTarget(HitTarget target) {
         m_pressedNode = nodeForTarget(target);
         if (m_pressedNode) {
             m_pressedNode->stopAllActions();
@@ -13553,7 +13586,7 @@ finally {
         }
     }
 
-    void AfterflowOverlay::restorePressed() {
+    void AfterdavOverlay::restorePressed() {
         glass::release();
         if (m_pressedNode) {
             m_pressedNode->stopAllActions();
@@ -13562,15 +13595,15 @@ finally {
         }
     }
 
-    void AfterflowOverlay::performTarget(HitTarget target) {
+    void AfterdavOverlay::performTarget(HitTarget target) {
         if (target == HitTarget::Tab) {
-            playUiSound("afterflow-ui-tab.wav");
+            playUiSound("afterdav-ui-tab.wav");
         }
         else if (target == HitTarget::Dismiss) {
-            playUiSound("afterflow-ui-close.wav");
+            playUiSound("afterdav-ui-close.wav");
         }
         else if (target != HitTarget::None) {
-            playUiSound("afterflow-ui-tap.wav");
+            playUiSound("afterdav-ui-tap.wav");
         }
 
         if (target == HitTarget::Lang) {
@@ -13599,8 +13632,8 @@ finally {
                     bool const spanish = lang == "es";
                     ccColor3B const accent = accentColor();
                     Loader::get()->queueInMainThread([spanish, accent] {
-                        toggleAfterflowPanel();
-                        afterflow::versions::open(spanish, accent);
+                        toggleAfterdavPanel();
+                        afterdav::versions::open(spanish, accent);
                     });
                     return;
                 }
@@ -13877,7 +13910,7 @@ finally {
 
         if (target == HitTarget::FloatLook) {
             Loader::get()->queueInMainThread([] {
-                toggleAfterflowPanel();
+                toggleAfterdavPanel();
                 openSettingsPopup(Mod::get());
             });
             return;
@@ -14043,7 +14076,7 @@ finally {
         }
     }
 
-    void AfterflowOverlay::setConfigStatus(std::string const& text, bool ok) {
+    void AfterdavOverlay::setConfigStatus(std::string const& text, bool ok) {
         if (!m_configStatusLabel) {
             return;
         }
@@ -14062,7 +14095,7 @@ finally {
         ));
     }
 
-    void AfterflowOverlay::exportConfig() {
+    void AfterdavOverlay::exportConfig() {
         std::string text = fmt::format(
             "{{\"groundHorizonTicks\":{},\"waveHorizonTicks\":{},\"spamGapTicks\":{},"
             "\"autoReleaseWindowTicks\":{},\"orbWindowTicks\":{},\"shipMaxDelayTicks\":{},"
@@ -14083,7 +14116,7 @@ finally {
         setConfigStatus(ok ? "exported to clipboard" : "export failed", ok);
     }
 
-    void AfterflowOverlay::importConfig() {
+    void AfterdavOverlay::importConfig() {
         std::string text = geode::utils::clipboard::read();
         if (text.empty()) {
             setConfigStatus("clipboard is empty", false);
@@ -14147,7 +14180,7 @@ finally {
         refresh();
     }
 
-    std::vector<int>& AfterflowOverlay::modeSlots() {
+    std::vector<int>& AfterdavOverlay::modeSlots() {
     if (!m_modeSlotsLoaded) {
         m_modeSlotsLoaded = true;
         m_modeSlots.clear();
@@ -14175,7 +14208,7 @@ finally {
     return m_modeSlots;
     }
 
-    void AfterflowOverlay::saveModeSlots() {
+    void AfterdavOverlay::saveModeSlots() {
     std::string raw;
     for (size_t index = 0; index < m_modeSlots.size(); ++index) {
         if (index > 0) { raw += ','; }
@@ -14185,7 +14218,7 @@ finally {
     (void)Mod::get()->saveData();
     }
 
-    void AfterflowOverlay::updateModeIcons() {
+    void AfterdavOverlay::updateModeIcons() {
         if (!m_modeIconContainer) {
             return;
         }
@@ -14261,7 +14294,7 @@ finally {
         }
     }
 
-    void AfterflowOverlay::copyLog() {
+    void AfterdavOverlay::copyLog() {
         auto logs = recentLogSnapshot();
         std::string text;
         for (auto const& line : logs) {
@@ -14287,7 +14320,7 @@ finally {
         }
     }
 
-    void AfterflowOverlay::beginStageKeyCapture() {
+    void AfterdavOverlay::beginStageKeyCapture() {
         if (stageKeySetting(state.stageIndex).empty()) {
             return;
         }
@@ -14298,7 +14331,7 @@ finally {
         refresh();
     }
 
-    void AfterflowOverlay::cancelStageKeyCapture() {
+    void AfterdavOverlay::cancelStageKeyCapture() {
         if (!g_stageKeyCapture) {
             return;
         }
@@ -14311,7 +14344,7 @@ finally {
         refresh();
     }
 
-    void AfterflowOverlay::applyStageKey(Keybind const& keybind, bool clear) {
+    void AfterdavOverlay::applyStageKey(Keybind const& keybind, bool clear) {
         auto settingName = stageKeySetting(state.stageIndex);
         auto stageTitle = stageTitleAt(state.stageIndex);
         g_stageKeyCapture = false;
@@ -14336,7 +14369,7 @@ finally {
         refresh();
     }
 
-    void AfterflowOverlay::pauseForPanel() {
+    void AfterdavOverlay::pauseForPanel() {
         m_didPauseForPanel = false;
         auto* manager = GameManager::get();
         auto* gameLayer = manager ? manager->m_playLayer : nullptr;
@@ -14358,7 +14391,7 @@ finally {
         ));
     }
 
-    void AfterflowOverlay::resumeFromPanel() {
+    void AfterdavOverlay::resumeFromPanel() {
         if (!m_didPauseForPanel) {
             return;
         }
@@ -14371,7 +14404,7 @@ finally {
         }
     }
 
-    void AfterflowOverlay::removePauseLayers() {
+    void AfterdavOverlay::removePauseLayers() {
         auto* scene = CCScene::get();
         if (!scene) {
             return;
@@ -14385,37 +14418,37 @@ finally {
         }
     }
 
-    AfterflowOverlay* g_afterflowOverlay = nullptr;
-    CCScene* g_afterflowOverlayScene = nullptr;
+    AfterdavOverlay* g_afterdavOverlay = nullptr;
+    CCScene* g_afterdavOverlayScene = nullptr;
 
-    AfterflowOverlay::~AfterflowOverlay() {
-        if (g_afterflowOverlay == this) {
-            g_afterflowOverlay = nullptr;
-            g_afterflowOverlayScene = nullptr;
+    AfterdavOverlay::~AfterdavOverlay() {
+        if (g_afterdavOverlay == this) {
+            g_afterdavOverlay = nullptr;
+            g_afterdavOverlayScene = nullptr;
         }
     }
 
-    AfterflowOverlay* activeAfterflowOverlay() {
-        if (!g_afterflowOverlay) {
+    AfterdavOverlay* activeAfterdavOverlay() {
+        if (!g_afterdavOverlay) {
             return nullptr;
         }
-        if (g_afterflowOverlayScene != CCScene::get()) {
+        if (g_afterdavOverlayScene != CCScene::get()) {
             return nullptr;
         }
-        return g_afterflowOverlay;
+        return g_afterdavOverlay;
     }
 
-    void detachAfterflowOverlay() {
-        if (auto* overlay = activeAfterflowOverlay()) {
+    void detachAfterdavOverlay() {
+        if (auto* overlay = activeAfterdavOverlay()) {
             overlay->closePanel();
             overlay->removeFromParentAndCleanup(true);
         }
-        g_afterflowOverlay = nullptr;
-        g_afterflowOverlayScene = nullptr;
+        g_afterdavOverlay = nullptr;
+        g_afterdavOverlayScene = nullptr;
     }
 
-    void refreshAfterflowOverlay() {
-        if (auto* overlay = activeAfterflowOverlay()) {
+    void refreshAfterdavOverlay() {
+        if (auto* overlay = activeAfterdavOverlay()) {
             overlay->refresh();
         }
     }
@@ -14425,19 +14458,19 @@ finally {
 
     constexpr int OVERLAY_TAG = fps::OVERLAY_TAG;
 
-    AfterflowOverlay* claimSceneOverlay(CCScene* scene) {
+    AfterdavOverlay* claimSceneOverlay(CCScene* scene) {
         auto* children = scene ? scene->getChildren() : nullptr;
         if (!children) {
             return nullptr;
         }
-        AfterflowOverlay* kept = nullptr;
+        AfterdavOverlay* kept = nullptr;
         std::vector<CCNode*> extras;
         for (auto* child : CCArrayExt<CCNode*>(children)) {
             if (!child || child->getTag() != OVERLAY_TAG) {
                 continue;
             }
             if (!kept) {
-                kept = static_cast<AfterflowOverlay*>(child);
+                kept = static_cast<AfterdavOverlay*>(child);
             }
             else {
                 extras.push_back(child);
@@ -14449,11 +14482,11 @@ finally {
         return kept;
     }
 
-    void buildAfterflowOverlay(CCScene* scene) {
+    void buildAfterdavOverlay(CCScene* scene) {
         if (!scene) {
             return;
         }
-        if (g_afterflowOverlay && g_afterflowOverlayScene == scene) {
+        if (g_afterdavOverlay && g_afterdavOverlayScene == scene) {
             return;
         }
         if (editorSceneActive(scene)) {
@@ -14464,8 +14497,8 @@ finally {
             return;
         }
         if (auto* existing = claimSceneOverlay(scene)) {
-            g_afterflowOverlay = existing;
-            g_afterflowOverlayScene = scene;
+            g_afterdavOverlay = existing;
+            g_afterdavOverlayScene = scene;
             return;
         }
         static bool announcedBuild = false;
@@ -14473,15 +14506,15 @@ finally {
             announcedBuild = true;
             log::info("after dav: building overlay on first scene");
         }
-        auto* overlay = AfterflowOverlay::create();
+        auto* overlay = AfterdavOverlay::create();
         if (!overlay) {
             return;
         }
         overlay->setZOrder(9999);
         overlay->setTag(OVERLAY_TAG);
         scene->addChild(overlay);
-        g_afterflowOverlay = overlay;
-        g_afterflowOverlayScene = scene;
+        g_afterdavOverlay = overlay;
+        g_afterdavOverlayScene = scene;
         attachAllModesButton(scene);
         static bool announcedAttach = false;
         if (!announcedAttach) {
@@ -14502,38 +14535,38 @@ finally {
                 }
                 return;
             }
-            buildAfterflowOverlay(runningScene);
+            buildAfterdavOverlay(runningScene);
         });
     }
 
-    void attachAfterflowOverlay(CCScene* scene) {
+    void attachAfterdavOverlay(CCScene* scene) {
         if (!scene) {
             return;
         }
-        if (g_afterflowOverlay && g_afterflowOverlayScene == scene) {
+        if (g_afterdavOverlay && g_afterdavOverlayScene == scene) {
             return;
         }
         queueOverlayBuild(scene, 0);
     }
 
-    void ensureAfterflowOverlay() {
-        attachAfterflowOverlay(CCScene::get());
+    void ensureAfterdavOverlay() {
+        attachAfterdavOverlay(CCScene::get());
     }
 
-    void scheduleAfterflowOverlay(CCNode* host) {
+    void scheduleAfterdavOverlay(CCNode* host) {
         if (!host) {
             return;
         }
         host->runAction(CCSequence::create(
             CCDelayTime::create(animTime(0.15f)),
             CallFuncExt::create([] {
-                ensureAfterflowOverlay();
+                ensureAfterdavOverlay();
             }),
             nullptr
         ));
     }
 
-    void toggleAfterflowPanel() {
+    void toggleAfterdavPanel() {
         if (inEditor() || g_stageKeyCapture) {
             return;
         }
@@ -14541,10 +14574,10 @@ finally {
         if (!scene || typeinfo_cast<CCTransitionScene*>(scene)) {
             return;
         }
-        auto* overlay = activeAfterflowOverlay();
+        auto* overlay = activeAfterdavOverlay();
         if (!overlay) {
-            buildAfterflowOverlay(scene);
-            overlay = activeAfterflowOverlay();
+            buildAfterdavOverlay(scene);
+            overlay = activeAfterdavOverlay();
         }
         if (overlay) {
             overlay->togglePanel();
@@ -14707,7 +14740,7 @@ finally {
         ghostPlayer->m_touchedPad = realPlayer->m_touchedPad;
         ghostPlayer->m_touchedGravityPortal = realPlayer->m_touchedGravityPortal;
 
-#ifndef AFTERFLOW_LEGACY_GEODE
+#ifndef AFTERDAV_LEGACY_GEODE
         ghostPlayer->m_usedRings = realPlayer->m_usedRings;
 #endif
         ghostPlayer->m_touchedRings = realPlayer->m_touchedRings;
@@ -16317,7 +16350,7 @@ finally {
         }
         applyStage();
         rearmAssist();
-        refreshAfterflowOverlay();
+        refreshAfterdavOverlay();
         if (didChange) {
             say("stage set -> {}", stageBanner());
         }
@@ -16418,7 +16451,7 @@ finally {
                 bool const enabled = !perfProtectionOn();
                 Mod::get()->setSettingValue<bool>("perf-protection", enabled);
                 say("performance protection {}", enabled ? "on" : "off");
-                refreshAfterflowOverlay();
+                refreshAfterdavOverlay();
             }
             return true;
         });
@@ -16426,7 +16459,7 @@ finally {
             if (isDown && !isRepeat) {
                 Mod::get()->setSettingValue<bool>("click-sound-enabled", !clickSoundOn());
                 say("{}", clickSoundText());
-                refreshAfterflowOverlay();
+                refreshAfterdavOverlay();
             }
             return true;
         });
@@ -16571,9 +16604,9 @@ $on_mod(Loaded) {
     static auto sceneListener = SceneEvent().listen([](CCScene* scene) {
         g_currentScene = scene;
         g_currentSceneIsEditor = scene && findDescendant<LevelEditorLayer>(scene) != nullptr;
-        g_afterflowOverlay = nullptr;
-        g_afterflowOverlayScene = nullptr;
-        attachAfterflowOverlay(scene);
+        g_afterdavOverlay = nullptr;
+        g_afterdavOverlayScene = nullptr;
+        attachAfterdavOverlay(scene);
     });
     (void)sceneListener;
     if (!isMobileHost()) {
@@ -16584,33 +16617,49 @@ $on_mod(Loaded) {
             }
         });
     }
+    listenForSettingChanges<bool>("terminal-disable", [](bool disabled) {
+        if (disabled) {
+            clearRecentLog();
+        }
+        if (isMobileHost()) {
+            return;
+        }
+        if (disabled) {
+            closeTerminal();
+            runGuarded("terminal log", [] { resetTerminalLog(); });
+        }
+        else {
+            runGuarded("terminal log", [] { resetTerminalLog(); });
+            appendTerminalLog("logs enabled");
+        }
+    });
     static auto primaryColorListener = listenForSettingChanges<ccColor3B>("ui-primary-color", [](ccColor3B) {
-        if (auto* overlay = activeAfterflowOverlay()) {
+        if (auto* overlay = activeAfterdavOverlay()) {
             overlay->rebuildDeck();
         }
     });
     static auto secondaryColorListener = listenForSettingChanges<ccColor3B>("ui-secondary-color", [](ccColor3B) {
-        if (auto* overlay = activeAfterflowOverlay()) {
+        if (auto* overlay = activeAfterdavOverlay()) {
             overlay->rebuildDeck();
         }
     });
     static auto panelPositionListener = listenForSettingChanges<std::string>("ui-panel-position", [](std::string) {
-        if (auto* overlay = activeAfterflowOverlay()) {
+        if (auto* overlay = activeAfterdavOverlay()) {
             overlay->restyle();
         }
     });
     static auto panelScaleListener = listenForSettingChanges<double>("ui-panel-scale", [](double) {
-        if (auto* overlay = activeAfterflowOverlay()) {
+        if (auto* overlay = activeAfterdavOverlay()) {
             overlay->rebuildDeck();
         }
     });
     static auto fontScaleListener = listenForSettingChanges<double>("ui-font-scale", [](double) {
-        if (auto* overlay = activeAfterflowOverlay()) {
+        if (auto* overlay = activeAfterdavOverlay()) {
             overlay->rebuildDeck();
         }
     });
     static auto glassListener = listenForSettingChanges<bool>("ui-glass", [](bool glassOn) {
-        auto* overlay = activeAfterflowOverlay();
+        auto* overlay = activeAfterdavOverlay();
         if (overlay) {
             overlay->rebuildDeck();
         }
@@ -16624,7 +16673,7 @@ $on_mod(Loaded) {
     });
     static auto potatoListener = listenForSettingChanges<bool>("potato-mode", [](bool potatoOn) {
         say("potato mode {}", potatoOn ? "on" : "off");
-        if (auto* overlay = activeAfterflowOverlay()) {
+        if (auto* overlay = activeAfterdavOverlay()) {
             overlay->rebuildDeck();
             if (isMobileHost()) {
                 overlay->rebuildLauncher();
@@ -16636,37 +16685,37 @@ $on_mod(Loaded) {
     });
     if (isMobileHost()) {
         static auto launcherGlassListener = listenForSettingChanges<bool>("mobile-launcher-glass", [](bool) {
-            if (auto* overlay = activeAfterflowOverlay()) {
+            if (auto* overlay = activeAfterdavOverlay()) {
                 overlay->rebuildLauncher();
             }
         });
         static auto launcherOpacityListener = listenForSettingChanges<double>("mobile-launcher-opacity", [](double) {
-            if (auto* overlay = activeAfterflowOverlay()) {
+            if (auto* overlay = activeAfterdavOverlay()) {
                 overlay->rebuildDeck();
             }
         });
         static auto launcherSizeListener = listenForSettingChanges<double>("mobile-launcher-size", [](double) {
-            if (auto* overlay = activeAfterflowOverlay()) {
+            if (auto* overlay = activeAfterdavOverlay()) {
                 overlay->rebuildDeck();
             }
         });
         static auto launcherGlowListener = listenForSettingChanges<bool>("mobile-launcher-glow", [](bool) {
-            if (auto* overlay = activeAfterflowOverlay()) {
+            if (auto* overlay = activeAfterdavOverlay()) {
                 overlay->rebuildDeck();
             }
         });
         static auto launcherCustomColorListener = listenForSettingChanges<bool>("mobile-launcher-custom-color", [](bool) {
-            if (auto* overlay = activeAfterflowOverlay()) {
+            if (auto* overlay = activeAfterdavOverlay()) {
                 overlay->rebuildDeck();
             }
         });
         static auto launcherColorListener = listenForSettingChanges<ccColor3B>("mobile-launcher-color", [](ccColor3B) {
-            if (auto* overlay = activeAfterflowOverlay()) {
+            if (auto* overlay = activeAfterdavOverlay()) {
                 overlay->rebuildDeck();
             }
         });
         static auto launcherVisibleListener = listenForSettingChanges<bool>("mobile-floating-button", [](bool floating) {
-            if (auto* overlay = activeAfterflowOverlay()) {
+            if (auto* overlay = activeAfterdavOverlay()) {
                 overlay->rebuildDeck();
             }
             auto* scene = CCScene::get();
@@ -16674,7 +16723,7 @@ $on_mod(Loaded) {
                 return;
             }
             if (floating) {
-                if (auto* existing = scene->getChildByID("afterflow-all-modes-button"_spr)) {
+                if (auto* existing = scene->getChildByID("afterdav-all-modes-button"_spr)) {
                     existing->removeFromParentAndCleanup(true);
                 }
             }
@@ -16683,7 +16732,7 @@ $on_mod(Loaded) {
             }
         });
         static auto hidePauseListener = listenForSettingChanges<bool>("mobile-hide-pause-button", [](bool) {
-            if (auto* overlay = activeAfterflowOverlay()) {
+            if (auto* overlay = activeAfterdavOverlay()) {
                 overlay->rebuildLauncher();
             }
             if (auto* scene = CCScene::get()) {
@@ -16698,7 +16747,7 @@ $on_mod(Loaded) {
             if (enabled) {
                 attachAllModesButton(scene);
             }
-            else if (auto* existing = scene->getChildByID("afterflow-all-modes-button"_spr)) {
+            else if (auto* existing = scene->getChildByID("afterdav-all-modes-button"_spr)) {
                 existing->removeFromParentAndCleanup(true);
             }
         });
@@ -16791,10 +16840,10 @@ namespace {
     }
 }
 
-class $modify(AfterflowAppDelegate, AppDelegate) {
+class $modify(AfterdavAppDelegate, AppDelegate) {
     void applicationDidEnterBackground() {
         fps::enterBackground();
-        afterflow::phone::enterBackground();
+        afterdav::phone::enterBackground();
         glass::enterBackground();
         resetPending();
         forgetPress();
@@ -16803,7 +16852,7 @@ class $modify(AfterflowAppDelegate, AppDelegate) {
 
     void applicationWillEnterForeground() {
         fps::enterForeground();
-        afterflow::phone::enterForeground();
+        afterdav::phone::enterForeground();
         glass::enterForeground();
         AppDelegate::applicationWillEnterForeground();
         geode::queueInMainThread([] {
@@ -16839,7 +16888,7 @@ class $modify(BufPlayLayer, PlayLayer) {
         forgetPress();
     }
 
-#ifdef AFTERFLOW_LEGACY_GEODE
+#ifdef AFTERDAV_LEGACY_GEODE
     bool init(GJGameLevel* gameLevel, bool useReplay, bool dontCreateObjects) {
         dropGhosts();
         if (!PlayLayer::init(gameLevel, useReplay, dontCreateObjects)) {
@@ -16869,7 +16918,7 @@ class $modify(BufPlayLayer, PlayLayer) {
         simple::resetCache();
         turbo::reset();
         warmClickSounds();
-        scheduleAfterflowOverlay(this);
+        scheduleAfterdavOverlay(this);
         return true;
     }
 
@@ -17019,10 +17068,10 @@ namespace {
     }
 }
 
-class AfterflowPauseButton : public CCLayer {
+class AfterdavPauseButton : public CCLayer {
 public:
-    static AfterflowPauseButton* create(float size, bool hideable = false) {
-        auto* node = new AfterflowPauseButton();
+    static AfterdavPauseButton* create(float size, bool hideable = false) {
+        auto* node = new AfterdavPauseButton();
         if (node) {
             node->m_hideable = hideable;
         }
@@ -17109,7 +17158,7 @@ public:
         }
 
         Loader::get()->queueInMainThread([] {
-            toggleAfterflowPanel();
+            toggleAfterdavPanel();
         });
     }
 
@@ -17210,11 +17259,11 @@ class $modify(BufPauseLayer, PauseLayer) {
         }
         if (Mod::get()->getSettingValue<bool>("mobile-button-all-modes")) {
             auto* runningScene = CCScene::get();
-            if (runningScene && runningScene->getChildByID("afterflow-all-modes-button"_spr)) {
+            if (runningScene && runningScene->getChildByID("afterdav-all-modes-button"_spr)) {
                 return;
             }
         }
-        if (this->getChildByID("afterflow-pause-button"_spr)) {
+        if (this->getChildByID("afterdav-pause-button"_spr)) {
             return;
         }
 
@@ -17247,11 +17296,11 @@ class $modify(BufPauseLayer, PauseLayer) {
             fallback = CCPoint(localPosition.x - width * 0.5f - gap - size * 0.5f, localPosition.y);
         }
 
-        auto* button = AfterflowPauseButton::create(size, true);
+        auto* button = AfterdavPauseButton::create(size, true);
         if (!button) {
             return;
         }
-        button->setID("afterflow-pause-button"_spr);
+        button->setID("afterdav-pause-button"_spr);
         this->addChild(button, 100);
         button->settleAt(fallback);
     }
@@ -17259,11 +17308,11 @@ class $modify(BufPauseLayer, PauseLayer) {
 
 namespace {
     void refreshPauseButtonHidden(CCScene* scene) {
-        if (auto* allModes = typeinfo_cast<AfterflowPauseButton*>(scene->getChildByID("afterflow-all-modes-button"_spr))) {
+        if (auto* allModes = typeinfo_cast<AfterdavPauseButton*>(scene->getChildByID("afterdav-all-modes-button"_spr))) {
             allModes->refreshHidden();
         }
         if (auto* pauseLayer = findDescendant<PauseLayer>(scene)) {
-            if (auto* button = typeinfo_cast<AfterflowPauseButton*>(pauseLayer->getChildByID("afterflow-pause-button"_spr))) {
+            if (auto* button = typeinfo_cast<AfterdavPauseButton*>(pauseLayer->getChildByID("afterdav-pause-button"_spr))) {
                 button->refreshHidden();
             }
         }
@@ -17273,13 +17322,13 @@ namespace {
         if (!scene || !isMobileHost() || showFloatingLauncher() || !Mod::get()->getSettingValue<bool>("mobile-button-all-modes")) {
             return;
         }
-        std::string const buttonId = "afterflow-all-modes-button"_spr;
+        std::string const buttonId = "afterdav-all-modes-button"_spr;
         if (scene->getChildByID(buttonId)) {
             return;
         }
         auto winSize = CCDirector::get()->getWinSize();
         float const size = 34.f * launcherSize();
-        auto* button = AfterflowPauseButton::create(size, true);
+        auto* button = AfterdavPauseButton::create(size, true);
         if (!button) {
             return;
         }
@@ -17307,7 +17356,7 @@ class $modify(BufMenuLayer, MenuLayer) {
             }),
             nullptr
         ));
-        scheduleAfterflowOverlay(this);
+        scheduleAfterdavOverlay(this);
         return true;
     }
 };
@@ -17317,7 +17366,7 @@ class $modify(BufEditorLayer, LevelEditorLayer) {
         bool isSuccess = LevelEditorLayer::init(gameLevel, withoutUI);
         g_inEditor = true;
         dropGhosts();
-        detachAfterflowOverlay();
+        detachAfterdavOverlay();
         return isSuccess;
     }
 
