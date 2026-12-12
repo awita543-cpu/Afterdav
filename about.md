@@ -6,10 +6,10 @@ a predictive input cheat that fixes your early clicks and makes them accurate.
 
 built for **geometry dash 2.2** (gd 2.2091, geode 6.0.0) on windows, macos, android and ios. **f6** cycles stages anywhere. **f9** opens a custom in-game control panel with stage controls, a live log, copy log and a terminal shortcut. on mobile, a draggable **AF** button opens the same panel. both desktop keys are geode keybinds, so you can rebind them in mod settings or the keybinds popup.
 
-## v4.2.9
+## v4.3.1
 
 - New: FPS and temperature HUD when mini mode is shrunk to 70% or less.
-- Build: version 4.2.9
+- Build: version 4.3.1
 
 ## v4.2.7
 

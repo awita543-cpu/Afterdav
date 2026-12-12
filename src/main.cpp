@@ -5034,13 +5034,16 @@ finally {
         return CCRect(plus ? cell.getMaxX() - 34.f : cell.getMinX() + 4.f, cell.getMinY() + 3.f, 30.f, FPS_RES_H - 6.f);
     }
     constexpr int FPS_PAGE_COUNT = 4;
-    constexpr int BOOST_TILE_COUNT = 12;
+    constexpr int BOOST_TILE_COUNT = 20;
+    constexpr int BOOST_GEAR = 12;
+    constexpr int BOOST_CAP_FIRST = 13;
+    constexpr int CAP_VALUES[7] = { 60, 120, 144, 240, 360, 0, -1 };
     constexpr float BOOST_ROW_Y[5] = { 284.f, 246.f, 208.f, 170.f, 132.f };
     constexpr float BOOST_ROW_H = 34.f;
-    constexpr int BOOST_ROW[BOOST_TILE_COUNT] = { 0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 4 };
-    constexpr int BOOST_COL[BOOST_TILE_COUNT] = { 0, 2, 3, 0, 2, 3, 0, 2, 3, 0, 2, 0 };
-    constexpr int BOOST_SPAN[BOOST_TILE_COUNT] = { 2, 1, 1, 2, 1, 1, 2, 1, 1, 2, 2, 4 };
-    constexpr bool BOOST_INFO[BOOST_TILE_COUNT] = { false, false, false, false, false, true, false, false, true, false, true, false };
+    constexpr int BOOST_ROW[BOOST_TILE_COUNT] = { 0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 4, 4 };
+    constexpr int BOOST_COL[BOOST_TILE_COUNT] = { 0, 2, 3, 0, 2, 3, 0, 2, 3, 0, 2, 0, 3 };
+    constexpr int BOOST_SPAN[BOOST_TILE_COUNT] = { 2, 1, 1, 2, 1, 1, 2, 1, 1, 2, 2, 3, 1 };
+    constexpr bool BOOST_INFO[BOOST_TILE_COUNT] = { false, false, false, false, false, true, false, false, true, false, true, false, false };
     constexpr int BOOST_LIMITS[6] = { 4, 8, 16, 32, 64, 128 };
     constexpr int EXTRA_ROW_COUNT = 17;
     constexpr int EXTRA_VISIBLE = 5;
@@ -5152,6 +5155,11 @@ finally {
         return CCRect(spamColX(0) + static_cast<float>(index) * (width + SPAM_COL_GAP), FPS_SWITCH_Y, width, FPS_SWITCH_H);
     }
     CCRect boostTileRect(int index) {
+        if (index >= BOOST_CAP_FIRST) {
+            float const total = SPAM_COL_W * 4.f + SPAM_COL_GAP * 3.f;
+            float const cell = (total - 6.f * 4.f) / 7.f;
+            return CCRect(spamColX(0) + static_cast<float>(index - BOOST_CAP_FIRST) * (cell + 4.f), 86.f, cell, BOOST_ROW_H);
+        }
         float const width = static_cast<float>(BOOST_SPAN[index]) * SPAM_COL_W + static_cast<float>(BOOST_SPAN[index] - 1) * SPAM_COL_GAP;
         return CCRect(spamColX(BOOST_COL[index]), BOOST_ROW_Y[BOOST_ROW[index]], width, BOOST_ROW_H);
     }
@@ -6347,6 +6355,8 @@ finally {
         CCLabelBMFont* m_fpsResGlyphs[2] = {};
         CCLabelBMFont* m_fpsPresetLabels[FPS_PRESET_COUNT] = {};
         int m_fpsPage = 0;
+        bool m_capOpen = false;
+        bool m_capArmed = false;
         std::string m_fpsSwitchSignature;
         CCDrawNode* m_fpsSwitchBar = nullptr;
         CCLabelBMFont* m_fpsSwitchLabels[FPS_PAGE_COUNT] = {};
@@ -10992,7 +11002,8 @@ finally {
         }
         bool const es = uiSpanish();
         bool const master = simple::masterOn();
-        std::string signature = fmt::format("{}|{}", master, es);
+        int const cap = afterdav::unlock::cap();
+        std::string signature = fmt::format("{}|{}|{}|{}|{}", master, es);
         for (int index = 0; index < SIMPLE_OPT_COUNT; ++index) {
             signature += simple::optionOn(index) ? '1' : '0';
         }
@@ -11254,14 +11265,21 @@ finally {
 
         bool const enabled[BOOST_TILE_COUNT] = { extrap, extrap, extrap && extrapAuto, dyn, dyn, dyn, budget, budget, budget, lite, lite, unlockOn };
         bool const master[BOOST_TILE_COUNT] = { true, false, false, true, false, false, true, false, false, true, false, true };
-        std::string signature = fmt::format("{}|{}|{}|{}|{}|{}|{}|{}|{}|{}|{}", unlockOn, es, extrap, ratio, extrapAuto, dyn, floorValue, budget, limit, lite, liteNow);
+        std::string signature = fmt::format("{}|{}|{}|{}|{}|{}|{}|{}|{}|{}|{}", m_capOpen, m_capArmed, cap, unlockOn, es, extrap, ratio, extrapAuto, dyn, floorValue, budget, limit, lite, liteNow);
         bool const redraw = signature != m_boostSignature;
         if (redraw) {
             m_boostSignature = signature;
             glass::clear(m_boostBar);
             for (int index = 0; index < BOOST_TILE_COUNT; ++index) {
+                if (m_boostLabels[index]) {
+                    m_boostLabels[index]->setVisible(index < BOOST_CAP_FIRST || m_capOpen);
+                }
+                if (index >= BOOST_CAP_FIRST && !m_capOpen) {
+                    continue;
+                }
                 bool const info = BOOST_INFO[index];
-                bool const on = enabled[index];
+                bool const on = index >= BOOST_CAP_FIRST ? CAP_VALUES[index - BOOST_CAP_FIRST] == cap
+                    : (index == BOOST_GEAR ? m_capOpen : enabled[index]);
                 ccColor4F fill = panelTint(8);
                 ccColor4F edge = panelTint(26);
                 if (info) {
@@ -11279,6 +11297,17 @@ finally {
                 drawCurvedRect(m_boostBar, boostTileRect(index), 8.f, fill, edge, 1.f);
                 if (m_boostLabels[index]) {
                     m_boostLabels[index]->setColor(info ? faintTextColor() : (on || master[index] ? onSurfaceStrong() : softTextColor()));
+                }
+                if (index == BOOST_GEAR) {
+                    CCRect const tile = boostTileRect(index);
+                    CCPoint const center = CCPoint(tile.getMidX(), tile.getMidY());
+                    for (int tooth = 0; tooth < 8; ++tooth) {
+                        float const angle = static_cast<float>(tooth) * 0.7853982f;
+                        drawCurvedRect(m_boostBar, CCRect(center.x + std::cos(angle) * 9.f - 3.f, center.y + std::sin(angle) * 9.f - 3.f, 6.f, 6.f),
+                            2.f, color4(accentColor(), 255), color4(accentColor(), 255), 0.5f);
+                    }
+                    drawCurvedRect(m_boostBar, CCRect(center.x - 9.f, center.y - 9.f, 18.f, 18.f), 9.f, color4(accentColor(), 255), color4(accentColor(), 255), 0.5f);
+                    drawCurvedRect(m_boostBar, CCRect(center.x - 4.f, center.y - 4.f, 8.f, 8.f), 4.f, panelTint(255), panelTint(255), 0.5f);
                 }
             }
         }
@@ -11305,6 +11334,12 @@ finally {
         texts[11] = afterdav::unlock::supported()
             ? std::string(es ? "desbloquear fps (beta): " : "unlock fps (beta): ") + onOff(unlockOn)
             : std::string(es ? "desbloquear fps (beta): solo android" : "unlock fps (beta): android only");
+        texts[BOOST_GEAR] = " ";
+        for (int option = 0; option < 7; ++option) {
+            int const value = CAP_VALUES[option];
+            texts[BOOST_CAP_FIRST + option] = value > 0 ? fmt::format("{}", value)
+                : (value == 0 ? std::string(es ? "sin límite" : "no limit") : std::string(es ? "agresivo" : "extreme"));
+        }
         for (int index = 0; index < BOOST_TILE_COUNT; ++index) {
             spamSetText(m_boostLabels[index], texts[index], 0.52f, boostTileRect(index).size.width - 12.f);
         }
@@ -11324,9 +11359,19 @@ finally {
                                : fmt::format("the game runs at {} fps. dynamic resolution and auto lite react when it drops below its limit", fpsNow);
         std::string const line3 = es ? "nada de esto toca la lógica del juego ni el trail del wave. cada módulo funciona solo"
                                      : "none of this touches the game logic or the wave trail. every module works alone";
+        std::string warning = line3;
+        if (m_capOpen) {
+            line1 = " ";
+            line2 = es ? "elige el máximo de fps para desbloquear fps" : "choose the frame limit for unlock fps";
+            warning = m_capArmed
+                ? std::string(es ? "cuidado: puede calentar el celular. toca agresivo otra vez" : "warning: your phone may heat up. tap extreme again")
+                : (cap == afterdav::unlock::CAP_AGGRESSIVE
+                    ? std::string(es ? "modo agresivo: puede calentar el celular y gastar batería" : "extreme mode: it may heat your phone and drain battery")
+                    : std::string(es ? "agresivo fuerza el máximo posible" : "extreme forces the highest possible rate"));
+        }
         spamSetText(m_boostInfoLabels[0], line1, 0.44f, SPAM_INNER_W - 4.f);
         spamSetText(m_boostInfoLabels[1], line2, 0.44f, SPAM_INNER_W - 4.f);
-        spamSetText(m_boostInfoLabels[2], line3, 0.44f, SPAM_INNER_W - 4.f);
+        spamSetText(m_boostInfoLabels[2], warning, 0.44f, SPAM_INNER_W - 4.f);
 
         if (m_fpsStatusLabel) {
             int const count = (extrap ? 1 : 0) + (dyn ? 1 : 0) + (budget ? 1 : 0) + (lite ? 1 : 0) + (unlockOn ? 1 : 0);
@@ -12169,7 +12214,7 @@ finally {
         FLAlertLayer::create(
             tr2("help", "ayuda").c_str(),
             tr2(
-                "AfterDav v4.2.9\n\n"
+                "AfterDav v4.3.1\n\n"
                 "F6 - cycle stages\n"
                 "F9 - open panel\n"
                 "F7 - toggle spam\n\n"
@@ -12184,7 +12229,7 @@ finally {
                 "Wave assist: scales 0-380 ticks\n\n"
                 "9 Turbo modules: No Glow, Ground, Middleground, Death FX,\n"
                 "Shake, Menu Particles, Background, No Particles, No Trails",
-                "AfterDav v4.2.9\n\n"
+                "AfterDav v4.3.1\n\n"
                 "F6 - cambiar etapa\n"
                 "F9 - abrir panel\n"
                 "F7 - alternar spam\n\n"
@@ -13489,7 +13534,7 @@ finally {
         }
         if (m_activeTab == 5 && m_fpsPage == 2) {
             for (int index = 0; index < BOOST_TILE_COUNT; ++index) {
-                if (!BOOST_INFO[index] && boostTileRect(index).containsPoint(point)) {
+                if (!BOOST_INFO[index] && (index < BOOST_CAP_FIRST || m_capOpen) && boostTileRect(index).containsPoint(point)) {
                     if (stageSlot) { *stageSlot = index; }
                     return HitTarget::BoostTile;
                 }
@@ -13888,7 +13933,22 @@ finally {
 
         if (target == HitTarget::BoostTile) {
             int const slot = m_pressedStageSlot;
+            if (slot >= BOOST_CAP_FIRST && slot < BOOST_TILE_COUNT) {
+                int const value = CAP_VALUES[slot - BOOST_CAP_FIRST];
+                if (value == afterdav::unlock::CAP_AGGRESSIVE && !m_capArmed && afterdav::unlock::cap() != value) {
+                    m_capArmed = true;
+                }
+                else {
+                    m_capArmed = false;
+                    afterdav::unlock::setCap(value);
+                    say("unlock fps limit {}", value);
+                }
+            }
             switch (slot) {
+                case BOOST_GEAR:
+                    m_capOpen = !m_capOpen;
+                    m_capArmed = false;
+                    break;
                 case 11: {
                     bool const next = !afterdav::unlock::on();
                     afterdav::unlock::set(next);
