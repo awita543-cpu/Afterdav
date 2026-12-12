@@ -981,6 +981,21 @@ namespace {
         return !potatoMode() && Mod::get()->getSettingValue<bool>("ui-glass");
     }
 
+    bool pcLayoutOn() {
+        return Mod::get()->getSettingValue<bool>("ui-pc-layout");
+    }
+
+    bool bgBlurOn() {
+        return !potatoMode() && Mod::get()->getSettingValue<bool>("ui-bg-blur");
+    }
+
+    std::string panelPosition() {
+        if (pcLayoutOn()) {
+            return "left";
+        }
+        return Mod::get()->getSettingValue<std::string>("ui-panel-position");
+    }
+
     constexpr float PANEL_SCALE_MIN = 0.4f;
     constexpr float PANEL_SCALE_MAX = 1.2f;
     constexpr float FONT_SCALE_MIN = 0.8f;
@@ -2349,7 +2364,7 @@ finally {
             out += fmt::format("  {}: {}\n", key, mod->getSettingValue<std::string>(key));
         };
         for (auto const* key : { "spam-enabled", "spam-quick-start", "spam-match-speed", "spam-go-straight", "spam-ufo-straight",
-                                 "ui-sounds", "ui-glow", "ui-glass", "potato-mode", "mini-mode", "perf-protection", "update-check",
+                                 "ui-sounds", "ui-glow", "ui-glass", "ui-pc-layout", "ui-bg-blur", "potato-mode", "mini-mode", "perf-protection", "update-check",
                                  "click-sound-enabled", "click-sound-release",
                                  "simple-mode", "simple-particles-player", "simple-particles-effects", "simple-particles-level",
                                  "simple-trail-icon", "simple-trail-fade", "simple-wave", "simple-rings", "simple-impacts",
@@ -4192,9 +4207,17 @@ finally {
         return root;
     }
 
+    bool g_keepRound = false;
+
     void drawCurvedRectFlat(CCDrawNode* node, CCRect const& rect, float radius, ccColor4F fill, ccColor4F border, float borderWidth) {
         if (!node || rect.size.width <= 0.f || rect.size.height <= 0.f) {
             return;
+        }
+        if (!g_keepRound) {
+            float const half = std::min(rect.size.width, rect.size.height) * 0.5f;
+            if (half > 6.f) {
+                radius = radius >= half - 0.5f ? std::max(6.f, half * 0.5f) : radius * 0.55f;
+            }
         }
         float left = rect.getMinX();
         float right = rect.getMaxX();
@@ -4570,6 +4593,10 @@ finally {
                 && glIsTexture(g_backdrop->getSprite()->getTexture()->getName()) && ensurePrograms();
         }
 
+        CCTexture2D* backdropTexture() {
+            return ready() ? g_backdrop->getSprite()->getTexture() : nullptr;
+        }
+
         CCPoint g_pressPoint;
         float g_press = 0.f;
         float g_pressVelocity = 0.f;
@@ -4775,7 +4802,7 @@ finally {
         float const w = rect.size.width;
         float const h = rect.size.height;
         float const minSide = std::min(w, h);
-        float const r = std::clamp(std::max(radius, minSide * 0.34f), 0.f, minSide * 0.5f);
+        float const r = g_keepRound ? std::clamp(std::max(radius, minSide * 0.34f), 0.f, minSide * 0.5f) : std::clamp(std::min(radius, minSide * 0.22f), 0.f, minSide * 0.5f);
         ccColor4F const none = { 0.f, 0.f, 0.f, 0.f };
         float const weight = std::clamp(fill.a * 6.f, 0.55f, 1.f);
 
@@ -4832,7 +4859,7 @@ finally {
         bool const control = minSide <= 64.f;
         glass::Shape shape;
         shape.rect = rect;
-        shape.radius = control ? minSide * 0.5f : std::max(radius, 22.f);
+        shape.radius = control ? std::max(5.f, minSide * 0.3f) : std::clamp(radius * 0.55f, 8.f, 14.f);
         shape.floor = floorAmount >= 0.f ? std::clamp(floorAmount, 0.f, 1.f) : (control ? 0.88f : 0.f);
         ccColor3B const accent = accentColor();
         float const accentMix = 0.28f;
@@ -4855,6 +4882,10 @@ finally {
         }
         glass::clear(node);
         float const radius = std::min(rect.size.width, rect.size.height) * 0.5f;
+        struct KeepRound {
+            KeepRound() { g_keepRound = true; }
+            ~KeepRound() { g_keepRound = false; }
+        } keepRound;
         if (live && glass::ensurePrograms()) {
             glass::Shape shape;
             shape.rect = rect;
@@ -5045,16 +5076,16 @@ finally {
     constexpr int BOOST_SPAN[BOOST_TILE_COUNT] = { 2, 1, 1, 2, 1, 1, 2, 1, 1, 2, 2, 3, 1 };
     constexpr bool BOOST_INFO[BOOST_TILE_COUNT] = { false, false, false, false, false, true, false, false, true, false, true, false, false };
     constexpr int BOOST_LIMITS[6] = { 4, 8, 16, 32, 64, 128 };
-    constexpr int EXTRA_ROW_COUNT = 17;
+    constexpr int EXTRA_ROW_COUNT = 22;
     constexpr int EXTRA_VISIBLE = 5;
     constexpr float EXTRA_TOP_Y = 272.f;
     constexpr float EXTRA_PITCH = 47.f;
     int g_extraScroll = 0;
     constexpr int EXTRA_TILE_COUNT = EXTRA_ROW_COUNT * 2;
     constexpr float EXTRA_ROW_H = 42.f;
-    constexpr int EXTRA_MIN[EXTRA_ROW_COUNT] = { extra::THIN_MIN, extra::FREEZE_MIN, extra::CLEAN_MIN, fps::DYNAMIC_FLOOR_MIN, turbo::BUDGET_MIN, 0, phone::COOL_MIN, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
-    constexpr int EXTRA_MAX[EXTRA_ROW_COUNT] = { extra::THIN_MAX, extra::FREEZE_MAX, extra::CLEAN_MAX, fps::DYNAMIC_FLOOR_MAX, turbo::BUDGET_MAX, 0, phone::COOL_MAX, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
-    constexpr int EXTRA_STEP[EXTRA_ROW_COUNT] = { extra::THIN_STEP, extra::FREEZE_STEP, extra::CLEAN_STEP, fps::DYNAMIC_FLOOR_STEP, 2, 1, phone::COOL_STEP, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 };
+    constexpr int EXTRA_MIN[EXTRA_ROW_COUNT] = { extra::THIN_MIN, extra::FREEZE_MIN, extra::CLEAN_MIN, fps::DYNAMIC_FLOOR_MIN, turbo::BUDGET_MIN, 0, phone::COOL_MIN, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+    constexpr int EXTRA_MAX[EXTRA_ROW_COUNT] = { extra::THIN_MAX, extra::FREEZE_MAX, extra::CLEAN_MAX, fps::DYNAMIC_FLOOR_MAX, turbo::BUDGET_MAX, 0, phone::COOL_MAX, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+    constexpr int EXTRA_STEP[EXTRA_ROW_COUNT] = { extra::THIN_STEP, extra::FREEZE_STEP, extra::CLEAN_STEP, fps::DYNAMIC_FLOOR_STEP, 2, 1, phone::COOL_STEP, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 };
     constexpr float EXTRA_TRACK_PAD = 12.f;
 
     CCRect extraTileRect(int index) {
@@ -6544,6 +6575,9 @@ finally {
         CCPoint m_launcherDragOffset;
         float m_deckScale = 1.f;
         float m_deckScaleY = 1.f;
+        CCPoint m_deckTarget;
+        CCSprite* m_blurBg = nullptr;
+        void refreshBlurBg(bool fadeIn);
         float m_launcherScale = 1.f;
         bool m_isOpen = false;
         bool m_popupHidden = false;
@@ -9123,7 +9157,7 @@ finally {
         float const comfortCap = mobile ? 1.4f : 0.82f;
         float fitScale = std::min(fitMargin * safeArea.size.width / DECK_WIDTH, fitMargin * safeArea.size.height / DECK_VIEW_HEIGHT);
         float comfortableScale = std::min(fitScale, comfortCap);
-        auto const alignment = Mod::get()->getSettingValue<std::string>("ui-panel-position");
+        auto const alignment = panelPosition();
         bool const sideStyle = alignment == "left" || alignment == "right";
         float const halfWidth = safeArea.size.width * 0.5f;
         if (sideStyle) {
@@ -9156,6 +9190,7 @@ finally {
             deckX = safeArea.getMaxX() - halfWidth * 0.5f;
         }
         CCPoint const deckTarget(deckX, safeArea.getMidY() - DECK_BOTTOM * 0.5f * m_deckScaleY);
+        m_deckTarget = deckTarget;
         CCPoint const deckCurrent = m_deck->getPosition();
         if (std::abs(deckCurrent.x - deckTarget.x) > 0.5f || std::abs(deckCurrent.y - deckTarget.y) > 0.5f) {
             m_deck->stopActionByTag(7411041);
@@ -9192,12 +9227,54 @@ finally {
         }
     }
 
+    void AfterdavOverlay::refreshBlurBg(bool fadeIn) {
+        if (!bgBlurOn() || !m_isOpen) {
+            if (m_blurBg) {
+                m_blurBg->setVisible(false);
+            }
+            return;
+        }
+        auto* texture = glass::backdropTexture();
+        if (!texture) {
+            return;
+        }
+        auto const winSize = CCDirector::get()->getWinSize();
+        auto const size = texture->getContentSize();
+        if (size.width < 1.f || size.height < 1.f) {
+            return;
+        }
+        if (!m_blurBg) {
+            m_blurBg = CCSprite::createWithTexture(texture);
+            if (!m_blurBg) {
+                return;
+            }
+            m_blurBg->setAnchorPoint(CCPoint(0.f, 0.f));
+            m_blurBg->setPosition(CCPoint(0.f, 0.f));
+            m_blurBg->setFlipY(true);
+            m_blurBg->setOpacity(0);
+            addChild(m_blurBg, -1);
+        }
+        else if (m_blurBg->getTexture() != texture) {
+            m_blurBg->setTexture(texture);
+            m_blurBg->setTextureRect(CCRect(0.f, 0.f, size.width, size.height));
+        }
+        m_blurBg->setScaleX(winSize.width / size.width);
+        m_blurBg->setScaleY(winSize.height / size.height);
+        bool const wasHidden = !m_blurBg->isVisible();
+        m_blurBg->setVisible(true);
+        if (fadeIn || wasHidden) {
+            m_blurBg->stopAllActions();
+            m_blurBg->setOpacity(0);
+            m_blurBg->runAction(CCEaseOut::create(CCFadeTo::create(animTime(0.32f), 255), 2.f));
+        }
+    }
+
     void AfterdavOverlay::animateSide(bool show) {
         auto const winSize = CCDirector::get()->getWinSize();
-        auto const alignment = Mod::get()->getSettingValue<std::string>("ui-panel-position");
+        auto const alignment = panelPosition();
         bool const left = alignment == "left";
         bool const side = left || alignment == "right";
-        constexpr float edgeWidth = 3.f;
+        constexpr float edgeWidth = 2.f;
         float const panelWidth = winSize.width * 0.5f;
         if (!m_sideBack) {
             m_sideBack = CCLayerColor::create(ccc4(0, 0, 0, 255), panelWidth, winSize.height);
@@ -9243,8 +9320,7 @@ finally {
         }
         m_sideBack->setVisible(true);
         m_sideEdge->setVisible(true);
-        m_sideBack->setOpacity(238);
-        m_sideEdge->setOpacity(255);
+        m_sideEdge->setOpacity(190);
         if (m_sideBack->getPositionX() == backOn && m_sideEdge->getPositionX() == edgeOn) {
             return;
         }
@@ -9252,8 +9328,14 @@ finally {
         float const startEdge = startBack == backOff ? edgeOff : m_sideEdge->getPositionX();
         m_sideBack->setPosition(CCPoint(startBack, 0.f));
         m_sideEdge->setPosition(CCPoint(startEdge, 0.f));
-        m_sideBack->runAction(CCEaseExponentialOut::create(CCMoveTo::create(animTime(0.3f), CCPoint(backOn, 0.f))));
-        m_sideEdge->runAction(CCEaseExponentialOut::create(CCMoveTo::create(animTime(0.3f), CCPoint(edgeOn, 0.f))));
+        GLubyte const backAlpha = bgBlurOn() ? 226 : 240;
+        m_sideBack->setOpacity(startBack == backOff ? 0 : backAlpha);
+        m_sideBack->runAction(CCSpawn::create(
+            CCEaseExponentialOut::create(CCMoveTo::create(animTime(0.38f), CCPoint(backOn, 0.f))),
+            CCFadeTo::create(animTime(0.28f), backAlpha),
+            nullptr
+        ));
+        m_sideEdge->runAction(CCEaseExponentialOut::create(CCMoveTo::create(animTime(0.38f), CCPoint(edgeOn, 0.f))));
     }
 
     void AfterdavOverlay::restyle() {
@@ -9270,6 +9352,13 @@ finally {
         }
         layout();
         animateSide(m_isOpen);
+        if (m_isOpen) {
+            glass::captureBackdrop(this, bgBlurOn());
+            refreshBlurBg(true);
+        }
+        else if (m_blurBg) {
+            m_blurBg->setVisible(false);
+        }
         refresh();
     }
 
@@ -11170,6 +11259,16 @@ finally {
         names[14] = std::string(es ? "sin efecto de muerte: " : "no death effect: ") + onOff(on[14]);
         names[15] = std::string(es ? "sin temblor: " : "no screen shake: ") + onOff(on[15]);
         names[16] = std::string(es ? "menús sin partículas: " : "no menu particles: ") + onOff(on[16]);
+        names[17] = std::string(es ? "sin destellos: " : "no shine: ") + onOff(on[17]);
+        names[18] = std::string(es ? "sin anillos de orbes: " : "no orb rings: ") + onOff(on[18]);
+        names[19] = std::string(es ? "sin rastro de araña: " : "no spider dash: ") + onOff(on[19]);
+        names[20] = std::string(es ? "sin estela de onda: " : "no wave trail: ") + onOff(on[20]);
+        names[21] = std::string(es ? "sin barra de progreso: " : "no progress bar: ") + onOff(on[21]);
+        values[17] = es ? "menos efectos al dibujar" : "fewer effects to draw";
+        values[18] = es ? "sin pulsos en orbes" : "no pulses on orbs";
+        values[19] = es ? "menos dibujo de la araña" : "less spider drawing";
+        values[20] = es ? "menos vértices por cuadro" : "fewer vertices per frame";
+        values[21] = es ? "oculta barra y porcentaje" : "hides bar and percentage";
         values[11] = es ? "se aplica al reiniciar el nivel" : "applies on level restart";
         values[12] = es ? "menos sobredibujado" : "less overdraw";
         values[13] = es ? "quita la capa intermedia" : "removes the middle layer";
@@ -12071,7 +12170,8 @@ finally {
             CCDelayTime::create(0.03f),
             CallFuncExt::create([this] {
                 if (m_isOpen) {
-                    glass::captureBackdrop(this);
+                    glass::captureBackdrop(this, bgBlurOn());
+                    refreshBlurBg(true);
                     refresh();
                 }
             }),
@@ -12083,13 +12183,23 @@ finally {
         m_scrim->stopAllActions();
         m_scrim->setVisible(true);
         m_scrim->setOpacity(0);
-        m_scrim->runAction(CCFadeTo::create(animTime(0.16f), 150));
+        m_scrim->runAction(CCEaseOut::create(CCFadeTo::create(animTime(0.3f), bgBlurOn() ? 96 : 150), 2.f));
 
         m_deck->stopAllActions();
         m_deck->setVisible(true);
-        m_deck->setScaleX(m_deckScale * 0.88f);
-        m_deck->setScaleY(m_deckScaleY * 0.88f);
-        m_deck->runAction(CCEaseBackOut::create(CCScaleTo::create(animTime(0.3f), m_deckScale, m_deckScaleY)));
+        {
+            auto const position = panelPosition();
+            float const direction = position == "left" ? -1.f : (position == "right" ? 1.f : 0.f);
+            float const slide = 52.f * m_deckScale;
+            m_deck->setPosition(m_deckTarget + CCPoint(direction * slide, direction == 0.f ? -18.f * m_deckScale : 0.f));
+            m_deck->setScaleX(m_deckScale * 0.94f);
+            m_deck->setScaleY(m_deckScaleY * 0.94f);
+            m_deck->runAction(CCSpawn::create(
+                CCEaseExponentialOut::create(CCMoveTo::create(animTime(0.42f), m_deckTarget)),
+                CCEaseExponentialOut::create(CCScaleTo::create(animTime(0.42f), m_deckScale, m_deckScaleY)),
+                nullptr
+            ));
+        }
 
         if (m_tutorialStep < 0 && !Mod::get()->getSavedValue<bool>(TUTORIAL_DONE_KEY, false)) {
             startTutorial();
@@ -12121,8 +12231,24 @@ finally {
         unschedule(schedule_selector(AfterdavOverlay::animTick));
 
         m_deck->stopAllActions();
+        if (m_blurBg) {
+            m_blurBg->stopAllActions();
+            m_blurBg->runAction(CCSequence::create(
+                CCFadeTo::create(animTime(0.16f), 0),
+                CallFuncExt::create([this] {
+                    if (!m_isOpen && m_blurBg) {
+                        m_blurBg->setVisible(false);
+                    }
+                }),
+                nullptr
+            ));
+        }
         m_deck->runAction(CCSequence::create(
-            CCEaseIn::create(CCScaleTo::create(animTime(0.12f), m_deckScale * 0.96f, m_deckScaleY * 0.96f), 1.5f),
+            CCSpawn::create(
+                CCEaseIn::create(CCScaleTo::create(animTime(0.16f), m_deckScale * 0.97f, m_deckScaleY * 0.97f), 1.6f),
+                CCEaseIn::create(CCMoveBy::create(animTime(0.16f), CCPoint(panelPosition() == "left" ? -24.f * m_deckScale : (panelPosition() == "right" ? 24.f * m_deckScale : 0.f), 0.f)), 1.6f),
+                nullptr
+            ),
             CallFuncExt::create([this] {
                 if (!m_isOpen && m_deck) {
                     m_deck->setVisible(false);
@@ -12215,7 +12341,7 @@ finally {
         FLAlertLayer::create(
             tr2("help", "ayuda").c_str(),
             tr2(
-                "AfterDav v4.3.5\n\n"
+                "AfterDav v4.3.6\n\n"
                 "F6 - cycle stages\n"
                 "F9 - open panel\n"
                 "F7 - toggle spam\n\n"
@@ -12230,7 +12356,7 @@ finally {
                 "Wave assist: scales 0-380 ticks\n\n"
                 "9 Turbo modules: No Glow, Ground, Middleground, Death FX,\n"
                 "Shake, Menu Particles, Background, No Particles, No Trails",
-                "AfterDav v4.3.5\n\n"
+                "AfterDav v4.3.6\n\n"
                 "F6 - cambiar etapa\n"
                 "F9 - abrir panel\n"
                 "F7 - alternar spam\n\n"
@@ -13318,6 +13444,16 @@ finally {
         }
         dt = std::min(dt, 0.05f);
 
+        if (!getUIGlass() && bgBlurOn()) {
+            if (auto* manager = GameManager::get(); manager && !manager->m_playLayer) {
+                glass::g_liveTimer += dt;
+                if (glass::g_liveTimer >= 1.f / 6.f) {
+                    glass::g_liveTimer = 0.f;
+                    glass::captureBackdrop(this, true);
+                    refreshBlurBg(false);
+                }
+            }
+        }
         if (getUIGlass()) {
             glass::step(std::min(dt, 1.f / 60.f));
             if (!isMobileHost() && m_deck) {
@@ -13332,7 +13468,8 @@ finally {
                 float const backdropInterval = 1.f / 8.f;
                 if (glass::g_liveTimer >= backdropInterval) {
                     glass::g_liveTimer = 0.f;
-                    glass::captureBackdrop(this);
+                    glass::captureBackdrop(this, bgBlurOn());
+                    refreshBlurBg(false);
                 }
             }
         }
@@ -16868,6 +17005,16 @@ $on_mod(Loaded) {
             overlay->rebuildDeck();
         }
     });
+    static auto pcLayoutListener = listenForSettingChanges<bool>("ui-pc-layout", [](bool) {
+        if (auto* overlay = activeAfterdavOverlay()) {
+            overlay->restyle();
+        }
+    });
+    static auto bgBlurListener = listenForSettingChanges<bool>("ui-bg-blur", [](bool) {
+        if (auto* overlay = activeAfterdavOverlay()) {
+            overlay->restyle();
+        }
+    });
     static auto panelPositionListener = listenForSettingChanges<std::string>("ui-panel-position", [](std::string) {
         if (auto* overlay = activeAfterdavOverlay()) {
             overlay->restyle();
@@ -17621,7 +17768,7 @@ class $modify(BufHardStreak, HardStreak) {
     }
 
     void addPoint(CCPoint touchPoint) {
-        if (state.isSimulating) {
+        if (state.isSimulating || (afterdav::boost::on(12) && PlayLayer::get())) {
             return;
         }
         HardStreak::addPoint(touchPoint);
@@ -17647,7 +17794,7 @@ class $modify(BufGameObject, GameObject) {
     }
 
     void playShineEffect() {
-        if (state.isSimulating) {
+        if (state.isSimulating || (afterdav::boost::on(9) && PlayLayer::get())) {
             return;
         }
         GameObject::playShineEffect();
@@ -17660,7 +17807,7 @@ class $modify(BufRingObject, RingObject) {
     }
 
     void spawnCircle() {
-        if (state.isSimulating) {
+        if (state.isSimulating || (afterdav::boost::on(10) && PlayLayer::get())) {
             return;
         }
         RingObject::spawnCircle();
@@ -17846,7 +17993,7 @@ class $modify(BufPlayerObject, PlayerObject) {
     }
 
     void playSpiderDashEffect(CCPoint fromPoint, CCPoint toPoint) {
-        if (state.isSimulating || simple::active(simple::Opt::Impacts)) {
+        if (state.isSimulating || simple::active(simple::Opt::Impacts) || (afterdav::boost::on(11) && PlayLayer::get())) {
             return;
         }
         PlayerObject::playSpiderDashEffect(fromPoint, toPoint);

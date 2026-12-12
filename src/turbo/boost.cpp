@@ -9,11 +9,13 @@
 using namespace geode::prelude;
 
 namespace {
-    constexpr int COUNT = 9;
+    constexpr int COUNT = 14;
     char const* const KEYS[COUNT] = {
         "boost-no-particles", "boost-no-trails", "boost-no-background",
         "boost-no-glow", "boost-no-ground", "boost-no-middleground",
         "boost-no-death", "boost-no-shake", "boost-no-menu-particles",
+        "boost-no-shine", "boost-no-rings", "boost-no-dash",
+        "boost-no-wave-trail", "boost-no-progress",
     };
     bool g_loaded = false;
     bool g_on[COUNT] = {};
@@ -79,6 +81,8 @@ class $modify(BoostBackground, PlayLayer) {
         bool background = false;
         bool ground = false;
         bool middle = false;
+        bool progress = false;
+        unsigned hudTick = 0;
     };
 
     static void apply(cocos2d::CCNode* node, bool hide, bool& hidden) {
@@ -112,6 +116,17 @@ class $modify(BoostBackground, PlayLayer) {
         apply(m_groundLayer, afterdav::boost::on(4), fields->ground);
         apply(m_groundLayer2, afterdav::boost::on(4), second);
         apply(m_middleground, afterdav::boost::on(5), fields->middle);
+        if ((fields->hudTick++ % 20) == 0) {
+            bool const hide = afterdav::boost::on(13);
+            if (hide || fields->progress) {
+                for (char const* id : { "progress-bar", "percentage-label" }) {
+                    if (auto* node = m_uiLayer ? m_uiLayer->getChildByIDRecursive(id) : nullptr) {
+                        node->setVisible(!hide);
+                    }
+                }
+                fields->progress = hide;
+            }
+        }
     }
 };
 
