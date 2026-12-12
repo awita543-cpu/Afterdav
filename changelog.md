@@ -1,3 +1,10 @@
+# 4.4.4
+
+- Fix: The orb buffer now works in ufo, ball, swing and the other modes. Before, it simulated your icon without any click, so the icon fell or died before reaching the orb and the buffer never armed. It now also looks at the real orbs ahead of the icon inside your buffer window.
+- Fix: Fast clicking (spam) no longer skips the orb buffer.
+- Fix: A click that was waiting in the queue no longer blocks the orb buffer.
+- Build: Version bumped to 4.4.4.
+
 # 4.4.3
 
 - Fix: Clicking inside the orb hitbox now goes through the orb buffer.
