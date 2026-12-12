@@ -1,3 +1,10 @@
+# 4.3.3
+
+- New: Unlock FPS now works on iOS. It raises the display link rate to the frame limit you pick (60, 120, 144, 240, 360, no limit or extreme), capped by what the screen supports.
+- Note: On iPhones with a 120 Hz screen the system only allows more than 60 fps if the game declares it in its Info.plist. If the game stays at 60 fps there, the limit comes from the system and not from the mod.
+- Change: Cool mode and turning Unlock FPS off give the original frame rate back on iOS.
+- Build: Version bumped to 4.3.3.
+
 # 4.3.2
 
 - Fix: Build errors in the FPS Boost and Simple Mode refresh (wrong number of format arguments and an undeclared frame limit variable).

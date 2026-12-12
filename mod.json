@@ -8,7 +8,7 @@
   },
   "id": "after.dav",
   "name": "DavMod",
-  "version": "4.3.2",
+  "version": "4.3.3",
   "developer": "DavStudio",
   "description": "a predictive input assist with spam assist, a clean control panel in english and spanish, built in help and optional interface sounds.",
   "tags": [
@@ -939,7 +939,7 @@
     "fps-unlock": {
       "type": "bool",
       "name": "unlock fps (beta)",
-      "description": "android only. removes the game frame limit and turns vsync off so the game renders as fast as the phone allows. the screen still shows at most its refresh rate. uses more battery and heats the phone",
+      "description": "android and ios only. removes the game frame limit so the game renders as fast as the phone allows (on ios up to the screen refresh rate). on android it also turns vsync off. the screen still shows at most its refresh rate. uses more battery and heats the phone",
       "default": false
     },
     "fps-unlock-cap": {

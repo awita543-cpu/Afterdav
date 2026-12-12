@@ -8,6 +8,9 @@
 
 #if defined(GEODE_IS_ANDROID)
 #include <EGL/egl.h>
+#elif defined(GEODE_IS_IOS)
+#include <objc/message.h>
+#include <objc/runtime.h>
 #endif
 
 using namespace geode::prelude;
@@ -86,10 +89,97 @@ void pace(int limit) {
     g_pace.released = now;
 }
 
+#if defined(GEODE_IS_IOS)
+
+struct FrameRateRange {
+    float minimum;
+    float maximum;
+    float preferred;
+};
+
+template <class R, class... A>
+R send(id target, char const* name, A... args) {
+    return reinterpret_cast<R (*)(id, SEL, A...)>(objc_msgSend)(target, sel_registerName(name), args...);
+}
+
+bool answers(id target, char const* name) {
+    return target && send<BOOL>(target, "respondsToSelector:", sel_registerName(name));
+}
+
+bool classAnswers(Class type, char const* name) {
+    return type && class_respondsToSelector(object_getClass(reinterpret_cast<id>(type)), sel_registerName(name));
+}
+
+id findDisplayLink() {
+    Class const caller = objc_getClass("CCDirectorCaller");
+    if (!classAnswers(caller, "sharedDirectorCaller")) {
+        return nil;
+    }
+    id const instance = send<id>(reinterpret_cast<id>(caller), "sharedDirectorCaller");
+    if (!instance) {
+        return nil;
+    }
+    for (char const* name : { "displayLink", "_displayLink", "m_displayLink" }) {
+        Ivar const slot = class_getInstanceVariable(object_getClass(instance), name);
+        if (slot) {
+            return object_getIvar(instance, slot);
+        }
+    }
+    return nil;
+}
+
+int screenLimit() {
+    Class const screenType = objc_getClass("UIScreen");
+    if (!classAnswers(screenType, "mainScreen")) {
+        return 60;
+    }
+    id const screen = send<id>(reinterpret_cast<id>(screenType), "mainScreen");
+    if (!answers(screen, "maximumFramesPerSecond")) {
+        return 60;
+    }
+    long const value = send<long>(screen, "maximumFramesPerSecond");
+    return value >= 30 ? static_cast<int>(value) : 60;
+}
+
+long g_savedPreferred = -1;
+int g_iosRate = 60;
+
+bool applyRate(int limit) {
+    id const link = findDisplayLink();
+    if (!link || !answers(link, "setPreferredFramesPerSecond:")) {
+        return false;
+    }
+    int const ceiling = screenLimit();
+    int const target = limit > 0 ? std::min(limit, ceiling) : ceiling;
+    if (g_savedPreferred < 0 && answers(link, "preferredFramesPerSecond")) {
+        g_savedPreferred = send<long>(link, "preferredFramesPerSecond");
+    }
+    send<void, long>(link, "setPreferredFramesPerSecond:", static_cast<long>(target));
+    if (answers(link, "setPreferredFrameRateRange:")) {
+        float const rate = static_cast<float>(target);
+        send<void, FrameRateRange>(link, "setPreferredFrameRateRange:", FrameRateRange{ rate, rate, rate });
+    }
+    g_iosRate = target;
+    return true;
+}
+
+void restoreRate() {
+    id const link = findDisplayLink();
+    if (link && answers(link, "setPreferredFramesPerSecond:")) {
+        send<void, long>(link, "setPreferredFramesPerSecond:", g_savedPreferred >= 0 ? g_savedPreferred : 0L);
+        if (answers(link, "setPreferredFrameRateRange:")) {
+            send<void, FrameRateRange>(link, "setPreferredFrameRateRange:", FrameRateRange{ 0.f, 0.f, 0.f });
+        }
+    }
+    g_savedPreferred = -1;
+}
+
+#endif
+
 }
 
 bool supported() {
-#if defined(GEODE_IS_ANDROID)
+#if defined(GEODE_IS_ANDROID) || defined(GEODE_IS_IOS)
     return true;
 #else
     return false;
@@ -156,6 +246,27 @@ void beginFrame() {
     }
     g_applied = false;
     g_pace.started = false;
+#elif defined(GEODE_IS_IOS)
+    auto* director = CCDirector::sharedDirector();
+    if (!director) {
+        return;
+    }
+    bool const wanted = on() && !phone::coolActive();
+    if (!wanted && !g_applied) {
+        return;
+    }
+    if (wanted) {
+        if (g_swapTick++ % SWAP_REFRESH == 0) {
+            if (!g_applied) {
+                g_saved = director->getAnimationInterval();
+            }
+            g_applied = applyRate(cap());
+        }
+        return;
+    }
+    restoreRate();
+    g_applied = false;
+    g_swapTick = 0;
 #endif
 }
 
@@ -163,6 +274,11 @@ double frameInterval(CCDirector* director) {
     if (!director) {
         return 0.0;
     }
+#if defined(GEODE_IS_IOS)
+    if (g_applied && g_iosRate > 0) {
+        return 1.0 / static_cast<double>(g_iosRate);
+    }
+#endif
     if (g_applied && g_saved > 0.0) {
         int const limit = cap();
         return limit > 0 ? std::max(g_saved, 1.0 / static_cast<double>(limit)) : g_saved;
