@@ -1,3 +1,4 @@
+#include "unlock.hpp"
 #include "turbo.hpp"
 
 #include "extra.hpp"
@@ -182,7 +183,7 @@ void leaveLite() {
 
 double target() {
     auto* director = CCDirector::sharedDirector();
-    double interval = director ? director->getAnimationInterval() : 0.0;
+    double interval = director ? afterdav::unlock::frameInterval(director) : 0.0;
     if (!(interval > 0.0) || !std::isfinite(interval)) {
         interval = 1.0 / 60.0;
     }
@@ -243,6 +244,7 @@ void beginFrame() {
     refreshConfig(false);
     extra::beginFrame();
     phone::beginFrame();
+    unlock::beginFrame();
     g.shownDrawn = g.drawn;
     g.shownSkipped = g.skipped;
     g.drawn = 0;

@@ -12,6 +12,7 @@
 #include "turbo/turbo.hpp"
 #include "turbo/extra.hpp"
 #include "turbo/phone.hpp"
+#include "turbo/unlock.hpp"
 #include "hud/stats.hpp"
 #include "turbo/boost.hpp"
 #include "versions/versions.hpp"
@@ -2323,7 +2324,7 @@ finally {
         if (auto* cocosDirector = CCDirector::get()) {
             auto const winSize = cocosDirector->getWinSize();
             auto const pixelSize = cocosDirector->getWinSizeInPixels();
-            double const interval = cocosDirector->getAnimationInterval();
+            double const interval = afterdav::unlock::frameInterval(cocosDirector);
             out += fmt::format(
                 "screen: {:.0f}x{:.0f} pts, {:.0f}x{:.0f} px | target {:.0f} fps\n",
                 winSize.width, winSize.height, pixelSize.width, pixelSize.height,
@@ -3206,7 +3207,7 @@ finally {
 
     double budgetCeiling() {
         auto* cocosDirector = CCDirector::get();
-        double frameMilliseconds = cocosDirector ? cocosDirector->getAnimationInterval() * 1000.0 : 16.6;
+        double frameMilliseconds = cocosDirector ? afterdav::unlock::frameInterval(cocosDirector) * 1000.0 : 16.6;
         if (!(frameMilliseconds > 1.0 && frameMilliseconds < 100.0)) {
             frameMilliseconds = 16.6;
         }
@@ -3227,7 +3228,7 @@ finally {
         double budgetScale = std::clamp(static_cast<double>(stepScale()), 1.0, 1.5);
         double budgetMilliseconds = state.userBudgetMilliseconds * budgetScale;
         if (auto* cocosDirector = CCDirector::get()) {
-            double frameInterval = cocosDirector->getAnimationInterval() * 1000.0;
+            double frameInterval = afterdav::unlock::frameInterval(cocosDirector) * 1000.0;
             double frameDuration = cocosDirector->getDeltaTime() * 1000.0;
             if (frameInterval > 0.0 && frameDuration > frameInterval * 1.5 && advantageDisplayTicks() <= SEARCH_SCALE_START_TICKS) {
                 budgetMilliseconds = std::min(budgetMilliseconds, 3.0);
@@ -5033,13 +5034,13 @@ finally {
         return CCRect(plus ? cell.getMaxX() - 34.f : cell.getMinX() + 4.f, cell.getMinY() + 3.f, 30.f, FPS_RES_H - 6.f);
     }
     constexpr int FPS_PAGE_COUNT = 4;
-    constexpr int BOOST_TILE_COUNT = 11;
-    constexpr float BOOST_ROW_Y[4] = { 280.f, 230.f, 180.f, 130.f };
-    constexpr float BOOST_ROW_H = 40.f;
-    constexpr int BOOST_ROW[BOOST_TILE_COUNT] = { 0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 3 };
-    constexpr int BOOST_COL[BOOST_TILE_COUNT] = { 0, 2, 3, 0, 2, 3, 0, 2, 3, 0, 2 };
-    constexpr int BOOST_SPAN[BOOST_TILE_COUNT] = { 2, 1, 1, 2, 1, 1, 2, 1, 1, 2, 2 };
-    constexpr bool BOOST_INFO[BOOST_TILE_COUNT] = { false, false, false, false, false, true, false, false, true, false, true };
+    constexpr int BOOST_TILE_COUNT = 12;
+    constexpr float BOOST_ROW_Y[5] = { 284.f, 246.f, 208.f, 170.f, 132.f };
+    constexpr float BOOST_ROW_H = 34.f;
+    constexpr int BOOST_ROW[BOOST_TILE_COUNT] = { 0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 4 };
+    constexpr int BOOST_COL[BOOST_TILE_COUNT] = { 0, 2, 3, 0, 2, 3, 0, 2, 3, 0, 2, 0 };
+    constexpr int BOOST_SPAN[BOOST_TILE_COUNT] = { 2, 1, 1, 2, 1, 1, 2, 1, 1, 2, 2, 4 };
+    constexpr bool BOOST_INFO[BOOST_TILE_COUNT] = { false, false, false, false, false, true, false, false, true, false, true, false };
     constexpr int BOOST_LIMITS[6] = { 4, 8, 16, 32, 64, 128 };
     constexpr int EXTRA_ROW_COUNT = 17;
     constexpr int EXTRA_VISIBLE = 5;
@@ -5953,7 +5954,7 @@ finally {
             case TF_HEADER: return CCRect(CONTENT_RIGHT - 250.f, HEADER_Y - 18.f, 250.f, 36.f);
             case TF_FOOTER: return CCRect(TAB_ITEM_X - 3.f, FOOT_Y - 4.f, TAB_ITEM_W + 6.f, FOOT_H + 8.f);
             case TF_FPSBOX: return CCRect(SPAM_INNER_X - 4.f, FPS_SWITCH_Y - 4.f, SPAM_INNER_W + 8.f, SPAM_CHIP_Y + SPAM_CHIP_H - FPS_SWITCH_Y + 10.f);
-            case TF_BOOSTBOX: return CCRect(SPAM_INNER_X - 4.f, BOOST_ROW_Y[3] - 6.f, SPAM_INNER_W + 8.f, BOOST_ROW_Y[0] + BOOST_ROW_H - BOOST_ROW_Y[3] + 12.f);
+            case TF_BOOSTBOX: return CCRect(SPAM_INNER_X - 4.f, BOOST_ROW_Y[4] - 6.f, SPAM_INNER_W + 8.f, BOOST_ROW_Y[0] + BOOST_ROW_H - BOOST_ROW_Y[4] + 12.f);
             case TF_SIMPLEBOX: return CCRect(SPAM_INNER_X - 4.f, SIMPLE_ROW_Y[SIMPLE_ROW_COUNT - 1] - 6.f, SPAM_INNER_W + 8.f, SIMPLE_TOP_Y + SIMPLE_TOP_H - SIMPLE_ROW_Y[SIMPLE_ROW_COUNT - 1] + 12.f);
             case TF_HELP: return CCRect(HELP_X, HELP_Y, HELP_W, DISMISS_HEIGHT);
             case TF_LANG: return CCRect(LANG_X, FOOT_Y, LANG_W, FOOT_H);
@@ -7017,7 +7018,7 @@ finally {
             }
             auto const data = afterdav::hud::snapshot();
             auto* director = CCDirector::sharedDirector();
-            double const interval = director->getAnimationInterval();
+            double const interval = afterdav::unlock::frameInterval(director);
             float const target = interval > 0.0 ? static_cast<float>(1.0 / interval) : 60.f;
             auto rate = [target](float fps) {
                 if (fps >= target * 0.92f) {
@@ -9014,7 +9015,7 @@ finally {
         for (int index = 0; index < 3; ++index) {
             if (auto* label = makeLabel("-", false, 0.44f, index == 0 ? softTextColor() : faintTextColor())) {
                 label->setAnchorPoint(CCPoint(0.f, 0.5f));
-                label->setPosition(CCPoint(SPAM_INNER_X + 2.f, SIMPLE_INFO_Y[index]));
+                label->setPosition(CCPoint(SPAM_INNER_X + 2.f, SIMPLE_PANE_INFO_Y[index]));
                 m_boostPane->addChild(label, 2);
                 m_boostInfoLabels[index] = label;
             }
@@ -9315,7 +9316,7 @@ finally {
         }
         if (wantLive) {
             auto* cocosDirector = CCDirector::get();
-            double const interval = cocosDirector->getAnimationInterval();
+            double const interval = afterdav::unlock::frameInterval(cocosDirector);
             bool const slowFrame = interval > 0.0 && cocosDirector->getDeltaTime() > interval * 1.4 && glass::ready();
             if (!slowFrame) {
                 glass::captureBackdrop(this, true);
@@ -10957,7 +10958,7 @@ finally {
         bool const es = uiSpanish();
         bool const master = simple::masterOn();
         int const boostCount = (fps::extrapolation() ? 1 : 0) + (fps::dynamicResolution() ? 1 : 0)
-            + (turbo::budgetOn() ? 1 : 0) + (turbo::liteOn() ? 1 : 0);
+            + (turbo::budgetOn() ? 1 : 0) + (turbo::liteOn() ? 1 : 0) + (afterdav::unlock::on() ? 1 : 0);
         int const extraCount = (extra::thinOn() ? 1 : 0) + (extra::freezeOn() ? 1 : 0) + (extra::cleanOn() ? 1 : 0)
             + (phone::texturesOn() ? 1 : 0) + (phone::coolOn() ? 1 : 0) + (phone::bufferOn() ? 1 : 0)
             + afterdav::boost::activeCount();
@@ -10981,7 +10982,7 @@ finally {
             ? (master ? "modo simple: on" : "modo simple: off")
             : (master ? "simple mode: on" : "simple mode: off");
         spamSetText(m_fpsSwitchLabels[1], simpleText, 0.54f, switchWidth);
-        spamSetText(m_fpsSwitchLabels[2], fmt::format("boost: {}/4", boostCount), 0.54f, switchWidth);
+        spamSetText(m_fpsSwitchLabels[2], fmt::format("boost: {}/5", boostCount), 0.54f, switchWidth);
         spamSetText(m_fpsSwitchLabels[3], fmt::format("extra: {}/15", extraCount), 0.54f, switchWidth);
     }
 
@@ -11249,10 +11250,11 @@ finally {
         int const limit = turbo::budgetLimit();
         bool const lite = turbo::liteOn();
         bool const liteNow = turbo::liteActive();
+        bool const unlockOn = afterdav::unlock::on();
 
-        bool const enabled[BOOST_TILE_COUNT] = { extrap, extrap, extrap && extrapAuto, dyn, dyn, dyn, budget, budget, budget, lite, lite };
-        bool const master[BOOST_TILE_COUNT] = { true, false, false, true, false, false, true, false, false, true, false };
-        std::string signature = fmt::format("{}|{}|{}|{}|{}|{}|{}|{}|{}|{}", es, extrap, ratio, extrapAuto, dyn, floorValue, budget, limit, lite, liteNow);
+        bool const enabled[BOOST_TILE_COUNT] = { extrap, extrap, extrap && extrapAuto, dyn, dyn, dyn, budget, budget, budget, lite, lite, unlockOn };
+        bool const master[BOOST_TILE_COUNT] = { true, false, false, true, false, false, true, false, false, true, false, true };
+        std::string signature = fmt::format("{}|{}|{}|{}|{}|{}|{}|{}|{}|{}|{}", unlockOn, es, extrap, ratio, extrapAuto, dyn, floorValue, budget, limit, lite, liteNow);
         bool const redraw = signature != m_boostSignature;
         if (redraw) {
             m_boostSignature = signature;
@@ -11300,6 +11302,9 @@ finally {
             texts[10] = liteNow ? std::string(es ? "lite activo: efectos ocultos" : "lite active: effects hidden")
                                 : std::string(es ? "lite en espera: el juego va fluido" : "lite waiting: the game is smooth");
         }
+        texts[11] = afterdav::unlock::supported()
+            ? std::string(es ? "desbloquear fps (beta): " : "unlock fps (beta): ") + onOff(unlockOn)
+            : std::string(es ? "desbloquear fps (beta): solo android" : "unlock fps (beta): android only");
         for (int index = 0; index < BOOST_TILE_COUNT; ++index) {
             spamSetText(m_boostLabels[index], texts[index], 0.52f, boostTileRect(index).size.width - 12.f);
         }
@@ -11324,8 +11329,8 @@ finally {
         spamSetText(m_boostInfoLabels[2], line3, 0.44f, SPAM_INNER_W - 4.f);
 
         if (m_fpsStatusLabel) {
-            int const count = (extrap ? 1 : 0) + (dyn ? 1 : 0) + (budget ? 1 : 0) + (lite ? 1 : 0);
-            std::string const text = count > 0 ? fmt::format("boost {}/4", count) : std::string(es ? "boost apagado" : "boost off");
+            int const count = (extrap ? 1 : 0) + (dyn ? 1 : 0) + (budget ? 1 : 0) + (lite ? 1 : 0) + (unlockOn ? 1 : 0);
+            std::string const text = count > 0 ? fmt::format("boost {}/5", count) : std::string(es ? "boost apagado" : "boost off");
             spamSetText(m_fpsStatusLabel, text, 0.58f, 300.f);
             ccColor3B const color = count > 0 ? accentColor() : faintTextColor();
             auto const current = m_fpsStatusLabel->getColor();
@@ -12164,7 +12169,7 @@ finally {
         FLAlertLayer::create(
             tr2("help", "ayuda").c_str(),
             tr2(
-                "AfterDav v4.2.8\n\n"
+                "AfterDav v4.2.9\n\n"
                 "F6 - cycle stages\n"
                 "F9 - open panel\n"
                 "F7 - toggle spam\n\n"
@@ -12179,7 +12184,7 @@ finally {
                 "Wave assist: scales 0-380 ticks\n\n"
                 "9 Turbo modules: No Glow, Ground, Middleground, Death FX,\n"
                 "Shake, Menu Particles, Background, No Particles, No Trails",
-                "AfterDav v4.2.8\n\n"
+                "AfterDav v4.2.9\n\n"
                 "F6 - cambiar etapa\n"
                 "F9 - abrir panel\n"
                 "F7 - alternar spam\n\n"
@@ -13884,6 +13889,12 @@ finally {
         if (target == HitTarget::BoostTile) {
             int const slot = m_pressedStageSlot;
             switch (slot) {
+                case 11: {
+                    bool const next = !afterdav::unlock::on();
+                    afterdav::unlock::set(next);
+                    say("unlock fps {}", next ? "on" : "off");
+                    break;
+                }
                 case 0: {
                     bool const next = !fps::extrapolation();
                     fps::setExtrapolation(next);

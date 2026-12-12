@@ -1,3 +1,4 @@
+#include "turbo/unlock.hpp"
 #include "core/afterdav.hpp"
 #include "core/delay_search.hpp"
 #include <algorithm>
@@ -41,7 +42,7 @@ void sampleFrameGuard(int currentTickWindow) {
     if (!cocosDirector) {
         return;
     }
-    double interval = cocosDirector->getAnimationInterval() * 1000.0;
+    double interval = afterdav::unlock::frameInterval(cocosDirector) * 1000.0;
     if (!(interval > 1.0 && interval < 100.0)) {
         interval = 16.6;
     }

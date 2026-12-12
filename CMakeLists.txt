@@ -11,7 +11,7 @@ if (APPLE)
 endif()
 set(CMAKE_CXX_VISIBILITY_PRESET hidden)
 
-project(Afterdav VERSION 4.2.8)
+project(Afterdav VERSION 4.2.9)
 
 file(GLOB_RECURSE SOURCES CONFIGURE_DEPENDS src/*.cpp)
 
@@ -36,6 +36,10 @@ endif()
 add_subdirectory($ENV{GEODE_SDK} ${CMAKE_CURRENT_BINARY_DIR}/geode)
 
 setup_geode_mod(${PROJECT_NAME})
+
+if (ANDROID)
+    target_link_libraries(${PROJECT_NAME} EGL)
+endif()
 
 if (WIN32)
     target_link_libraries(${PROJECT_NAME} winmm)
