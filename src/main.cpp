@@ -12390,7 +12390,7 @@ finally {
         FLAlertLayer::create(
             tr2("help", "ayuda").c_str(),
             tr2(
-                "AfterDav v4.4.5\n\n"
+                "AfterDav v4.4.6\n\n"
                 "F6 - cycle stages\n"
                 "F9 - open panel\n"
                 "F7 - toggle spam\n\n"
@@ -12406,7 +12406,7 @@ finally {
                 "14 Boost modules: No Glow, Ground, Middleground, Death FX,\n"
                 "Shake, Menu Particles, Background, No Particles, No Trails,\n"
                 "Shine, Orb Rings, Spider Dash, Wave Trail, Progress Bar",
-                "AfterDav v4.4.5\n\n"
+                "AfterDav v4.4.6\n\n"
                 "F6 - cambiar etapa\n"
                 "F9 - abrir panel\n"
                 "F7 - alternar spam\n\n"
@@ -15833,11 +15833,16 @@ finally {
         }
         bool pressNow = true;
         if (touching && ensureGhosts(gameLayer)) {
-            int const horizonTicks = st(180);
+            // 4.4.5: the help scales with the buffer value. Low value = short, cheap search. At 380 it checks
+            // about 6x more delays, looks further ahead and gets a much bigger time budget on every tick.
+            double const strength = std::clamp(static_cast<double>(state.orbBufferTicks) / static_cast<double>(ORB_BUFFER_MAX), 0.0, 1.0);
+            int const horizonTicks = st(180 + static_cast<int>(std::lround(90.0 * strength)));
             int const releaseAfterTicks = holdEstimate();
-            int const scanTicks = st(std::clamp(state.orbBufferTicks, 6, 30));
+            int const scanTicks = st(6 + static_cast<int>(std::lround(114.0 * strength)));
             SimEnd simulationEnd;
+            g_advantageTicks = std::clamp(state.orbBufferTicks, 0, CUSTOM_TICKS_MAX);
             clickBudget();
+            state.budgetMilliseconds = std::min(state.budgetMilliseconds * (1.0 + 3.0 * strength), budgetCeiling());
             state.firstStepScale = 1.f;
             state.orbClickEnabled = false;
             g_simulationTimedOut = false;
