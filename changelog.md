@@ -1,3 +1,9 @@
+# 4.2.6
+
+- Fix: Simple mode crash on entry (OPT_COUNT array size mismatch).
+- Fix: Theme swatches layout overlap (increased row pitch to 44, moved Y up, mini columns to 10).
+- Build: Version bumped to 4.2.6.
+
 # 4.2.5
 
 - Fix: Language cycling in mini mode and versions page (EN/ES only, removed RU references)
