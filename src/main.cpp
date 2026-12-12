@@ -528,6 +528,7 @@ namespace {
         int ticksWaveMode = 2;
 
         std::deque<QueuedInput> queuedInputs;
+        bool orbShiftActive = false;
         int inputShiftTicks = 0;
 
         float tickLengthSeconds = TICK_DURATION;
@@ -3110,6 +3111,7 @@ finally {
 
     void resetPending() {
         state.queuedInputs.clear();
+        state.orbShiftActive = false;
         state.inputShiftTicks = 0;
         state.releaseShiftTicks = 0;
     }
@@ -12385,7 +12387,7 @@ finally {
         FLAlertLayer::create(
             tr2("help", "ayuda").c_str(),
             tr2(
-                "AfterDav v4.4.0\n\n"
+                "AfterDav v4.4.1\n\n"
                 "F6 - cycle stages\n"
                 "F9 - open panel\n"
                 "F7 - toggle spam\n\n"
@@ -12401,7 +12403,7 @@ finally {
                 "14 Boost modules: No Glow, Ground, Middleground, Death FX,\n"
                 "Shake, Menu Particles, Background, No Particles, No Trails,\n"
                 "Shine, Orb Rings, Spider Dash, Wave Trail, Progress Bar",
-                "AfterDav v4.4.0\n\n"
+                "AfterDav v4.4.1\n\n"
                 "F6 - cambiar etapa\n"
                 "F9 - abrir panel\n"
                 "F7 - alternar spam\n\n"
@@ -15727,9 +15729,9 @@ finally {
         int windowTicks, int* landingTick) {
         int const windowSimTicks = st(std::clamp(windowTicks, 1, ORB_BUFFER_MAX));
         double const strength = orbBufferStrength(windowTicks);
-        int const waitTicks = st(3 + static_cast<int>(std::lround(strength * 45.0)));
+        int const waitTicks = st(120);
         int const maxOrbs = 4 + static_cast<int>(std::lround(strength * 8.0));
-        double const timeCapMilliseconds = 12.0 + strength * 68.0;
+        double const timeCapMilliseconds = 40.0 + strength * 60.0;
         auto const startTime = std::chrono::steady_clock::now();
         auto const outOfTime = [&] {
             return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - startTime).count() > timeCapMilliseconds;
@@ -15798,6 +15800,14 @@ finally {
                 }
             }
             if (bestDelay > 0) {
+                if (bestResult >= horizonTicks) {
+                    g_simulationTimedOut = false;
+                    searchStartTime = std::chrono::steady_clock::now();
+                    int const marginResult = simulate(gameLayer, player1, player2, isDual, bestDelay + 1, true, horizonTicks, releaseAfterTicks, horizonTicks, &simulationEnd);
+                    if (marginResult >= horizonTicks && state.pressOrbRingObject == orb.ringObject) {
+                        ++bestDelay;
+                    }
+                }
                 g_simulationTimedOut = false;
                 *landingTick = bestResult;
                 state.intendedOrbObject = orb.ringObject;
@@ -16484,6 +16494,14 @@ finally {
             return false;
         }
 
+        if (isDown && state.orbShiftActive && !state.queuedInputs.empty()
+            && std::none_of(state.queuedInputs.begin(), state.queuedInputs.end(), [](auto const& queued) { return queued.isDown; })) {
+            resetPending();
+            if (state.hasAppliedInput) {
+                sendButton(playLayer, false);
+            }
+        }
+
         bool isOrbUnderClick = player1->m_touchingRings && player1->m_touchingRings->count() > 0;
         if (isDual && player2 && player2->m_touchingRings && player2->m_touchingRings->count() > 0) {
             isOrbUnderClick = true;
@@ -16625,6 +16643,7 @@ finally {
             if (candidateDelay > 0) {
                 say("orb {} +{}t ({:g}f) -> {}t", state.wasOrbTiming ? "timing" : "press", candidateDelay, candidateDelay * TICK_DURATION, orbLandingTick);
                 state.inputShiftTicks = candidateDelay;
+                state.orbShiftActive = true;
                 queueInput(candidateDelay - earlyTicks, isDown);
                 return true;
             }
@@ -16985,6 +17004,9 @@ finally {
         }
         if (state.queuedInputs.empty()) {
             state.inputShiftTicks = 0;
+        }
+        if (state.queuedInputs.empty() && state.releaseShiftTicks == 0) {
+            state.orbShiftActive = false;
         }
     }
 }
