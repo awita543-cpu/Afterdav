@@ -258,17 +258,26 @@ void playChosenSound(float volume, bool release) {
     playSoundVariant(touchSet, touchSet ? choice - SOUND_VARIANTS : choice, volume, release);
 }
 
-void playClickSound(bool ignoreSwitch) {
+void playClickSound(bool ignoreSwitch, int tickId) {
     try {
         if (!ignoreSwitch && !clickSoundOn()) {
             return;
         }
         static auto lastPlay = std::chrono::steady_clock::time_point();
-        auto const now = std::chrono::steady_clock::now();
-        if (std::chrono::duration<double, std::milli>(now - lastPlay).count() < 15.0) {
-            return;
+        static int lastTick = -1;
+        if (tickId >= 0) {
+            if (tickId == lastTick) {
+                return;
+            }
+            lastTick = tickId;
         }
-        lastPlay = now;
+        else {
+            auto const now = std::chrono::steady_clock::now();
+            if (std::chrono::duration<double, std::milli>(now - lastPlay).count() < 15.0) {
+                return;
+            }
+            lastPlay = now;
+        }
         playChosenSound(clickSoundVolume());
     }
     catch (...) {
@@ -277,7 +286,7 @@ void playClickSound(bool ignoreSwitch) {
 
 bool g_soundHeld = false;
 
-void playReleaseSound() {
+void playReleaseSound(int tickId) {
     try {
         if (!g_soundHeld) {
             return;
@@ -286,12 +295,13 @@ void playReleaseSound() {
         if (!clickSoundOn() || !clickReleaseOn()) {
             return;
         }
-        static auto lastPlay = std::chrono::steady_clock::time_point();
-        auto const now = std::chrono::steady_clock::now();
-        if (std::chrono::duration<double, std::milli>(now - lastPlay).count() < 15.0) {
-            return;
+        static int lastTick = -1;
+        if (tickId >= 0) {
+            if (tickId == lastTick) {
+                return;
+            }
+            lastTick = tickId;
         }
-        lastPlay = now;
         playChosenSound(clickSoundVolume(), true);
     }
     catch (...) {

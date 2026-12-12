@@ -40,8 +40,8 @@ std::string resolveSoundFile(std::string const& name);
 std::string clickSoundPath(bool touchSet, int variant, bool hot, bool release);
 void playSoundVariant(bool touchSet, int variant, float volume, bool release = false);
 void playChosenSound(float volume, bool release = false);
-void playClickSound(bool ignoreSwitch = false);
-void playReleaseSound();
+void playClickSound(bool ignoreSwitch = false, int tickId = -1);
+void playReleaseSound(int tickId = -1);
 void playUiSound(char const* file);
 
 }
