@@ -1,3 +1,15 @@
+# 4.4.9
+
+- Fix: The assist no longer switches itself off in the wave. Every press and every release counts as an input, so two quick taps in an open wave already looked like spam and the assist was skipped. The wave now needs a much longer streak of very fast inputs before the assist steps aside.
+- Change: With explain on, the log now says when the assist was skipped because of a spam streak.
+- Build: Version bumped to 4.4.9.
+
+# 4.4.8
+
+- Fix: Sometimes the orb played its animation but did nothing. When you had already let go of the button, the buffered click was released 2 ticks after pressing, much shorter than the hold the prediction used, so the orb effect got cut. The release now comes after the same hold time the prediction used.
+- Fix: If the button was still down when the buffered click was sent, it is released first so the orb always gets a fresh press.
+- Build: Version bumped to 4.4.8.
+
 # 4.4.7
 
 - Performance: Fixed the lag spikes when clicking an orb. While waiting at the orb, the buffer used to search every delay again on every tick. It now remembers the delay it is waiting for and only re-checks that one, so it does far less work per tick. The orb behavior is exactly the same.

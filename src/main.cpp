@@ -12396,7 +12396,7 @@ finally {
         FLAlertLayer::create(
             tr2("help", "ayuda").c_str(),
             tr2(
-                "AfterDav v4.4.7\n\n"
+                "AfterDav v4.4.9\n\n"
                 "F6 - cycle stages\n"
                 "F9 - open panel\n"
                 "F7 - toggle spam\n\n"
@@ -12412,7 +12412,7 @@ finally {
                 "14 Boost modules: No Glow, Ground, Middleground, Death FX,\n"
                 "Shake, Menu Particles, Background, No Particles, No Trails,\n"
                 "Shine, Orb Rings, Spider Dash, Wave Trail, Progress Bar",
-                "AfterDav v4.4.7\n\n"
+                "AfterDav v4.4.9\n\n"
                 "F6 - cambiar etapa\n"
                 "F9 - abrir panel\n"
                 "F7 - alternar spam\n\n"
@@ -15914,12 +15914,18 @@ finally {
             return;
         }
         bool const stillHeld = state.hasRealInput;
+        // 4.4.8: the prediction above assumed the click is held for holdEstimate() ticks, but when you had already
+        // let go the release used to be sent only 2 ticks later. The orb animation played but the click was cut
+        // too short for the orb to do its effect. The release now comes after the same hold the prediction used.
+        int const releaseDelayTicks = std::max(2, holdEstimate());
         resetPending();
-        if (!state.hasAppliedInput) {
-            sendButton(gameLayer, true);
+        if (state.hasAppliedInput) {
+            // The orb only reacts to a fresh press, so release first if the button was still down.
+            sendButton(gameLayer, false);
         }
+        sendButton(gameLayer, true);
         if (!stillHeld) {
-            state.queuedInputs.push_back({ 2, false });
+            state.queuedInputs.push_back({ releaseDelayTicks, false });
         }
     }
 
@@ -16659,8 +16665,14 @@ finally {
         bool hasUfo = player1->m_isBird || (player2 && player2->m_isBird);
         bool hasBall = player1->m_isBall || (player2 && player2->m_isBall);
         bool hasSwing = player1->m_isSwing || (player2 && player2->m_isSwing);
+        // 4.4.9: in the wave every press and every release counts as an input, so two normal quick taps in an open
+        // wave already reached the streak and switched the assist off. The wave now needs a much longer streak.
+        int const spamStreakNeeded = (hasWave && !hasShip) ? SPAM_STREAK_COUNT * 3 : SPAM_STREAK_COUNT;
         if ((hasWave || hasShip || (hasUfo && state.ufoSmartEnabled) || (hasBall && state.ballSmartEnabled) || (hasSwing && state.swingSmartEnabled)) &&
-            state.rapidInputTicks >= SPAM_STREAK_COUNT) {
+            state.rapidInputTicks >= spamStreakNeeded) {
+            if (state.explainEnabled) {
+                say("spam streak: assist skipped ({} fast inputs)", state.rapidInputTicks);
+            }
             if (!state.queuedInputs.empty()) {
                 for (size_t index = 0; index < state.queuedInputs.size(); ++index) {
                     state.queuedInputs[index].ticksRemaining = static_cast<int>(index);
