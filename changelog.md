@@ -1,3 +1,8 @@
+# 4.4.6
+
+- Change: The orb buffer help now grows a lot with the value. At 380 it checks up to 120 delays (was 30), looks further ahead and gets up to 4x more search time on every tick. Lower values stay light and cheap, and the help follows the slider tick by tick.
+- Build: Version bumped to 4.4.6.
+
 # 4.4.5
 
 - Fix: Cube, ball and other icons no longer ignore your click near an orb. 4.4.4 could keep a click waiting for an orb that was far away. The extra "orb ahead" check now only applies to ufo and swing, and only for orbs close ahead.
