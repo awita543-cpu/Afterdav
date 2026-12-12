@@ -11,7 +11,7 @@ if (APPLE)
 endif()
 set(CMAKE_CXX_VISIBILITY_PRESET hidden)
 
-project(Afterdav VERSION 4.3.1)
+project(Afterdav VERSION 4.3.2)
 
 file(GLOB_RECURSE SOURCES CONFIGURE_DEPENDS src/*.cpp)
 
