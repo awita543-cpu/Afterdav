@@ -527,7 +527,8 @@ namespace {
         int ticksWaveMode = 2;
 
         std::deque<QueuedInput> queuedInputs;
-        RingObject* armedOrb = nullptr;
+        bool orbArmed = false;
+        bool orbArmedInside = false;
         int armedOrbTicks = 0;
         int inputShiftTicks = 0;
 
@@ -3111,7 +3112,8 @@ finally {
 
     void resetPending() {
         state.queuedInputs.clear();
-        state.armedOrb = nullptr;
+        state.orbArmed = false;
+        state.orbArmedInside = false;
         state.armedOrbTicks = 0;
         state.inputShiftTicks = 0;
         state.releaseShiftTicks = 0;
@@ -12388,7 +12390,7 @@ finally {
         FLAlertLayer::create(
             tr2("help", "ayuda").c_str(),
             tr2(
-                "AfterDav v4.4.2\n\n"
+                "AfterDav v4.4.3\n\n"
                 "F6 - cycle stages\n"
                 "F9 - open panel\n"
                 "F7 - toggle spam\n\n"
@@ -12404,7 +12406,7 @@ finally {
                 "14 Boost modules: No Glow, Ground, Middleground, Death FX,\n"
                 "Shake, Menu Particles, Background, No Particles, No Trails,\n"
                 "Shine, Orb Rings, Spider Dash, Wave Trail, Progress Bar",
-                "AfterDav v4.4.2\n\n"
+                "AfterDav v4.4.3\n\n"
                 "F6 - cambiar etapa\n"
                 "F9 - abrir panel\n"
                 "F7 - alternar spam\n\n"
@@ -15749,7 +15751,7 @@ finally {
         if (!nearest) {
             return false;
         }
-        state.armedOrb = nearest->ringObject;
+        state.orbArmed = true;
         state.armedOrbTicks = windowSimTicks + st(30);
         if (state.explainEnabled) {
             say("orb buffer: armed, orb in {}t", nearest->touchSampleTick);
@@ -15757,8 +15759,8 @@ finally {
         return true;
     }
 
-    bool isTouchingOrb(PlayerObject* playerObject, RingObject* ringObject) {
-        return playerObject && playerObject->m_touchingRings && playerObject->m_touchingRings->containsObject(ringObject);
+    bool isTouchingOrb(PlayerObject* playerObject) {
+        return playerObject && playerObject->m_touchingRings && playerObject->m_touchingRings->count() > 0;
     }
 
     void deliverArmedOrb(PlayLayer* gameLayer, bool isDual) {
@@ -15768,11 +15770,12 @@ finally {
             resetPending();
             return;
         }
-        if (!isTouchingOrb(player1, state.armedOrb) && !isTouchingOrb(player2, state.armedOrb)) {
+        bool const touching = isTouchingOrb(player1) || isTouchingOrb(player2);
+        if (!touching && !state.orbArmedInside) {
             return;
         }
         bool pressNow = true;
-        if (ensureGhosts(gameLayer)) {
+        if (touching && ensureGhosts(gameLayer)) {
             int const horizonTicks = st(180);
             int const releaseAfterTicks = holdEstimate();
             SimEnd simulationEnd;
@@ -15785,7 +15788,7 @@ finally {
             if (!g_simulationTimedOut && nowResult < horizonTicks) {
                 searchStartTime = std::chrono::steady_clock::now();
                 int const nextResult = simulate(gameLayer, player1, player2, isDual, 1, true, horizonTicks, releaseAfterTicks, horizonTicks, &simulationEnd);
-                pressNow = g_simulationTimedOut || state.pressOrbRingObject != state.armedOrb || nextResult <= nowResult;
+                pressNow = g_simulationTimedOut || !state.pressOrbRingObject || nextResult <= nowResult;
             }
             state.orbClickEnabled = state.assumeOrbHits;
             g_simulationTimedOut = false;
@@ -16471,8 +16474,12 @@ finally {
             return false;
         }
 
-        if (state.armedOrb) {
+        if (state.orbArmed) {
             if (!isDown) {
+                if (state.hasAppliedInput) {
+                    state.hasAppliedInput = false;
+                    return false;
+                }
                 return true;
             }
             resetPending();
@@ -16481,6 +16488,20 @@ finally {
         bool isOrbUnderClick = player1->m_touchingRings && player1->m_touchingRings->count() > 0;
         if (isDual && player2 && player2->m_touchingRings && player2->m_touchingRings->count() > 0) {
             isOrbUnderClick = true;
+        }
+
+        bool const orbBufferCanHold = state.orbBufferEnabled && state.orbBufferTicks > 0 && !hasShip
+            && !player1->m_isDart && !(player2 && player2->m_isDart);
+        if (isDown && isOrbUnderClick && orbBufferCanHold) {
+            resetPending();
+            if (state.hasAppliedInput) {
+                sendButton(playLayer, false);
+            }
+            state.orbArmed = true;
+            state.orbArmedInside = true;
+            state.armedOrbTicks = st(30);
+            state.ticksSinceInput = 0;
+            return true;
         }
 
         if (isDown && isOrbUnderClick && state.queuedInputs.empty()) {
@@ -16958,7 +16979,7 @@ finally {
             return;
         }
 
-        if (state.armedOrb) {
+        if (state.orbArmed) {
             deliverArmedOrb(gameLayer, isDual);
             return;
         }
