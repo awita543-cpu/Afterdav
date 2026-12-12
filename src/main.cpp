@@ -3560,6 +3560,7 @@ finally {
     constexpr float SIDEBAR_WIDTH = 156.f;
     constexpr float DECK_WIDTH = 860.f + SIDEBAR_WIDTH;
     constexpr float DECK_HEIGHT = 460.f;
+    constexpr float BLUR_REFRESH_INTERVAL = 1.f / 30.f;
     constexpr float DECK_EXTRA = 84.f;
     constexpr float DECK_BOTTOM = 14.f - DECK_EXTRA;
     constexpr float DECK_VIEW_HEIGHT = DECK_HEIGHT - DECK_BOTTOM;
@@ -6578,7 +6579,11 @@ finally {
         CCPoint m_deckTarget;
         CCSprite* m_blurBg = nullptr;
         CCDrawNode* m_pcCard = nullptr;
-        void animateCard(bool show);
+        void animateCard(bool show, bool instant = false);
+        void syncCard();
+        float m_cardScale = 0.f;
+        CCSize m_layoutWinSize;
+        CCRect m_layoutSafeArea;
         void refreshBlurBg(bool fadeIn);
         float m_launcherScale = 1.f;
         bool m_isOpen = false;
@@ -9153,6 +9158,9 @@ finally {
             safeArea = CCRect(0.f, 0.f, winSize.width, winSize.height);
         }
         m_safeArea = safeArea;
+        m_layoutWinSize = winSize;
+        m_layoutSafeArea = safeArea;
+        float const previousScale = m_deckScale;
 
         bool const mobile = isMobileHost();
         float const fitMargin = mobile ? 0.99f : 0.98f;
@@ -9167,12 +9175,12 @@ finally {
         bool const pcCard = pcLayoutOn();
         if (pcCard) {
             // PC interface: use almost the whole window so it reads as a desktop app, not a phone card.
-            constexpr float PC_SCREEN_FILL = 0.95f;
-            constexpr float PC_SIZE_BOOST = 1.7f;
+            constexpr float PC_SCREEN_FILL = 0.97f;
             float const availWidth = safeArea.size.width * PC_SCREEN_FILL - (PC_MARGIN + PC_PAD) * 2.f;
             float const availHeight = safeArea.size.height * PC_SCREEN_FILL - (PC_MARGIN + PC_PAD) * 2.f;
             float const maxFit = std::min(availWidth / DECK_WIDTH, availHeight / DECK_VIEW_HEIGHT);
-            m_deckScale = std::max(maxFit * PC_SIZE_BOOST * getUIPanelScale(), 0.15f);
+            // panel scale 100% = about 83% of the window, 120% (the maximum) = the whole window
+            m_deckScale = std::max(maxFit * (getUIPanelScale() / PANEL_SCALE_MAX), 0.15f);
             m_deckScale = std::min(m_deckScale, maxFit);
         }
         else if (sideStyle) {
@@ -9185,6 +9193,9 @@ finally {
         float const tallScale = fitMargin * safeArea.size.height / DECK_VIEW_HEIGHT;
         (void)tallScale;
         m_deckScaleY = m_deckScale;
+        if (m_isOpen && std::abs(previousScale - m_deckScale) > 0.001f) {
+            m_deck->stopAllActions();
+        }
         bool const styleChanged = m_sideStyle != alignment;
         if (styleChanged && m_isOpen && !m_sideStyle.empty()) {
             m_deck->stopActionByTag(7411042);
@@ -9220,6 +9231,10 @@ finally {
             else {
                 m_deck->setPosition(deckTarget);
             }
+        }
+
+        if (pcCard && m_isOpen && m_pcCard && m_pcCard->isVisible()) {
+            animateCard(true, true);
         }
 
         m_launcherScale = std::clamp(getUIPanelScale(), 0.75f, 1.25f) * launcherSize();
@@ -9292,12 +9307,10 @@ finally {
         }
     }
 
-    void AfterdavOverlay::animateCard(bool show) {
+    void AfterdavOverlay::animateCard(bool show, bool) {
         constexpr float PAD = 10.f;
         float const width = DECK_WIDTH * m_deckScale + PAD * 2.f;
         float const height = DECK_VIEW_HEIGHT * m_deckScale + PAD * 2.f;
-        CCPoint const target(m_deckTarget.x - width * 0.5f, m_safeArea.getMidY() - height * 0.5f);
-        float const slide = 52.f * m_deckScale;
         if (!m_pcCard) {
             m_pcCard = makeDrawNode();
             if (!m_pcCard) {
@@ -9330,9 +9343,26 @@ finally {
         }
         auto const surface = getUISurfaceColor();
         drawCurvedRectFlat(m_pcCard, CCRect(0.f, 0.f, width, height), 12.f, color4(surface, bgBlurOn() ? 214 : 238), color4(accentColor(), 120), 1.f);
+        m_cardScale = m_deckScale;
         m_pcCard->setVisible(true);
-        m_pcCard->setPosition(target + CCPoint(-slide, 0.f));
-        m_pcCard->runAction(CCEaseExponentialOut::create(CCMoveTo::create(animTime(0.42f), target)));
+        syncCard();
+    }
+
+    void AfterdavOverlay::syncCard() {
+        if (!m_isOpen || !m_deck || !m_pcCard || !m_pcCard->isVisible() || m_cardScale <= 0.f) {
+            return;
+        }
+        constexpr float PAD = 10.f;
+        float const ratio = m_deck->getScaleX() / m_cardScale;
+        CCPoint const center = convertToNodeSpace(
+            m_deck->convertToWorldSpace(CCPoint(DECK_WIDTH * 0.5f, DECK_BOTTOM + DECK_VIEW_HEIGHT * 0.5f))
+        );
+        CCSize const half(
+            (DECK_WIDTH * m_cardScale * 0.5f + PAD) * ratio,
+            (DECK_VIEW_HEIGHT * m_cardScale * 0.5f + PAD) * ratio
+        );
+        m_pcCard->setScale(ratio);
+        m_pcCard->setPosition(center - CCPoint(half.width, half.height));
     }
 
     void AfterdavOverlay::animateSide(bool show) {
@@ -12420,7 +12450,7 @@ finally {
         FLAlertLayer::create(
             tr2("help", "ayuda").c_str(),
             tr2(
-                "AfterDav v4.3.8\n\n"
+                "AfterDav v4.3.9\n\n"
                 "F6 - cycle stages\n"
                 "F9 - open panel\n"
                 "F7 - toggle spam\n\n"
@@ -12436,7 +12466,7 @@ finally {
                 "14 Boost modules: No Glow, Ground, Middleground, Death FX,\n"
                 "Shake, Menu Particles, Background, No Particles, No Trails,\n"
                 "Shine, Orb Rings, Spider Dash, Wave Trail, Progress Bar",
-                "AfterDav v4.3.8\n\n"
+                "AfterDav v4.3.9\n\n"
                 "F6 - cambiar etapa\n"
                 "F9 - abrir panel\n"
                 "F7 - alternar spam\n\n"
@@ -12458,6 +12488,18 @@ finally {
     }
 
     void AfterdavOverlay::popupTick(float) {
+        auto const currentWinSize = CCDirector::get()->getWinSize();
+        auto const currentSafeArea = geode::utils::getSafeAreaRect();
+        bool const safeChanged = currentSafeArea.size.width > 1.f && currentSafeArea.size.height > 1.f
+            && !currentSafeArea.equals(m_layoutSafeArea);
+        if (m_deck && (!currentWinSize.equals(m_layoutWinSize) || safeChanged)) {
+            layout();
+            if (m_isOpen) {
+                animateSide(true);
+                glass::captureBackdrop(this, bgBlurOn());
+                refreshBlurBg(false);
+            }
+        }
         syncMini();
         auto* scene = CCScene::get();
         bool popupOpen = false;
@@ -13533,11 +13575,12 @@ finally {
             return;
         }
         dt = std::min(dt, 0.05f);
+        syncCard();
 
         if (!getUIGlass() && bgBlurOn()) {
             if (auto* manager = GameManager::get(); manager && !manager->m_playLayer) {
                 glass::g_liveTimer += dt;
-                if (glass::g_liveTimer >= 1.f / 6.f) {
+                if (glass::g_liveTimer >= BLUR_REFRESH_INTERVAL) {
                     glass::g_liveTimer = 0.f;
                     glass::captureBackdrop(this, true);
                     refreshBlurBg(false);
@@ -13555,7 +13598,7 @@ finally {
             }
             if (auto* manager = GameManager::get(); manager && !manager->m_playLayer) {
                 glass::g_liveTimer += dt;
-                float const backdropInterval = 1.f / 8.f;
+                float const backdropInterval = BLUR_REFRESH_INTERVAL;
                 if (glass::g_liveTimer >= backdropInterval) {
                     glass::g_liveTimer = 0.f;
                     glass::captureBackdrop(this, bgBlurOn());
