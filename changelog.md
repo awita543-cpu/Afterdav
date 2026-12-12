@@ -1,3 +1,10 @@
+# 4.4.2
+
+- Fix: An early orb click now works at any distance inside your buffer value, not only near the maximum.
+- Change: The click is kept waiting and is pressed when your icon really touches the orb, instead of after a number of ticks calculated in advance.
+- Change: While touching the orb it waits for a tick where you survive before pressing.
+- Build: Version bumped to 4.4.2.
+
 # 4.4.1
 
 - Fix: A new click right after a delayed orb click is now searched again instead of just copying the previous delay.
