@@ -12390,7 +12390,7 @@ finally {
         FLAlertLayer::create(
             tr2("help", "ayuda").c_str(),
             tr2(
-                "AfterDav v4.4.3\n\n"
+                "AfterDav v4.4.4\n\n"
                 "F6 - cycle stages\n"
                 "F9 - open panel\n"
                 "F7 - toggle spam\n\n"
@@ -12406,7 +12406,7 @@ finally {
                 "14 Boost modules: No Glow, Ground, Middleground, Death FX,\n"
                 "Shake, Menu Particles, Background, No Particles, No Trails,\n"
                 "Shine, Orb Rings, Spider Dash, Wave Trail, Progress Bar",
-                "AfterDav v4.4.3\n\n"
+                "AfterDav v4.4.4\n\n"
                 "F6 - cambiar etapa\n"
                 "F9 - abrir panel\n"
                 "F7 - alternar spam\n\n"
@@ -15722,6 +15722,55 @@ finally {
         return objectId == 1704 || objectId == 1751;
     }
 
+    // 4.4.4: the ghost run above has no click at all, so in ufo, ball, swing and similar modes it
+    // falls or dies before it ever reaches the orb and the buffer never armed. This looks at the real
+    // orbs ahead of the icon instead, no simulation needed.
+    bool orbAheadGeometric(PlayLayer* gameLayer, PlayerObject* player1, PlayerObject* player2, int windowTicks) {
+        constexpr uint64_t ORB_ONLY_TYPES =
+            typeBit(GameObjectType::YellowJumpRing) | typeBit(GameObjectType::PinkJumpRing) | typeBit(GameObjectType::RedJumpRing) |
+            typeBit(GameObjectType::GravityRing) | typeBit(GameObjectType::GreenRing) | typeBit(GameObjectType::DropRing) |
+            typeBit(GameObjectType::CustomRing) | typeBit(GameObjectType::DashRing) | typeBit(GameObjectType::GravityDashRing) |
+            typeBit(GameObjectType::SpiderOrb);
+        if (!gameLayer || !gameLayer->m_objects || !player1) {
+            return false;
+        }
+        PlayerObject* players[2] = { player1, player2 };
+        float lookAhead[2] = { 0.f, 0.f };
+        float directions[2] = { 1.f, 1.f };
+        for (int index = 0; index < 2; ++index) {
+            auto* playerObject = players[index];
+            if (!playerObject) {
+                continue;
+            }
+            float const speed = std::max(0.3f, std::fabs(playerObject->m_playerSpeed));
+            lookAhead[index] = static_cast<float>(std::clamp(windowTicks, 1, ORB_BUFFER_MAX)) * 1.4425f * speed + 30.f;
+            directions[index] = playerObject->m_isGoingLeft ? -1.f : 1.f;
+        }
+        for (auto* gameObject : CCArrayExt<GameObject*>(gameLayer->m_objects)) {
+            if (!gameObject || !(ORB_ONLY_TYPES & typeBit(gameObject->m_objectType))) {
+                continue;
+            }
+            auto* ringObject = typeinfo_cast<RingObject*>(gameObject);
+            if (!ringObject) {
+                continue;
+            }
+            CCPoint const ringPosition = ringObject->getPosition();
+            for (int index = 0; index < 2; ++index) {
+                auto* playerObject = players[index];
+                if (!playerObject) {
+                    continue;
+                }
+                CCPoint const playerPosition = playerObject->getPosition();
+                float const deltaX = (ringPosition.x - playerPosition.x) * directions[index];
+                float const deltaY = std::fabs(ringPosition.y - playerPosition.y);
+                if (deltaX > 8.f && deltaX <= lookAhead[index] && deltaY <= 130.f) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     bool armOrb(PlayLayer* gameLayer, PlayerObject* player1, PlayerObject* player2, bool isDual, int windowTicks) {
         int const windowSimTicks = st(std::clamp(windowTicks, 1, ORB_BUFFER_MAX));
         SimEnd simulationEnd;
@@ -15749,7 +15798,15 @@ finally {
             }
         }
         if (!nearest) {
-            return false;
+            if (!orbAheadGeometric(gameLayer, player1, player2, windowTicks)) {
+                return false;
+            }
+            state.orbArmed = true;
+            state.armedOrbTicks = windowSimTicks + st(30);
+            if (state.explainEnabled) {
+                say("orb buffer: armed, orb ahead (no ghost touch)");
+            }
+            return true;
         }
         state.orbArmed = true;
         state.armedOrbTicks = windowSimTicks + st(30);
@@ -16518,6 +16575,19 @@ finally {
         bool hasWave = isPlayer1Wave || (player2 && player2->m_isDart);
         bool isMini = (isPlayer1Wave && player1->m_vehicleSize < 1.f) || (player2 && player2->m_isDart && player2->m_vehicleSize < 1.f);
 
+        if (isDown && state.orbBufferEnabled && state.orbBufferTicks > 0 && !hasWave && !hasShip && !player1->m_isDart &&
+            !(player2 && player2->m_isDart)) {
+            if (armOrb(playLayer, player1, player2, isDual, state.orbBufferTicks)) {
+                state.queuedInputs.clear();
+                if (state.hasAppliedInput) {
+                    sendButton(playLayer, false);
+                }
+                state.ticksSinceInput = 0;
+                state.rapidInputTicks = 0;
+                return true;
+            }
+        }
+
         int spamGapTicks = st(hasShip && !hasWave ? std::clamp(state.shipSpamGapTicks, 2, 40) : (hasWave ? std::min(std::clamp(state.spamGapTicks, 4, 40), 8) : std::clamp(state.spamGapTicks, 4, 40)));
         if (state.ticksSinceInput < spamGapTicks) {
             ++state.rapidInputTicks;
@@ -16631,9 +16701,6 @@ finally {
         if (isDown && !hasWave && !hasShip && orbAssistOn) {
             int orbLandingTick = 0;
             int candidateDelay = 0;
-            if (orbBufferActive && armOrb(playLayer, player1, player2, isDual, state.orbBufferTicks)) {
-                return true;
-            }
             if (candidateDelay <= 0 && legacyOrbAlignOn) {
                 candidateDelay = alignOrb(playLayer, player1, player2, isDual, horizonTicks, releaseAfterTicks, 0, &orbLandingTick, 0);
             }
