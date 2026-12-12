@@ -1,3 +1,13 @@
+# 4.2.8
+
+- New: FPS HUD. Shrink mini mode to 70% or less and it turns into a movable card with live FPS, frame time, min, max, average, 1% low, drop counter, verdict, resolution, temperature and a color graph. Tap it to go back to mini mode. Stats reset when entering or leaving a level.
+- Fix: Device temperature was never read (it always returned "unavailable"). It now reads the Android system sensors when the phone allows it and shows "--" otherwise.
+- Fix: The help button in mini settings stuck out past the panel edge.
+- Fix: The manual release workflow suggested version 4.1.2.
+- Performance: The HUD only samples while visible, updates text only when it changes and reads the temperature every 3 seconds.
+- Cleanup: Removed leftover code comments and unused JNI includes.
+- Build: Version bumped to 4.2.8.
+
 # 4.2.7
 
 - Fix: Crash when selecting any color. The theme table declared 47 entries but only 46 existed, so the last slot was empty. The count is now derived from the table itself.

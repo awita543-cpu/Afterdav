@@ -6,13 +6,11 @@
 #include <Geode/cocos/platform/CCGL.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
-
-#if defined(GEODE_IS_ANDROID)
-#include <jni.h>
-#include <android/native_activity.h>
-#endif
+#include <fstream>
+#include <string>
 
 using namespace geode::prelude;
 
@@ -240,10 +238,47 @@ void beginFrame() {
 
 int temperatureCelsius() {
 #if defined(GEODE_IS_ANDROID)
-    // JNI temperature reading disabled - geode::android namespace not available in current Geode version
-    return -1;
-#elif defined(GEODE_IS_IOS)
-    return -1;
+    static auto next = std::chrono::steady_clock::time_point{};
+    static std::string source;
+    static bool searched = false;
+    static int cached = -1;
+    auto const now = std::chrono::steady_clock::now();
+    if (now < next) {
+        return cached;
+    }
+    next = now + std::chrono::seconds(3);
+    auto read = [](std::string const& path) {
+        std::ifstream file(path);
+        long raw = 0;
+        if (!(file >> raw) || raw <= 0) {
+            return -1;
+        }
+        long const value = raw >= 1000 ? raw / 1000 : (raw >= 150 ? raw / 10 : raw);
+        return value >= 10 && value <= 120 ? static_cast<int>(value) : -1;
+    };
+    if (!searched) {
+        searched = true;
+        std::string const battery = "/sys/class/power_supply/battery/temp";
+        if (read(battery) >= 0) {
+            source = battery;
+        }
+        for (int zone = 0; source.empty() && zone < 40; ++zone) {
+            std::string const base = "/sys/class/thermal/thermal_zone" + std::to_string(zone);
+            std::ifstream file(base + "/type");
+            std::string type;
+            if (!(file >> type)) {
+                continue;
+            }
+            bool const useful = type.find("batt") != std::string::npos
+                || type.find("cpu") != std::string::npos
+                || type.find("skin") != std::string::npos;
+            if (useful && read(base + "/temp") >= 0) {
+                source = base + "/temp";
+            }
+        }
+    }
+    cached = source.empty() ? -1 : read(source);
+    return cached;
 #else
     return -1;
 #endif
