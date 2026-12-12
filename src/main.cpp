@@ -249,6 +249,11 @@ namespace {
     }
 
     int g_advantageTicks = 0;
+    // 4.4.7: remembers the delay the orb buffer is waiting for, so the next tick only has to re-check that one
+    // delay instead of searching all of them again (that search was the lag when clicking an orb).
+    int g_orbWaitDelay = -1;
+    bool g_orbWaitSurvive = false;
+    int g_orbWaitResult = -1;
 
     void rearmAssist();
     bool ensureGhosts(PlayLayer* gameLayer);
@@ -3111,6 +3116,7 @@ finally {
     }
 
     void resetPending() {
+        g_orbWaitDelay = -1;
         state.queuedInputs.clear();
         state.orbArmed = false;
         state.orbArmedInside = false;
@@ -12390,7 +12396,7 @@ finally {
         FLAlertLayer::create(
             tr2("help", "ayuda").c_str(),
             tr2(
-                "AfterDav v4.4.6\n\n"
+                "AfterDav v4.4.7\n\n"
                 "F6 - cycle stages\n"
                 "F9 - open panel\n"
                 "F7 - toggle spam\n\n"
@@ -12406,7 +12412,7 @@ finally {
                 "14 Boost modules: No Glow, Ground, Middleground, Death FX,\n"
                 "Shake, Menu Particles, Background, No Particles, No Trails,\n"
                 "Shine, Orb Rings, Spider Dash, Wave Trail, Progress Bar",
-                "AfterDav v4.4.6\n\n"
+                "AfterDav v4.4.7\n\n"
                 "F6 - cambiar etapa\n"
                 "F9 - abrir panel\n"
                 "F7 - alternar spam\n\n"
@@ -15774,6 +15780,7 @@ finally {
     bool armOrb(PlayLayer* gameLayer, PlayerObject* player1, PlayerObject* player2, bool isDual, int windowTicks) {
         int const windowSimTicks = st(std::clamp(windowTicks, 1, ORB_BUFFER_MAX));
         SimEnd simulationEnd;
+        g_orbWaitDelay = -1;
         state.orbClickEnabled = false;
         state.wasOrbTiming = false;
         state.intendedOrbObject = nullptr;
@@ -15853,7 +15860,23 @@ finally {
             int bestDelay = 0;
             int bestResult = -1;
             int surviveDelay = -1;
-            for (int delay = 0; delay <= scanTicks; ++delay) {
+            bool verifiedWait = false;
+            if (g_orbWaitDelay > 0) {
+                // One tick ago the best delay was g_orbWaitDelay, so now it must be one less. Check only that.
+                int const target = g_orbWaitDelay - 1;
+                int const result = simulate(gameLayer, player1, player2, isDual, target, true, horizonTicks, releaseAfterTicks, horizonTicks, &simulationEnd);
+                if (!g_simulationTimedOut && state.pressOrbRingObject && (g_orbWaitSurvive ? result >= horizonTicks : result == g_orbWaitResult)) {
+                    verifiedWait = true;
+                    g_orbWaitDelay = target;
+                    pressNow = target == 0;
+                }
+                else {
+                    g_orbWaitDelay = -1;
+                    g_simulationTimedOut = false;
+                    searchStartTime = std::chrono::steady_clock::now();
+                }
+            }
+            for (int delay = 0; !verifiedWait && delay <= scanTicks; ++delay) {
                 int const result = simulate(gameLayer, player1, player2, isDual, delay, true, horizonTicks, releaseAfterTicks, horizonTicks, &simulationEnd);
                 if (g_simulationTimedOut) {
                     break;
@@ -15872,11 +15895,17 @@ finally {
                     break;
                 }
             }
-            if (surviveDelay >= 0) {
-                pressNow = surviveDelay == 0;
-            }
-            else {
-                pressNow = bestDelay == 0;
+            if (!verifiedWait) {
+                if (surviveDelay >= 0) {
+                    pressNow = surviveDelay == 0;
+                }
+                else {
+                    pressNow = bestDelay == 0;
+                }
+                int const waitDelay = surviveDelay >= 0 ? surviveDelay : bestDelay;
+                g_orbWaitDelay = waitDelay > 0 ? waitDelay : -1;
+                g_orbWaitSurvive = surviveDelay >= 0;
+                g_orbWaitResult = bestResult;
             }
             state.orbClickEnabled = state.assumeOrbHits;
             g_simulationTimedOut = false;
