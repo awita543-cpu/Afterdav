@@ -1,3 +1,9 @@
+# 4.3.8
+
+- Fix: Android now loads on any game version reported by the device (mod.json `gd.android` is `*`). Geode 6 is still required, so GD 2.2081 / Geode 5 users keep using `after.dav-2.2081.geode`. This fixes the "game version not supported" message that some GD 2.2091 Android users saw.
+- Change: The PC interface is now much bigger. It fills almost the whole window (95%) and is centered, so it looks like a desktop app instead of a phone card. Text and buttons scale with it.
+- Build: Version bumped to 4.3.8.
+
 # 4.3.7
 
 - Fix: The PC interface is now a floating card on the left, with margins, rounded corners and a soft shadow, instead of a full height slab. The panel is scaled evenly to fit, so buttons and text are never stretched.
