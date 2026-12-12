@@ -2,7 +2,7 @@
 
 namespace afterflow {
 
-inline constexpr int THEME_COUNT = 42;
+inline constexpr int THEME_COUNT = 47;
 
 struct UITheme {
     char const* name;

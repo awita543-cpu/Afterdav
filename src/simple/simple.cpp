@@ -289,7 +289,7 @@ ParticleKind classify(CCParticleSystem* system) {
     if (!system) {
         return ParticleKind::Level;
     }
-    std::string const name = system->getTexture() ? std::string(system->getTexture()->getPath()) : "";
+    std::string const name = system->getTexture() ? std::string(system->getTexture()->getName()) : "";
     if (name.find("coin") != std::string::npos) return ParticleKind::Coin;
     if (name.find("star") != std::string::npos) return ParticleKind::Star;
     if (name.find("portal") != std::string::npos) return ParticleKind::Portal;

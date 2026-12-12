@@ -481,9 +481,9 @@ namespace {
         }
 
     public:
-        static VersionsLayer* create(bool spanish, bool russian, ccColor3B accent) {
+        static VersionsLayer* create(bool spanish, ccColor3B accent) {
             auto layer = new VersionsLayer();
-            if (layer->setup(spanish, russian, accent)) {
+            if (layer->setup(spanish, accent)) {
                 layer->autorelease();
                 return layer;
             }
