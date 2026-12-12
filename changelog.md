@@ -1,3 +1,10 @@
+# 4.4.3
+
+- Fix: Clicking inside the orb hitbox now goes through the orb buffer.
+- Fix: A click close to an orb no longer stays waiting for one specific orb that the icon will not touch again. It is pressed on the next orb touched.
+- Fix: Releasing while a click is waiting no longer leaves the button stuck held.
+- Build: Version bumped to 4.4.3.
+
 # 4.4.2
 
 - Fix: An early orb click now works at any distance inside your buffer value, not only near the maximum.
