@@ -1,10 +1,10 @@
-#include "core/afterflow.hpp"
+#include "core/afterdav.hpp"
 
 #include <Geode/modify/GJGameLevel.hpp>
 
 using namespace geode::prelude;
 
-namespace afterflow {
+namespace afterdav {
 
 bool safeModeOn() {
     return Mod::get()->getSavedValue<bool>("safe-mode", false);
@@ -20,9 +20,9 @@ char const* safeModeText() {
 
 }
 
-class $modify(AfterflowSafeLevel, GJGameLevel) {
+class $modify(AfterdavSafeLevel, GJGameLevel) {
     void savePercentage(int percent, bool isPracticeMode, int clicks, int attempts, bool isChallenge) {
-        if (afterflow::safeModeOn()) {
+        if (afterdav::safeModeOn()) {
             return;
         }
         GJGameLevel::savePercentage(percent, isPracticeMode, clicks, attempts, isChallenge);

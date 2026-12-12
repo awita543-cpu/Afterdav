@@ -1,6 +1,6 @@
 #pragma once
 
-namespace afterflow {
+namespace afterdav {
 
 enum SpamMode { SM_CUBE, SM_SHIP, SM_BALL, SM_UFO, SM_WAVE, SM_ROBOT, SM_SPIDER, SM_SWING, SM_COUNT };
 inline constexpr char const* SPAM_MODE_KEYS[SM_COUNT] = { "cube", "ship", "ball", "ufo", "wave", "robot", "spider", "swing" };

@@ -50,32 +50,32 @@ void applyProfile() {
     applyLifts();
     applyMobileOptimizations();
     setInt("fast-switch-frames", 70);
-    afterflow::phone::setTextures(true);
-    afterflow::phone::setBuffer(true);
-    afterflow::phone::setCool(true);
-    afterflow::turbo::setBudget(true);
-    afterflow::turbo::setBudgetLimit(24);
-    afterflow::extra::setThin(true);
-    afterflow::extra::setThinPercent(50);
+    afterdav::phone::setTextures(true);
+    afterdav::phone::setBuffer(true);
+    afterdav::phone::setCool(true);
+    afterdav::turbo::setBudget(true);
+    afterdav::turbo::setBudgetLimit(24);
+    afterdav::extra::setThin(true);
+    afterdav::extra::setThinPercent(50);
 #elif defined(GEODE_IS_ANDROID64)
     applyLifts();
     applyMobileOptimizations();
     setInt("fast-switch-frames", 55);
-    afterflow::phone::setTextures(true);
-    afterflow::turbo::setBudget(true);
-    afterflow::turbo::setBudgetLimit(40);
+    afterdav::phone::setTextures(true);
+    afterdav::turbo::setBudget(true);
+    afterdav::turbo::setBudgetLimit(40);
 #elif defined(GEODE_IS_IOS)
     applyLifts();
     applyMobileOptimizations();
     setInt("fast-switch-frames", 50);
-    afterflow::phone::setCool(true);
-    afterflow::turbo::setBudget(true);
-    afterflow::turbo::setBudgetLimit(48);
+    afterdav::phone::setCool(true);
+    afterdav::turbo::setBudget(true);
+    afterdav::turbo::setBudgetLimit(48);
 #elif defined(GEODE_IS_MACOS)
     applyLifts();
     setInt("fast-switch-frames", 35);
-    afterflow::turbo::setBudget(true);
-    afterflow::turbo::setBudgetLimit(64);
+    afterdav::turbo::setBudget(true);
+    afterdav::turbo::setBudgetLimit(64);
 #else
     applyLifts();
 #endif

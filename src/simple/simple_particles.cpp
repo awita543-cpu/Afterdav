@@ -9,17 +9,17 @@ using namespace geode::prelude;
 
 class $modify(SimpleParticleSystem, CCParticleSystemQuad) {
     void draw() {
-        if (afterflow::simple::inLevel()) {
-            if (afterflow::lift::switching()) {
+        if (afterdav::simple::inLevel()) {
+            if (afterdav::lift::switching()) {
                 return;
             }
-            if (afterflow::simple::engaged() && afterflow::simple::suppress(this)) {
+            if (afterdav::simple::engaged() && afterdav::simple::suppress(this)) {
                 return;
             }
-            if (afterflow::turbo::skipParticle(this)) {
+            if (afterdav::turbo::skipParticle(this)) {
                 return;
             }
-            if (afterflow::extra::particle(this)) {
+            if (afterdav::extra::particle(this)) {
                 return;
             }
         }

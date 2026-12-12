@@ -15,7 +15,7 @@
 
 using namespace geode::prelude;
 
-namespace afterflow::fps {
+namespace afterdav::fps {
 
 namespace {
 
@@ -1151,7 +1151,7 @@ bool begin(CCNode* scene) {
         releaseTarget();
         forgetProgram();
     }
-    if (!ensureProgram() || !ensureTarget(director, view, percent, afterflow::phone::bufferOn() && !wantMsaa)) {
+    if (!ensureProgram() || !ensureTarget(director, view, percent, afterdav::phone::bufferOn() && !wantMsaa)) {
         g.verify = false;
         return false;
     }
@@ -1288,13 +1288,13 @@ class $modify(FpsNode, CCNode) {
             CCNode::visit();
             return;
         }
-        afterflow::fps::tickFrame();
-        if (afterflow::fps::extrapolate(this)) {
+        afterdav::fps::tickFrame();
+        if (afterdav::fps::extrapolate(this)) {
             return;
         }
-        if (afterflow::fps::begin(this)) {
+        if (afterdav::fps::begin(this)) {
             CCNode::visit();
-            afterflow::fps::finish(this);
+            afterdav::fps::finish(this);
             return;
         }
         CCNode::visit();
@@ -1304,6 +1304,6 @@ class $modify(FpsNode, CCNode) {
 class $modify(FpsRenderTexture, CCRenderTexture) {
     void end() {
         CCRenderTexture::end();
-        afterflow::fps::restoreViewport();
+        afterdav::fps::restoreViewport();
     }
 };

@@ -1,8 +1,6 @@
 #pragma once
 
-namespace afterflow {
-
-inline constexpr int THEME_COUNT = 47;
+namespace afterdav {
 
 struct UITheme {
     char const* name;
@@ -12,7 +10,7 @@ struct UITheme {
     int text;
 };
 
-inline constexpr UITheme THEMES[THEME_COUNT] = {
+inline constexpr UITheme THEMES[] = {
     { "after dav",  0xE5232B, 0xFF8A80, 0x170C0D, 0xF7E6E6 },
     { "ocean",   0x3BA3FF, 0x8FD0FF, 0x121820, 0xE6EDF5 },
     { "mint",    0x34D399, 0x8EE8C4, 0x101A17, 0xE4F2EC },
@@ -60,5 +58,7 @@ inline constexpr UITheme THEMES[THEME_COUNT] = {
     { "orchid",  0xDA70D6, 0xE8A0E8, 0x18121A, 0xF2E8F2 },
     { "tangerine", 0xF28500, 0xFFB366, 0x1A1510, 0xF8F0E5 },
 };
+
+inline constexpr int THEME_COUNT = static_cast<int>(sizeof(THEMES) / sizeof(THEMES[0]));
 
 }

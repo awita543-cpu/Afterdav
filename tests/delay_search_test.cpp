@@ -4,16 +4,16 @@
 #include <vector>
 
 int main() {
-    using afterflow::makeDelayLadder;
+    using afterdav::makeDelayLadder;
 
     assert(makeDelayLadder(-10).empty());
     assert(makeDelayLadder(0).empty());
     assert((makeDelayLadder(1) == std::vector<int>{1}));
     assert((makeDelayLadder(4) == std::vector<int>{1, 2, 3, 4}));
 
-    auto const dense = makeDelayLadder(afterflow::DENSE_DELAY_TICKS);
-    assert(static_cast<int>(dense.size()) == afterflow::DENSE_DELAY_TICKS);
-    for (int tick = 1; tick <= afterflow::DENSE_DELAY_TICKS; ++tick) {
+    auto const dense = makeDelayLadder(afterdav::DENSE_DELAY_TICKS);
+    assert(static_cast<int>(dense.size()) == afterdav::DENSE_DELAY_TICKS);
+    for (int tick = 1; tick <= afterdav::DENSE_DELAY_TICKS; ++tick) {
         assert(dense[static_cast<std::size_t>(tick - 1)] == tick);
     }
 

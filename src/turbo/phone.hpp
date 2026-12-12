@@ -2,7 +2,7 @@
 
 #include <Geode/Geode.hpp>
 
-namespace afterflow::phone {
+namespace afterdav::phone {
 
 inline constexpr int COOL_MIN = 15;
 inline constexpr int COOL_MAX = 60;

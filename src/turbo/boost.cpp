@@ -29,7 +29,7 @@ namespace {
     }
 }
 
-namespace afterflow::boost {
+namespace afterdav::boost {
 
 bool on(int index) {
     load();
@@ -58,7 +58,7 @@ void toggle(int index) {
 
 class $modify(BoostParticles, CCParticleSystemQuad) {
     void draw() {
-        if (afterflow::boost::on(PlayLayer::get() ? 0 : 8)) {
+        if (afterdav::boost::on(PlayLayer::get() ? 0 : 8)) {
             return;
         }
         CCParticleSystemQuad::draw();
@@ -67,7 +67,7 @@ class $modify(BoostParticles, CCParticleSystemQuad) {
 
 class $modify(BoostStreak, CCMotionStreak) {
     void draw() {
-        if (afterflow::boost::on(1) && PlayLayer::get()) {
+        if (afterdav::boost::on(1) && PlayLayer::get()) {
             return;
         }
         CCMotionStreak::draw();
@@ -98,7 +98,7 @@ class $modify(BoostBackground, PlayLayer) {
     }
 
     void addObject(GameObject* object) {
-        if (object && afterflow::boost::on(3)) {
+        if (object && afterdav::boost::on(3)) {
             object->m_hasNoGlow = true;
         }
         PlayLayer::addObject(object);
@@ -107,17 +107,17 @@ class $modify(BoostBackground, PlayLayer) {
     void postUpdate(float dt) {
         PlayLayer::postUpdate(dt);
         auto* fields = m_fields.self();
-        apply(m_background, afterflow::boost::on(2), fields->background);
+        apply(m_background, afterdav::boost::on(2), fields->background);
         bool second = fields->ground;
-        apply(m_groundLayer, afterflow::boost::on(4), fields->ground);
-        apply(m_groundLayer2, afterflow::boost::on(4), second);
-        apply(m_middleground, afterflow::boost::on(5), fields->middle);
+        apply(m_groundLayer, afterdav::boost::on(4), fields->ground);
+        apply(m_groundLayer2, afterdav::boost::on(4), second);
+        apply(m_middleground, afterdav::boost::on(5), fields->middle);
     }
 };
 
 class $modify(BoostDeath, PlayerObject) {
     void playDeathEffect() {
-        if (afterflow::boost::on(6) && PlayLayer::get()) {
+        if (afterdav::boost::on(6) && PlayLayer::get()) {
             return;
         }
         PlayerObject::playDeathEffect();
@@ -126,7 +126,7 @@ class $modify(BoostDeath, PlayerObject) {
 
 class $modify(BoostShake, GJBaseGameLayer) {
     void shakeCamera(float duration, float strength, float interval) {
-        if (afterflow::boost::on(7) && PlayLayer::get()) {
+        if (afterdav::boost::on(7) && PlayLayer::get()) {
             return;
         }
         GJBaseGameLayer::shakeCamera(duration, strength, interval);

@@ -2,7 +2,7 @@
 
 #include <cocos2d.h>
 
-namespace afterflow::versions {
+namespace afterdav::versions {
 
 void open(bool spanish, cocos2d::ccColor3B accent);
 

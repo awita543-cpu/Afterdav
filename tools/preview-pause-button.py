@@ -7,7 +7,7 @@ scaled up by 1 + 0.042 * ring. Run it again if those numbers change.
 
 from PIL import Image, ImageChops, ImageDraw, ImageFont
 
-LOGO = "resources/afterflow-logo.png"
+LOGO = "resources/afterdav-logo.png"
 OUT = "tools/pause-button-preview.png"
 
 ACCENT = (168, 85, 247)
