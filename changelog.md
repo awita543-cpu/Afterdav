@@ -1,7 +1,17 @@
+# 4.3.9
+
+- Fix: The dark card with the colored border no longer gets stuck at another size or position behind the panel. It now follows the panel on every frame, on phones and PC.
+- Fix: Changing the panel scale while the panel is still animating now applies the new size correctly.
+- Fix: The panel now adapts when the window or screen safe area changes (long phones, wide monitors, resized windows).
+- Build: Version bumped to 4.3.9.
+
 # 4.3.8
 
 - Fix: Android now loads on any game version reported by the device (mod.json `gd.android` is `*`). Geode 6 is still required, so GD 2.2081 / Geode 5 users keep using `after.dav-2.2081.geode`. This fixes the "game version not supported" message that some GD 2.2091 Android users saw.
 - Change: The PC interface is now much bigger. It fills almost the whole window (95%) and is centered, so it looks like a desktop app instead of a phone card. Text and buttons scale with it.
+- Fix: Panel scale now keeps growing above 60%. 100% is about 83% of the window and 120% (the maximum) fills it, so the panel can be as big as the screen.
+- Fix: The dark card behind the PC panel now resizes together with the panel instead of staying at the old size.
+- Change: The blurred background refreshes 30 times per second (it was 6-8), so it no longer looks laggy.
 - Build: Version bumped to 4.3.8.
 
 # 4.3.7
