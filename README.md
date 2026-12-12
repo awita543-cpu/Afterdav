@@ -1,4 +1,4 @@
-# DAV MOD 4.3.4
+# DAV MOD 4.3.5
 
 Frame extrapolation, dynamic resolution, particle budget and auto lite: fps modules for heavy levels on every platform. 4.3.1 adds a movable FPS and temperature HUD when mini mode is shrunk to 70% or less. 4.2.7 fixes crashes when picking a color and when opening Simple Mode, makes disable terminal/logs work, fixes the click sounds menu crash and the missing sound files, and fixes the color picker layout. 4.2.5 fixes language cycling (EN/ES only) in mini mode and versions page. 4.2.3 adds terminal disable option, 10 new FPS Turbo modules (shadows, post-processing, bloom, lens flare, motion blur, ambient occlusion, reflections, water, fog, clouds), 10 Simple Mode options, 14 new themes, improved culling, mini mode FPS/resolution/temp display, help button, removes Russian (font issues). 4.2.0 adds 40 new click sounds, spam CPS up to 200, 10 FPS Turbo modules, wave assist scaled 0–380 ticks, mobile optimizations, redesigned Versions page.
 

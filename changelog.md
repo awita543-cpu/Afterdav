@@ -1,3 +1,13 @@
+# 4.3.5
+
+- Fix: Particle limit, culling and thinning no longer add lag. Particle checks now run on a fixed timer instead of every few frames, so they cost the same at 60 and 240 FPS, and the particle type is checked far less often.
+- Fix: Click sounds no longer load and resolve every sound file on each level load when click sounds are off. Resolved sound paths are now cached, which makes loading levels faster, mostly on PC.
+- Fix: Dying by a pixel at high FPS (240 and up). A click between frames splits a physics step, and the shortened step was being used as the normal tick length for the next prediction. Short steps are now ignored and the tick length only changes after several equal steps.
+- Fix: Wave assist turning off in tight sections. The spam bypass for wave now starts at 8 ticks between clicks instead of 16, so dense wave corridors keep the assist.
+- New: Ale added to the credits as Bug Reporter.
+- Change: The credits rows are slightly smaller to fit the new entry.
+- Build: Version bumped to 4.3.5.
+
 # 4.3.4
 
 - Fix: Click sounds no longer glitch with Unlock FPS. They are now limited once per game tick instead of by wall clock time, so fast frames and catch-up ticks no longer drop or misorder click and release sounds.

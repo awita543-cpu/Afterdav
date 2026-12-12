@@ -49,8 +49,8 @@ constexpr double TARGET_SLOWEST = 1.0 / 30.0;
 constexpr unsigned CONFIG_FRAMES = 30;
 constexpr unsigned LITE_ENTER_FRAMES = 40;
 constexpr unsigned LITE_EXIT_FRAMES = 600;
-constexpr uint32_t VERDICT_INTERVAL = 4;
-constexpr uint32_t VERDICT_MAX_AGE = 90;
+constexpr uint32_t VERDICT_INTERVAL = 48;
+constexpr uint32_t VERDICT_MAX_AGE = 1500;
 constexpr size_t VERDICT_LIMIT = 2048;
 
 struct Seen {
@@ -105,11 +105,6 @@ struct State {
 };
 
 State g;
-
-uint32_t currentFrame() {
-    auto* director = CCDirector::sharedDirector();
-    return director ? static_cast<uint32_t>(director->getTotalFrames()) + 1u : 1u;
-}
 
 void refreshConfig(bool force) {
     if (!force && g.configLoaded && (++g.configTick % CONFIG_FRAMES) != 0) {
@@ -310,7 +305,7 @@ bool skipParticle(CCParticleSystem* system) {
     if (!system || !g.budget) {
         return false;
     }
-    uint32_t const frame = currentFrame();
+    uint32_t const frame = simple::stamp();
     if (g.seen.size() > VERDICT_LIMIT) {
         for (auto it = g.seen.begin(); it != g.seen.end();) {
             if (frame - it->second.frame > VERDICT_MAX_AGE) {

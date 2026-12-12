@@ -51,9 +51,16 @@ std::string clickSoundBaseName(bool touchSet, int variant, bool hot, bool releas
 }
 
 std::string resolveSoundFile(std::string const& name) {
+    static std::unordered_map<std::string, std::string> resolved;
+    auto const hit = resolved.find(name);
+    if (hit != resolved.end()) {
+        return hit->second;
+    }
     std::string const prefixed = std::string(Mod::get()->getID()) + "/" + name;
     if (geode::cocos::fileExistsInSearchPaths(prefixed.c_str())) {
-        return std::string(CCFileUtils::sharedFileUtils()->fullPathForFilename(prefixed.c_str(), false));
+        std::string path = std::string(CCFileUtils::sharedFileUtils()->fullPathForFilename(prefixed.c_str(), false));
+        resolved[name] = path;
+        return path;
     }
     return std::string();
 }
@@ -164,6 +171,9 @@ bool playUiDirect(FMODAudioEngine* audioEngine, std::string const& path, float v
 
 void warmClickSounds() {
     try {
+        if (!clickSoundOn()) {
+            return;
+        }
         for (int index = 1; index <= 15; ++index) {
             std::string name = "afterdav-click-";
             if (index < 10) {

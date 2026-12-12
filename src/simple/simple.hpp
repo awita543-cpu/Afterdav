@@ -1,6 +1,7 @@
 #pragma once
 
 #include <Geode/Geode.hpp>
+#include <cstdint>
 
 namespace afterdav::simple {
 
@@ -70,5 +71,6 @@ bool inLevel();
 bool culled(cocos2d::CCParticleSystem* system);
 bool suppress(cocos2d::CCParticleSystem* system);
 void resetCache();
+uint32_t stamp();
 
 }

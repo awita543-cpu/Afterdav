@@ -1,6 +1,7 @@
 #include "simple.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <unordered_map>
@@ -39,10 +40,11 @@ constexpr bool EMERGENCY_SET[OPT_COUNT] = {
     true, true, true, true, true, true, true, true, true, true,
 };
 constexpr uint32_t RELOAD_FRAMES = 30;
-constexpr uint32_t VERDICT_MAX_AGE = 90;
+constexpr uint32_t VERDICT_MAX_AGE = 1500;
 constexpr float CULL_MARGIN = 180.f;
 constexpr float PLAYER_REACH = 90.f;
-constexpr uint32_t VERDICT_INTERVAL = 2;
+constexpr uint32_t VERDICT_INTERVAL = 48;
+constexpr uint32_t KIND_INTERVAL = 400;
 constexpr size_t VERDICT_LIMIT = 4096;
 
 struct HiddenState {
@@ -52,6 +54,7 @@ struct HiddenState {
 
 struct Verdict {
     uint32_t frame = 0;
+    uint32_t kindFrame = 0;
     ParticleKind kind = ParticleKind::Level;
     bool offscreen = false;
 };
@@ -72,6 +75,21 @@ Cache g;
 uint32_t currentFrame() {
     auto* director = CCDirector::sharedDirector();
     return director ? static_cast<uint32_t>(director->getTotalFrames()) + 1u : 1u;
+}
+
+uint32_t clockMs() {
+    static uint32_t lastFrame = 0;
+    static uint32_t lastMs = 1;
+    uint32_t const frame = currentFrame();
+    if (frame != lastFrame) {
+        lastFrame = frame;
+        auto const now = std::chrono::steady_clock::now().time_since_epoch();
+        lastMs = static_cast<uint32_t>(std::chrono::duration_cast<std::chrono::milliseconds>(now).count());
+        if (lastMs == 0) {
+            lastMs = 1;
+        }
+    }
+    return lastMs;
 }
 
 bool readBool(char const* key, bool fallback) {
@@ -289,9 +307,6 @@ ParticleKind classify(CCParticleSystem* system) {
     if (!system) {
         return ParticleKind::Level;
     }
-    auto* texture = system->getTexture();
-    if (texture) {
-    }
     if (system->getDuration() >= 0.f) {
         return ParticleKind::Effect;
     }
@@ -318,13 +333,17 @@ void resetCache() {
     g.verdicts.clear();
 }
 
+uint32_t stamp() {
+    return clockMs();
+}
+
 bool culled(CCParticleSystem* system) {
     if (!system || !engaged() || !active(Opt::Culling)) {
         return false;
     }
     auto const found = g.verdicts.find(system);
     return found != g.verdicts.end() && found->second.offscreen
-        && currentFrame() - found->second.frame < VERDICT_INTERVAL * 2;
+        && clockMs() - found->second.frame < VERDICT_INTERVAL * 2 + 16;
 }
 
 bool suppress(CCParticleSystem* system) {
@@ -338,7 +357,7 @@ bool suppress(CCParticleSystem* system) {
     if (!hideKinds && !cull) {
         return false;
     }
-    uint32_t const frame = currentFrame();
+    uint32_t const frame = clockMs();
     if (g.verdicts.size() > VERDICT_LIMIT) {
         for (auto it = g.verdicts.begin(); it != g.verdicts.end();) {
             if (frame - it->second.frame > VERDICT_MAX_AGE) {
@@ -355,7 +374,13 @@ bool suppress(CCParticleSystem* system) {
     auto& verdict = g.verdicts[system];
     if (verdict.frame == 0 || frame - verdict.frame >= VERDICT_INTERVAL) {
         verdict.frame = frame;
-        verdict.kind = hideKinds ? classify(system) : ParticleKind::Level;
+        if (!hideKinds) {
+            verdict.kind = ParticleKind::Level;
+        }
+        else if (verdict.kindFrame == 0 || frame - verdict.kindFrame >= KIND_INTERVAL) {
+            verdict.kindFrame = frame;
+            verdict.kind = classify(system);
+        }
         if (cull) {
             auto const variance = system->getPosVar();
             float const extra = std::max(std::abs(variance.x), std::abs(variance.y));
