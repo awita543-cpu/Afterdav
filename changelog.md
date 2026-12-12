@@ -1,3 +1,11 @@
+# 4.4.1
+
+- Fix: A new click right after a delayed orb click is now searched again instead of just copying the previous delay.
+- Fix: Early orb clicks keep waiting up to 120 ticks while the player can still reach the orb, at any buffer value.
+- Change: When possible the orb click lands one tick later than the first safe tick, for more margin.
+- Change: The orb search has more time before giving up.
+- Build: Version bumped to 4.4.1.
+
 # 4.4.0
 
 - New: Official release of the orb buffer (no more bug warning popup).
