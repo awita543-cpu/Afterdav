@@ -1,3 +1,8 @@
+# 4.4.7
+
+- Performance: Fixed the lag spikes when clicking an orb. While waiting at the orb, the buffer used to search every delay again on every tick. It now remembers the delay it is waiting for and only re-checks that one, so it does far less work per tick. The orb behavior is exactly the same.
+- Build: Version bumped to 4.4.7.
+
 # 4.4.6
 
 - Change: The orb buffer help now grows a lot with the value. At 380 it checks up to 120 delays (was 30), looks further ahead and gets up to 4x more search time on every tick. Lower values stay light and cheap, and the help follows the slider tick by tick.
