@@ -9166,11 +9166,14 @@ finally {
         constexpr float PC_PAD = 10.f;
         bool const pcCard = pcLayoutOn();
         if (pcCard) {
-            float const availWidth = safeArea.size.width * 0.56f - (PC_MARGIN + PC_PAD) * 2.f;
-            float const availHeight = safeArea.size.height - (PC_MARGIN + PC_PAD) * 2.f;
-            float const cardFit = std::min(availWidth / DECK_WIDTH, availHeight / DECK_VIEW_HEIGHT);
-            m_deckScale = std::max(cardFit * getUIPanelScale(), 0.15f);
-            m_deckScale = std::min(m_deckScale, std::min(availWidth / DECK_WIDTH, availHeight / DECK_VIEW_HEIGHT) * 1.4f);
+            // PC interface: use almost the whole window so it reads as a desktop app, not a phone card.
+            constexpr float PC_SCREEN_FILL = 0.95f;
+            constexpr float PC_SIZE_BOOST = 1.7f;
+            float const availWidth = safeArea.size.width * PC_SCREEN_FILL - (PC_MARGIN + PC_PAD) * 2.f;
+            float const availHeight = safeArea.size.height * PC_SCREEN_FILL - (PC_MARGIN + PC_PAD) * 2.f;
+            float const maxFit = std::min(availWidth / DECK_WIDTH, availHeight / DECK_VIEW_HEIGHT);
+            m_deckScale = std::max(maxFit * PC_SIZE_BOOST * getUIPanelScale(), 0.15f);
+            m_deckScale = std::min(m_deckScale, maxFit);
         }
         else if (sideStyle) {
             float const sideFit = std::min(0.98f * (halfWidth - 14.f) / DECK_WIDTH, fitScale);
@@ -9196,7 +9199,7 @@ finally {
         m_sideStyle = alignment;
         float deckX = safeArea.getMidX();
         if (pcCard) {
-            deckX = safeArea.getMinX() + PC_MARGIN + PC_PAD + DECK_WIDTH * m_deckScale * 0.5f;
+            deckX = safeArea.getMidX();
         }
         else if (alignment == "left") {
             deckX = safeArea.getMinX() + halfWidth * 0.5f;
@@ -12417,7 +12420,7 @@ finally {
         FLAlertLayer::create(
             tr2("help", "ayuda").c_str(),
             tr2(
-                "AfterDav v4.3.7\n\n"
+                "AfterDav v4.3.8\n\n"
                 "F6 - cycle stages\n"
                 "F9 - open panel\n"
                 "F7 - toggle spam\n\n"
@@ -12433,7 +12436,7 @@ finally {
                 "14 Boost modules: No Glow, Ground, Middleground, Death FX,\n"
                 "Shake, Menu Particles, Background, No Particles, No Trails,\n"
                 "Shine, Orb Rings, Spider Dash, Wave Trail, Progress Bar",
-                "AfterDav v4.3.7\n\n"
+                "AfterDav v4.3.8\n\n"
                 "F6 - cambiar etapa\n"
                 "F9 - abrir panel\n"
                 "F7 - alternar spam\n\n"
