@@ -22,7 +22,7 @@ constexpr char const* KEY_FREEZE_MARGIN = "turbo-freeze-margin";
 constexpr char const* KEY_CLEAN = "turbo-clean";
 constexpr char const* KEY_CLEAN_DELAY = "turbo-clean-delay";
 constexpr unsigned CONFIG_FRAMES = 30;
-constexpr uint32_t VERDICT_INTERVAL = 4;
+constexpr uint32_t VERDICT_INTERVAL = 48;
 constexpr uint32_t STALE_FRAMES = 20;
 constexpr uint32_t PRUNE_AGE = 120;
 constexpr size_t ENTRY_LIMIT = 2048;
@@ -325,8 +325,9 @@ bool particle(CCParticleSystem* system) {
     }
 
     if (g.freeze) {
-        if (entry.verdictFrame == 0 || g.frame - entry.verdictFrame >= VERDICT_INTERVAL) {
-            entry.verdictFrame = g.frame;
+        uint32_t const stampNow = simple::stamp();
+        if (entry.verdictFrame == 0 || stampNow - entry.verdictFrame >= VERDICT_INTERVAL) {
+            entry.verdictFrame = stampNow;
             entry.distant = farAway(system, static_cast<float>(g.freezeMargin));
         }
         if (entry.distant) {

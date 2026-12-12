@@ -9498,20 +9498,21 @@ finally {
             char const* name;
             char const* role;
         };
-        CreditRow const rows[5] = {
+        CreditRow const rows[6] = {
             { "pr", "prsevend", "original creator - built the mod" },
             { "da", "Dav", "modified version - changed limits and more" },
             { "br", "bare", "the liquid glass style - port of the community fork" },
             { "sa", "Sir Abraham Creakstopher the second", "baller.w21 - mobile support and a ton of stuff" },
             { "lg", "Legion", "nyxx6_1 - a ton of ideas" },
+            { "al", "Ale", "Bug Reporter" },
         };
         float const rowX = 20.f;
         float const rowW = width - 40.f;
-        float const rowH = 54.f;
-        float const rowGap = 8.f;
+        float const rowH = 46.f;
+        float const rowGap = 6.f;
         float const rowBottom = 24.f;
-        for (int index = 0; index < 5; ++index) {
-            float const y = rowBottom + static_cast<float>(4 - index) * (rowH + rowGap);
+        for (int index = 0; index < 6; ++index) {
+            float const y = rowBottom + static_cast<float>(5 - index) * (rowH + rowGap);
             CCRect const rect(rowX, y, rowW, rowH);
             auto* rowBack = makeDrawNode();
             if (!rowBack) {
@@ -12214,7 +12215,7 @@ finally {
         FLAlertLayer::create(
             tr2("help", "ayuda").c_str(),
             tr2(
-                "AfterDav v4.3.4\n\n"
+                "AfterDav v4.3.5\n\n"
                 "F6 - cycle stages\n"
                 "F9 - open panel\n"
                 "F7 - toggle spam\n\n"
@@ -12229,7 +12230,7 @@ finally {
                 "Wave assist: scales 0-380 ticks\n\n"
                 "9 Turbo modules: No Glow, Ground, Middleground, Death FX,\n"
                 "Shake, Menu Particles, Background, No Particles, No Trails",
-                "AfterDav v4.3.4\n\n"
+                "AfterDav v4.3.5\n\n"
                 "F6 - cambiar etapa\n"
                 "F9 - abrir panel\n"
                 "F7 - alternar spam\n\n"
@@ -16269,7 +16270,7 @@ finally {
         bool hasWave = isPlayer1Wave || (player2 && player2->m_isDart);
         bool isMini = (isPlayer1Wave && player1->m_vehicleSize < 1.f) || (player2 && player2->m_isDart && player2->m_vehicleSize < 1.f);
 
-        int spamGapTicks = st(hasShip && !hasWave ? std::clamp(state.shipSpamGapTicks, 2, 40) : std::clamp(state.spamGapTicks, 4, 40));
+        int spamGapTicks = st(hasShip && !hasWave ? std::clamp(state.shipSpamGapTicks, 2, 40) : (hasWave ? std::min(std::clamp(state.spamGapTicks, 4, 40), 8) : std::clamp(state.spamGapTicks, 4, 40)));
         if (state.ticksSinceInput < spamGapTicks) {
             ++state.rapidInputTicks;
         }
@@ -17729,12 +17730,32 @@ class $modify(BufPlayerObject, PlayerObject) {
         if (isFirstPlayer) {
             state.isInRealUpdate = false;
             float deltaX = getPosition().x - state.tickStartPositionX;
-            if (std::abs(deltaX) > 0.01f) {
+            float const average = state.tickLengthSeconds;
+            bool const fullStep = !(average > 0.f) || deltaTime >= average * 0.85f;
+            if (fullStep && std::abs(deltaX) > 0.01f) {
                 state.tickDeltaX = deltaX;
             }
             if (deltaTime > 0.f) {
-                float average = state.tickLengthSeconds;
-                state.tickLengthSeconds = (average > 0.f && std::abs(deltaTime - average) < average * 0.3f) ? average * 0.9f + deltaTime * 0.1f : deltaTime;
+                static float candidate = 0.f;
+                static int streak = 0;
+                if (average > 0.f && std::abs(deltaTime - average) < average * 0.3f) {
+                    state.tickLengthSeconds = average * 0.9f + deltaTime * 0.1f;
+                    streak = 0;
+                }
+                else if (!(average > 0.f)) {
+                    state.tickLengthSeconds = deltaTime;
+                    streak = 0;
+                }
+                else if (candidate > 0.f && std::abs(deltaTime - candidate) < candidate * 0.1f) {
+                    if (++streak >= 6) {
+                        state.tickLengthSeconds = deltaTime;
+                        streak = 0;
+                    }
+                }
+                else {
+                    candidate = deltaTime;
+                    streak = 1;
+                }
             }
         }
         if (gameLayer && !isGhost(this)) {
