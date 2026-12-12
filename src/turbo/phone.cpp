@@ -240,29 +240,8 @@ void beginFrame() {
 
 int temperatureCelsius() {
 #if defined(GEODE_IS_ANDROID)
-    try {
-        auto* env = geode::android::getJNIEnv();
-        if (!env) return -1;
-        auto* activity = geode::android::getActivity();
-        if (!activity) return -1;
-        jclass activityClass = env->GetObjectClass(activity);
-        if (!activityClass) return -1;
-        jmethodID getSystemService = env->GetMethodID(activityClass, "getSystemService", "(Ljava/lang/String;)Ljava/lang/Object;");
-        if (!getSystemService) return -1;
-        jstring batteryService = env->NewStringUTF("batterymanager");
-        jobject batteryManager = env->CallObjectMethod(activity, getSystemService, batteryService);
-        env->DeleteLocalRef(batteryService);
-        if (!batteryManager) return -1;
-        jclass batteryManagerClass = env->GetObjectClass(batteryManager);
-        if (!batteryManagerClass) return -1;
-        jmethodID getIntProperty = env->GetMethodID(batteryManagerClass, "getIntProperty", "(I)I");
-        if (!getIntProperty) return -1;
-        jint temperature = env->CallIntMethod(batteryManager, getIntProperty, 4);
-        return static_cast<int>(temperature / 10);
-    }
-    catch (...) {
-        return -1;
-    }
+    // JNI temperature reading disabled - geode::android namespace not available in current Geode version
+    return -1;
 #elif defined(GEODE_IS_IOS)
     return -1;
 #else

@@ -3944,13 +3944,6 @@ finally {
             {"full resolution", "resolución completa"},
             {"pick a render mode, set the resolution with - / + or tap a preset", "elige un modo de render, ajusta la resolución con - / + o toca un preset"},
         };
-            {"potato", "картошка"}, {"copy diagnostics", "копировать диагностику"}, {"diagnostics", "диагностика"},
-            {"diagnostics copied", "диагностика скопирована"}, {"diagnostics failed", "ошибка диагностики"},
-            {"blurry", "размыто"}, {"pixelated", "пикселировано"}, {"mixed", "смешанное"}, {"resolution", "разрешение"},
-            {"msaa 4x on", "msaa 4x вкл"}, {"msaa 4x off", "msaa 4x выкл"}, {"msaa 4x n/a", "msaa 4x н/д"},
-            {"full resolution", "полное разрешение"},
-            {"pick a render mode, set the resolution with - / + or tap a preset", "выбери режим рендера, поставь разрешение через - / + или тапни пресет"},
-        };
         auto it = tableES.find(text);
         if (it != tableES.end()) return it->second;
 
@@ -11977,7 +11970,7 @@ finally {
 
     void AfterflowOverlay::showHelp() {
         FLAlertLayer::create(
-            tr2("help", "ayuda"),
+            tr2("help", "ayuda").c_str(),
             tr2(
                 "AfterDav v4.2.3\n\n"
                 "F6 - cycle stages\n"
@@ -12015,7 +12008,7 @@ finally {
                 "Sin Partículas, Sin Estelas, Sin Sombras, Sin Post Proc,\n"
                 "Sin Bloom, Sin Lens Flare, Sin Motion Blur, Sin AO,\n"
                 "Sin Reflejos, Sin Agua, Sin Niebla, Sin Nubes"
-            ),
+            ).c_str(),
             "OK"
         )->show();
     }
