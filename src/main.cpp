@@ -229,6 +229,7 @@ namespace {
     constexpr int FLYER_SEARCH_SAFE_TICKS = 40;
     constexpr int SEARCH_SCALE_START_TICKS = 60;
     constexpr int ORB_BUFFER_MAX = 380;
+    constexpr int ORB_BUFFER_SOFT_TICKS = 50;
     int g_searchWindowTicks = 0;
     constexpr int ORB_BUFFER_DEFAULT = 16;
     constexpr int MODE_TICK_COUNT = 8;
@@ -304,57 +305,6 @@ namespace {
             CUSTOM_TICKS_SAFE
         );
         FLAlertLayer::create(es ? "advertencia" : "warning", message.c_str(), es ? "entendido" : "ok i understand")->show();
-    }
-
-    constexpr char const* ORB_WARNING_HIDDEN = "orb-buffer-warning-hidden";
-
-    void showOrbBufferWarning(bool spanish) {
-        std::string body;
-        std::string title;
-        std::string dontShow;
-        std::string langBtn;
-        if (spanish) {
-            title = "advertencia";
-            body = "el orb buffer tiene bugs y no funciona en algunos casos.\n"
-                   "puede fallar con ciertos orbs, el click puede llegar tarde y las ventanas muy largas pueden dar lag.\n"
-                   "usalo bajo tu propio riesgo.";
-            dontShow = "no mostrar mas";
-            langBtn = "EN";
-        }
-        else {
-            title = "warning";
-            body = "orb buffer has bugs and does not work in some cases.\n"
-                   "it can miss some orbs, the click can come late and very long windows can lag.\n"
-                   "use it at your own risk.";
-            dontShow = "don't show again";
-            langBtn = "ES";
-        }
-        auto* alert = createQuickPopup(title.c_str(), body, "ok", dontShow.c_str(),
-            [](FLAlertLayer*, bool hideForever) {
-                if (hideForever) {
-                    Mod::get()->setSavedValue<bool>(ORB_WARNING_HIDDEN, true);
-                    (void)Mod::get()->saveData();
-                }
-            }
-        );
-        if (!alert || !alert->m_mainLayer || !alert->m_buttonMenu) {
-            return;
-        }
-        auto* background = childByType<CCScale9Sprite>(alert->m_mainLayer);
-        if (!background) {
-            return;
-        }
-        auto* caption = ButtonSprite::create(langBtn.c_str(), 36, true, "bigFont.fnt", "GJ_button_01.png", 26.f, 0.6f);
-        Ref<FLAlertLayer> alertRef = alert;
-        auto* toggle = CCMenuItemExt::createSpriteExtra(caption, [alertRef, spanish](CCMenuItemSpriteExtra*) {
-            Loader::get()->queueInMainThread([alertRef, spanish] {
-                alertRef->removeFromParentAndCleanup(true);
-                showOrbBufferWarning(!spanish);
-            });
-        });
-        auto const worldPoint = background->convertToWorldSpace(ccp(30.f, background->getContentSize().height - 24.f));
-        toggle->setPosition(alert->m_buttonMenu->convertToNodeSpace(worldPoint));
-        alert->m_buttonMenu->addChild(toggle);
     }
 
     void loadCustomStages() {
@@ -3307,11 +3257,6 @@ finally {
         rearmAssist();
         saveOrbBuffer();
         say("orb buffer {} ({}t)", enabled ? "on" : "off", state.orbBufferTicks);
-        if (enabled && !Mod::get()->getSavedValue<bool>(ORB_WARNING_HIDDEN, false)) {
-            std::string const lang = Mod::get()->getSettingValue<std::string>("ui-language");
-            bool const spanish = lang == "es";
-            Loader::get()->queueInMainThread([spanish] { showOrbBufferWarning(spanish); });
-        }
     }
 
     std::string stageText() {
@@ -8546,7 +8491,7 @@ finally {
             }
         }
 
-        if (auto* orbLabel = makeLabel("orb buffer", false, 0.66f, ccColor3B{ 255, 205, 70 })) {
+        if (auto* orbLabel = makeLabel("orb buffer", false, 0.66f, accentColor())) {
             fitLabelToWidth(orbLabel, 52.f);
             orbLabel->setAnchorPoint(CCPoint(0.f, 0.5f));
             orbLabel->setPosition(CCPoint(orbSwitchRect().getMaxX() + 7.f, STAGE_TIMING_ORB_Y));
@@ -11825,7 +11770,7 @@ finally {
             }
 
             {
-                ccColor3B const orbTint = { 255, 205, 70 };
+                ccColor3B const orbTint = live;
                 bool const orbSwitchOn = state.orbBufferEnabled;
                 float const orbLive = state.isEnabled ? 1.f : 0.45f;
                 auto orbAlpha = [&](int value) { return static_cast<int>(static_cast<float>(value) * orbLive); };
@@ -11836,23 +11781,12 @@ finally {
                     m_barShown[2] = m_barTarget[2];
                 }
 
-                if (orbSwitchOn) {
-                    auto glow = orbCardRect();
-                    drawCurvedRect(
-                        m_stageTrack,
-                        CCRect(glow.origin.x - 3.f, glow.origin.y - 3.f, glow.size.width + 6.f, glow.size.height + 6.f),
-                        12.f,
-                        color4(orbTint, orbAlpha(34)),
-                        color4(0, 0, 0, 0),
-                        0.f
-                    );
-                }
                 drawCurvedRect(
                     m_stageTrack,
                     orbCardRect(),
                     10.f,
-                    color4(orbTint, orbAlpha(orbSwitchOn ? 30 : 12)),
-                    color4(orbTint, orbAlpha(orbSwitchOn ? 210 : 95)),
+                    panelTint(8),
+                    panelTint(24),
                     1.f
                 );
 
@@ -11870,7 +11804,7 @@ finally {
                     color4(255, 250, 235, 255), 0.f, color4(0, 0, 0, 0), 16);
                 if (m_orbSwitchLabel) {
                     locSet(m_orbSwitchLabel, orbSwitchOn ? "on" : "off");
-                    m_orbSwitchLabel->setColor(orbSwitchOn ? ccColor3B{ 40, 28, 0 } : softTextColor());
+                    m_orbSwitchLabel->setColor(orbSwitchOn ? ccColor3B{ 255, 255, 255 } : softTextColor());
                     m_orbSwitchLabel->setPositionX(orbSwitchOn ? switchRect.getMinX() + 10.f : switchRect.getMaxX() - 11.f);
                 }
                 if (m_orbNameLabel) {
@@ -11888,23 +11822,14 @@ finally {
                     panelTint(22),
                     1.f
                 );
-                float const safeX = STAGE_BAR_X + STAGE_BAR_WIDTH * (static_cast<float>(CUSTOM_TICKS_SAFE) / static_cast<float>(ORB_BUFFER_MAX));
-                drawCurvedRect(
-                    m_stageTrack,
-                    CCRect(safeX - 0.75f, orbY - 7.f, 1.5f, 14.f),
-                    0.7f,
-                    color4(warningColor(), orbAlpha(120)),
-                    color4(0, 0, 0, 0),
-                    0.f
-                );
                 float const orbRatio = std::clamp(m_barShown[2] / static_cast<float>(ORB_BUFFER_MAX), 0.f, 1.f);
                 float const orbFill = std::max(6.f, STAGE_BAR_WIDTH * orbRatio);
-                int const fillAlpha = orbSwitchOn ? 255 : 95;
+                int const fillAlpha = orbSwitchOn ? 255 : 150;
                 drawCurvedRect(
                     m_stageTrack,
                     CCRect(STAGE_BAR_X - 1.5f, orbY - orbBarHeight * 0.5f - 2.5f, orbFill + 3.f, orbBarHeight + 5.f),
                     5.f,
-                    color4(orbTint, orbAlpha(orbSwitchOn ? 44 : 14)),
+                    color4(orbTint, orbAlpha(38)),
                     color4(0, 0, 0, 0),
                     0.f
                 );
@@ -11916,12 +11841,22 @@ finally {
                     color4(orbTint, orbAlpha(fillAlpha)),
                     1.f
                 );
+                if (orbFill > 10.f) {
+                    drawCurvedRect(
+                        m_stageTrack,
+                        CCRect(STAGE_BAR_X + 3.f, orbY - 1.25f, orbFill - 6.f, 2.5f),
+                        1.2f,
+                        color4(255, 255, 255, orbAlpha(120)),
+                        color4(0, 0, 0, 0),
+                        0.f
+                    );
+                }
                 float const orbKnobX = STAGE_BAR_X + STAGE_BAR_WIDTH * orbRatio;
                 drawCurvedRect(
                     m_stageTrack,
                     CCRect(orbKnobX - 5.f, orbY - 11.f, 10.f, 22.f),
                     4.f,
-                    color4(orbTint, orbAlpha(orbSwitchOn ? 60 : 24)),
+                    color4(orbTint, orbAlpha(55)),
                     color4(0, 0, 0, 0),
                     0.f
                 );
@@ -11929,7 +11864,7 @@ finally {
                     m_stageTrack,
                     CCRect(orbKnobX - 3.f, orbY - 9.f, 6.f, 18.f),
                     2.8f,
-                    color4(255, 250, 235, orbAlpha(255)),
+                    color4(235, 255, 250, orbAlpha(255)),
                     color4(orbTint, orbAlpha(255)),
                     1.f
                 );
@@ -12053,7 +11988,7 @@ finally {
                 int const gainTicks = advantageDisplayTicks();
                 bool const gainOver = gainTicks > CUSTOM_TICKS_SAFE;
                 m_stageTimingLabels[3]->setVisible(showStageTab);
-                m_stageTimingLabels[3]->setColor(gainOver ? warningColor() : ccColor3B{ 255, 205, 70 });
+                m_stageTimingLabels[3]->setColor(gainOver ? warningColor() : live);
                 m_stageTimingLabels[3]->setScale(0.72f * getUIFontScale());
                 locSet(m_stageTimingLabels[3], fmt::format("{} {:.2f}s", tr2("advantage", "ventaja"), static_cast<double>(gainTicks) / ADVANTAGE_TICKS_PER_SECOND));
                 fitLabelToWidth(m_stageTimingLabels[3], ADVANTAGE_LABEL_WIDTH);
@@ -12450,7 +12385,7 @@ finally {
         FLAlertLayer::create(
             tr2("help", "ayuda").c_str(),
             tr2(
-                "AfterDav v4.3.9\n\n"
+                "AfterDav v4.4.0\n\n"
                 "F6 - cycle stages\n"
                 "F9 - open panel\n"
                 "F7 - toggle spam\n\n"
@@ -12466,7 +12401,7 @@ finally {
                 "14 Boost modules: No Glow, Ground, Middleground, Death FX,\n"
                 "Shake, Menu Particles, Background, No Particles, No Trails,\n"
                 "Shine, Orb Rings, Spider Dash, Wave Trail, Progress Bar",
-                "AfterDav v4.3.9\n\n"
+                "AfterDav v4.4.0\n\n"
                 "F6 - cambiar etapa\n"
                 "F9 - abrir panel\n"
                 "F7 - alternar spam\n\n"
@@ -15782,9 +15717,23 @@ finally {
         return objectId == 1704 || objectId == 1751;
     }
 
+    double orbBufferStrength(int windowTicks) {
+        double const ratio = static_cast<double>(std::clamp(windowTicks, 0, ORB_BUFFER_MAX) - ORB_BUFFER_SOFT_TICKS)
+            / static_cast<double>(ORB_BUFFER_MAX - ORB_BUFFER_SOFT_TICKS);
+        return std::clamp(ratio, 0.0, 1.0);
+    }
+
     int bufferOrb(PlayLayer* gameLayer, PlayerObject* player1, PlayerObject* player2, bool isDual, int horizonTicks, int releaseAfterTicks,
         int windowTicks, int* landingTick) {
         int const windowSimTicks = st(std::clamp(windowTicks, 1, ORB_BUFFER_MAX));
+        double const strength = orbBufferStrength(windowTicks);
+        int const waitTicks = st(3 + static_cast<int>(std::lround(strength * 45.0)));
+        int const maxOrbs = 4 + static_cast<int>(std::lround(strength * 8.0));
+        double const timeCapMilliseconds = 12.0 + strength * 68.0;
+        auto const startTime = std::chrono::steady_clock::now();
+        auto const outOfTime = [&] {
+            return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - startTime).count() > timeCapMilliseconds;
+        };
         SimEnd simulationEnd;
         state.orbClickEnabled = false;
         state.wasOrbTiming = false;
@@ -15793,6 +15742,8 @@ finally {
         state.isProbing = true;
         state.skipPressHandling = true;
         state.probeFull = true;
+        g_simulationTimedOut = false;
+        searchStartTime = std::chrono::steady_clock::now();
         simulate(gameLayer, player1, player2, isDual, 0, true, windowSimTicks + 2, -1, windowSimTicks + 2, &simulationEnd);
         state.probeFull = false;
         state.skipPressHandling = false;
@@ -15812,20 +15763,30 @@ finally {
         int const minSurviveTicks = std::min(horizonTicks, st(12));
         int tried = 0;
         for (auto const& orb : reached) {
-            if (++tried > 4) {
+            if (++tried > maxOrbs || outOfTime()) {
                 break;
             }
             int bestDelay = 0;
             int bestResult = -1;
+            bool hasFired = false;
             int const lowDelay = std::max(1, orb.touchSampleTick);
-            int const highDelay = orb.touchSampleTick + st(3);
-            for (int delay = lowDelay; delay <= highDelay; ++delay) {
+            int const highDelay = orb.touchSampleTick + waitTicks;
+            for (int delay = lowDelay; delay <= highDelay && !outOfTime(); ++delay) {
+                g_simulationTimedOut = false;
+                searchStartTime = std::chrono::steady_clock::now();
                 int result = simulate(gameLayer, player1, player2, isDual, delay, true, horizonTicks, releaseAfterTicks, horizonTicks, &simulationEnd);
                 if (simulationEnd == SimEnd::StopSearch) {
                     break;
                 }
                 bool const fired = state.pressOrbRingObject == orb.ringObject && (state.orbUseTick >= 0 || delay > orb.touchSampleTick);
-                if (!fired || result < minSurviveTicks) {
+                if (!fired) {
+                    if (hasFired) {
+                        break;
+                    }
+                    continue;
+                }
+                hasFired = true;
+                if (result < minSurviveTicks) {
                     continue;
                 }
                 if (result > bestResult) {
@@ -15837,6 +15798,7 @@ finally {
                 }
             }
             if (bestDelay > 0) {
+                g_simulationTimedOut = false;
                 *landingTick = bestResult;
                 state.intendedOrbObject = orb.ringObject;
                 state.orbClickEnabled = state.assumeOrbHits;
@@ -15849,6 +15811,7 @@ finally {
         if (state.explainEnabled) {
             say("orb buffer: {} orb(s) in the {}t window, none worked", reached.size(), windowSimTicks);
         }
+        g_simulationTimedOut = false;
         state.orbClickEnabled = state.assumeOrbHits;
         return 0;
     }
