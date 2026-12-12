@@ -3883,8 +3883,8 @@ finally {
         return Mod::get()->getSettingValue<std::string>("ui-language") == "ru";
     }
 
-    std::string tr2(char const* en, char const* es, char const* ru) {
-        if (uiRussian()) return std::string(ru);
+    std::string tr2(char const* en, char const* es, char const* ru = nullptr) {
+        if (ru && uiRussian()) return std::string(ru);
         return uiSpanish() ? std::string(es) : std::string(en);
     }
 
@@ -5867,7 +5867,7 @@ finally {
         std::string const lang = Mod::get()->getSettingValue<std::string>("ui-language");
         bool const es = lang == "es";
         bool const ru = lang == "ru";
-        auto T = [es, ru](char const* en, char const* sp, char const* ru_) { return ru ? std::string(ru_) : (es ? std::string(sp) : std::string(en)); };
+        auto T = [es, ru](char const* en, char const* sp, char const* ru_ = nullptr) { return (ru && ru_) ? std::string(ru_) : (es ? std::string(sp) : std::string(en)); };
         std::vector<TutorialStep> steps;
         steps.push_back({ T("welcome to AfterDav", "bienvenido a AfterDav", "добро пожаловать в AfterDav"), -1, {
             T("AfterDav fixes your early clicks so they land", "AfterDav corrige tus clics adelantados para que", "AfterDav исправляет твои ранние клики чтобы они"),
