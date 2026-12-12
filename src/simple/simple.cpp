@@ -289,15 +289,11 @@ ParticleKind classify(CCParticleSystem* system) {
     if (!system) {
         return ParticleKind::Level;
     }
-    std::string const name = system->getTexture() ? std::string(system->getTexture()->getName()) : "";
-    if (name.find("coin") != std::string::npos) return ParticleKind::Coin;
-    if (name.find("star") != std::string::npos) return ParticleKind::Star;
-    if (name.find("portal") != std::string::npos) return ParticleKind::Portal;
-    if (name.find("pad") != std::string::npos || name.find("jump") != std::string::npos) return ParticleKind::Pad;
-    if (name.find("orb") != std::string::npos) return ParticleKind::Orb;
-    if (name.find("death") != std::string::npos || name.find("explode") != std::string::npos) return ParticleKind::Death;
-    if (name.find("checkpoint") != std::string::npos) return ParticleKind::Checkpoint;
-    if (name.find("complete") != std::string::npos || name.find("finish") != std::string::npos) return ParticleKind::Complete;
+    auto* texture = system->getTexture();
+    if (texture) {
+        // getName() returns GLuint (OpenGL texture ID), not a string path
+        // Fall back to duration-based classification
+    }
     if (system->getDuration() >= 0.f) {
         return ParticleKind::Effect;
     }
