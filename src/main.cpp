@@ -335,7 +335,7 @@ namespace {
             dontShow = "don't show again";
             langBtn = "ES";
         }
-        auto* alert = createQuickPopup(title, body, "ok", dontShow,
+        auto* alert = createQuickPopup(title.c_str(), body, "ok", dontShow.c_str(),
             [](FLAlertLayer*, bool hideForever) {
                 if (hideForever) {
                     Mod::get()->setSavedValue<bool>(ORB_WARNING_HIDDEN, true);
