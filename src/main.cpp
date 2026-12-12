@@ -12214,7 +12214,7 @@ finally {
         FLAlertLayer::create(
             tr2("help", "ayuda").c_str(),
             tr2(
-                "AfterDav v4.3.3\n\n"
+                "AfterDav v4.3.4\n\n"
                 "F6 - cycle stages\n"
                 "F9 - open panel\n"
                 "F7 - toggle spam\n\n"
@@ -12229,7 +12229,7 @@ finally {
                 "Wave assist: scales 0-380 ticks\n\n"
                 "9 Turbo modules: No Glow, Ground, Middleground, Death FX,\n"
                 "Shake, Menu Particles, Background, No Particles, No Trails",
-                "AfterDav v4.3.3\n\n"
+                "AfterDav v4.3.4\n\n"
                 "F6 - cambiar etapa\n"
                 "F9 - abrir panel\n"
                 "F7 - alternar spam\n\n"
@@ -17111,9 +17111,9 @@ class $modify(BufPlayLayer, PlayLayer) {
             return;
         }
         bool wasAlreadyDead = playerObject && playerObject->m_isDead;
-        muteClicks(150);
+        muteClicks(40);
         PlayLayer::destroyPlayer(playerObject, gameObject);
-        muteClicks(150);
+        muteClicks(40);
         if (!playerObject || wasAlreadyDead || !playerObject->m_isDead) {
             return;
         }
@@ -17173,9 +17173,9 @@ class $modify(BufPlayLayer, PlayLayer) {
         forgetPress();
         state.hasAppliedInput = false;
         state.wasAutoReleased = false;
-        muteClicks(150);
+        muteClicks(40);
         PlayLayer::resetLevel();
-        muteClicks(150);
+        muteClicks(40);
         state.hasRealInput = false;
         state.hasAppliedInput = false;
         state.wasAutoReleased = false;
@@ -17685,7 +17685,7 @@ class $modify(BufPlayerObject, PlayerObject) {
             if (gameLayer && (this == gameLayer->m_player1 || this == gameLayer->m_player2)
                 && std::chrono::steady_clock::now() >= g_silentUntil) {
                 g_soundHeld = true;
-                playClickSound();
+                playClickSound(false, currentTick);
             }
         }
         return PlayerObject::pushButton(button);
@@ -17696,7 +17696,7 @@ class $modify(BufPlayerObject, PlayerObject) {
             auto* gameLayer = GameManager::get()->m_playLayer;
             if (gameLayer && (this == gameLayer->m_player1 || this == gameLayer->m_player2)
                 && std::chrono::steady_clock::now() >= g_silentUntil) {
-                playReleaseSound();
+                playReleaseSound(currentTick);
             }
         }
         return PlayerObject::releaseButton(button);

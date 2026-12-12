@@ -1,3 +1,10 @@
+# 4.3.4
+
+- Fix: Click sounds no longer glitch with Unlock FPS. They are now limited once per game tick instead of by wall clock time, so fast frames and catch-up ticks no longer drop or misorder click and release sounds.
+- Fix: High spam assist rates are no longer cut off by the old 15 ms click sound limit.
+- Change: The click sound mute on death and respawn is now 40 ms instead of 150 ms.
+- Build: Version bumped to 4.3.4.
+
 # 4.3.3
 
 - New: Unlock FPS now works on iOS. It raises the display link rate to the frame limit you pick (60, 120, 144, 240, 360, no limit or extreme), capped by what the screen supports.
