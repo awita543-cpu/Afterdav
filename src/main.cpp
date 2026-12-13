@@ -603,6 +603,12 @@ namespace {
         bool isInRealUpdate = false;
         float tickStartPositionX = 0.f;
         float tickDeltaX = 0.f;
+        // 4.5.0: speed the last measured tickDeltaX was travelled at, and the speed the tick in progress started with,
+        // so a speed portal does not leave the mid tick click fraction measured against the old speed.
+        float tickDeltaSpeed = 0.f;
+        float tickStartSpeed = 0.f;
+        // 4.5.0: set when a ghost crossed a speed portal during the current click's search.
+        bool sawSpeedChange = false;
         bool dashAutoReleaseEnabled = false;
         bool autoDashEnabled = false;
         std::unordered_set<GameObject*> usedOrbs;
@@ -12396,7 +12402,7 @@ finally {
         FLAlertLayer::create(
             tr2("help", "ayuda").c_str(),
             tr2(
-                "AfterDav v4.4.9\n\n"
+                "AfterDav v4.5.0\n\n"
                 "F6 - cycle stages\n"
                 "F9 - open panel\n"
                 "F7 - toggle spam\n\n"
@@ -12412,7 +12418,7 @@ finally {
                 "14 Boost modules: No Glow, Ground, Middleground, Death FX,\n"
                 "Shake, Menu Particles, Background, No Particles, No Trails,\n"
                 "Shine, Orb Rings, Spider Dash, Wave Trail, Progress Bar",
-                "AfterDav v4.4.9\n\n"
+                "AfterDav v4.5.0\n\n"
                 "F6 - cambiar etapa\n"
                 "F9 - abrir panel\n"
                 "F7 - alternar spam\n\n"
@@ -16537,6 +16543,7 @@ finally {
         g_simulationTimedOut = false;
         g_searchWindowTicks = 0;
         g_advantageTicks = 0;
+        state.sawSpeedChange = false;
         clickBudget();
         auto* playLayer = GameManager::get()->m_playLayer;
         if (!playLayer || !playLayer->getParent()) {
@@ -16579,8 +16586,15 @@ finally {
         auto* player2 = isDual ? playLayer->m_player2 : nullptr;
 
         float midTickFraction = 0.f;
-        if (state.clickBetweenFramesSync && state.isInRealUpdate && player1 && std::abs(state.tickDeltaX) > 0.01f) {
-            midTickFraction = std::clamp((player1->getPosition().x - state.tickStartPositionX) / state.tickDeltaX, 0.f, 0.999f);
+        // 4.5.0: a speed portal changes how far one tick moves. tickDeltaX was measured at the old speed, so it is
+        // rescaled to the speed this tick started with. Without it the click fraction was off by up to half a tick
+        // right after a speed change, which is exactly where a frame perfect jump needs it.
+        float tickTravelX = state.tickDeltaX;
+        if (state.tickDeltaSpeed > 0.01f && state.tickStartSpeed > 0.01f) {
+            tickTravelX *= std::clamp(state.tickStartSpeed / state.tickDeltaSpeed, 0.25f, 4.f);
+        }
+        if (state.clickBetweenFramesSync && state.isInRealUpdate && player1 && std::abs(tickTravelX) > 0.01f) {
+            midTickFraction = std::clamp((player1->getPosition().x - state.tickStartPositionX) / tickTravelX, 0.f, 0.999f);
         }
         state.firstStepScale = 1.f - midTickFraction;
         struct FirstStepReset {
@@ -16856,6 +16870,47 @@ finally {
             say("prediction time limit hit, click left alone");
             state.hasAppliedInput = isDown;
             return false;
+        }
+
+        // 4.5.0: speed change grace. The ghost and the real game can cross a speed portal one tick apart, and a frame
+        // perfect jump right after it then falls outside every delay. The baseline click is already known to die
+        // here, so trying the same search with the ghost nudged half or one tick of travel either way can only help.
+        struct GhostShiftReset {
+            ~GhostShiftReset() {
+                state.ghostHorizontalShift = 0.f;
+            }
+        } ghostShiftResetState;
+        bool const isPlainSearch = !isCubeStyleWave && !isRobotPress && !isSpiderPress && !isShipInput && !isUfoPress;
+        if (savedTick <= 0 && state.sawSpeedChange && isPlainSearch && !g_simulationTimedOut && std::abs(tickTravelX) > 0.01f) {
+            float const travel = std::abs(tickTravelX);
+            for (float factor : { 0.5f, -0.5f, 1.f, -1.f }) {
+                state.ghostHorizontalShift = travel * factor;
+                SimEnd shiftedEnd;
+                g_simulationTimedOut = false;
+                searchStartTime = std::chrono::steady_clock::now();
+                int const shiftedBase = simulateOrbs(playLayer, player1, player2, isDual, 0, isDown, horizonTicks, releaseAfterTicks, horizonTicks, &shiftedEnd);
+                if (g_simulationTimedOut) {
+                    break;
+                }
+                if (shiftedBase >= horizonTicks) {
+                    continue;
+                }
+                int shiftedLanding = 0;
+                int const shiftedSave = searchDelay(playLayer, player1, player2, isDual, isDown, hasWave, horizonTicks, maxDelayTicks, releaseAfterTicks,
+                    shiftedBase, &shiftedLanding, isGroundPress);
+                if (shiftedSave > 0 && !g_simulationTimedOut) {
+                    savedTick = shiftedSave;
+                    landingTick = shiftedLanding;
+                    baseDelay = shiftedBase;
+                    say("speed change: saved with a {:+.2f} tick offset", factor);
+                    break;
+                }
+                state.ghostHorizontalShift = 0.f;
+            }
+            if (savedTick <= 0) {
+                state.ghostHorizontalShift = 0.f;
+            }
+            g_simulationTimedOut = false;
         }
 
         auto const extraStartTime = std::chrono::steady_clock::now();
@@ -18126,6 +18181,7 @@ class $modify(BufPlayerObject, PlayerObject) {
             sampleFrameGuard();
 
             state.tickStartPositionX = getPosition().x;
+            state.tickStartSpeed = m_playerSpeed;
             state.isInRealUpdate = true;
         }
         PlayerObject::update(deltaTime);
@@ -18136,6 +18192,7 @@ class $modify(BufPlayerObject, PlayerObject) {
             bool const fullStep = !(average > 0.f) || deltaTime >= average * 0.85f;
             if (fullStep && std::abs(deltaX) > 0.01f) {
                 state.tickDeltaX = deltaX;
+                state.tickDeltaSpeed = state.tickStartSpeed;
             }
             if (deltaTime > 0.f) {
                 static float candidate = 0.f;
@@ -18440,6 +18497,9 @@ class $modify(BufBaseGameLayer, GJBaseGameLayer) {
                     }
                 }
                 else {
+                    if (std::abs(playerObject->m_playerSpeed - speedValue) > 0.001f) {
+                        state.sawSpeedChange = true;
+                    }
                     playerObject->m_playerSpeed = speedValue;
                 }
             }
