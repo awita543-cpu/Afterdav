@@ -12404,7 +12404,7 @@ finally {
         FLAlertLayer::create(
             tr2("help", "ayuda").c_str(),
             tr2(
-                "AfterDav v4.5.1\n\n"
+                "AfterDav v4.5.2\n\n"
                 "F6 - cycle stages\n"
                 "F9 - open panel\n"
                 "F7 - toggle spam\n\n"
@@ -12420,7 +12420,7 @@ finally {
                 "14 Boost modules: No Glow, Ground, Middleground, Death FX,\n"
                 "Shake, Menu Particles, Background, No Particles, No Trails,\n"
                 "Shine, Orb Rings, Spider Dash, Wave Trail, Progress Bar",
-                "AfterDav v4.5.1\n\n"
+                "AfterDav v4.5.2\n\n"
                 "F6 - cambiar etapa\n"
                 "F9 - abrir panel\n"
                 "F7 - alternar spam\n\n"
@@ -18176,25 +18176,38 @@ class $modify(BufEffectGameObject, EffectGameObject) {
     }
 };
 
-// 4.5.0: with the orb buffer on, an orb played its click animation many times for a single click. Each orb or pad
-// now plays it once per click: repeats within a few ticks of the last one are dropped.
+// 4.5.2: with the orb buffer on, the prediction runs on every tick while you are touching an orb, and the orb
+// opened its white circle again and again (5 to 6 rings for one touch, one per tick). An orb or pad now plays at
+// most two animations per touch (the touch circle and the activation), with a gap between them. A touch ends once
+// the orb has been quiet for half a second.
 static bool effectAllowed(GameObject* gameObject) {
-    static std::unordered_map<GameObject*, int> lastPlayed;
+    struct EffectLog {
+        int count = 0;
+        int lastTick = 0;
+    };
+    static std::unordered_map<GameObject*, EffectLog> played;
     if (!gameObject || !PlayLayer::get()) {
         return true;
     }
-    if (lastPlayed.size() > 512) {
-        lastPlayed.clear();
+    if (played.size() > 512) {
+        played.clear();
     }
-    int const window = std::max(8, st(12));
-    auto found = lastPlayed.find(gameObject);
-    if (found != lastPlayed.end()) {
-        int const elapsed = currentTick - found->second;
-        if (elapsed >= 0 && elapsed < window) {
-            return false;
-        }
+    int const quietTicks = std::max(120, st(120));
+    int const gapTicks = std::max(12, st(12));
+    auto& entry = played[gameObject];
+    int const elapsed = currentTick - entry.lastTick;
+    if (entry.count > 0 && (elapsed < 0 || elapsed >= quietTicks)) {
+        entry.count = 0;
     }
-    lastPlayed[gameObject] = currentTick;
+    if (entry.count >= 2) {
+        entry.lastTick = currentTick;
+        return false;
+    }
+    if (entry.count > 0 && elapsed < gapTicks) {
+        return false;
+    }
+    ++entry.count;
+    entry.lastTick = currentTick;
     return true;
 }
 

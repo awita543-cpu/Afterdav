@@ -1,3 +1,8 @@
+# 4.5.2
+
+- Fix: With the orb buffer on, the white circle of an orb no longer opens 5 or 6 times in a row when you get close. The orb and pad animations now play at most twice per touch (the touch circle and the activation), like with the buffer off.
+- Build: Version bumped to 4.5.2.
+
 # 4.5.1
 
 - Fix: The second click of a fast double tap now gets its own prediction. Before, a click that arrived while the first one was still waiting just copied the first click's delay, so the second one got no help (for example the second click in Silent Clubstep). The prediction now replays the waiting click and looks for the best delay for the new one.
