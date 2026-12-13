@@ -1,3 +1,9 @@
+# 4.5.1
+
+- Fix: The second click of a fast double tap now gets its own prediction. Before, a click that arrived while the first one was still waiting just copied the first click's delay, so the second one got no help (for example the second click in Silent Clubstep). The prediction now replays the waiting click and looks for the best delay for the new one.
+- Fix: With the orb buffer on, orbs and pads no longer play their click animation many times for one click. Each one plays it once per click, which also removes the extra drawing work that caused lag. Works for every orb and pad.
+- Build: Version bumped to 4.5.1.
+
 # 4.5.0
 
 - Fix: The assist now works when the speed changes right before a jump. The click position inside the tick was measured at the old speed after a speed portal, so it was off by up to half a tick. It is now rescaled to the current speed.
