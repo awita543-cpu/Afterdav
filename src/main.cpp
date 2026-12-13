@@ -609,6 +609,8 @@ namespace {
         float tickStartSpeed = 0.f;
         // 4.5.0: set when a ghost crossed a speed portal during the current click's search.
         bool sawSpeedChange = false;
+        // 4.5.0: inputs still waiting in the queue, replayed by the ghost so a second click is searched on its own.
+        std::vector<std::pair<int, bool>> simReplay;
         bool dashAutoReleaseEnabled = false;
         bool autoDashEnabled = false;
         std::unordered_set<GameObject*> usedOrbs;
@@ -12402,7 +12404,7 @@ finally {
         FLAlertLayer::create(
             tr2("help", "ayuda").c_str(),
             tr2(
-                "AfterDav v4.5.0\n\n"
+                "AfterDav v4.5.1\n\n"
                 "F6 - cycle stages\n"
                 "F9 - open panel\n"
                 "F7 - toggle spam\n\n"
@@ -12418,7 +12420,7 @@ finally {
                 "14 Boost modules: No Glow, Ground, Middleground, Death FX,\n"
                 "Shake, Menu Particles, Background, No Particles, No Trails,\n"
                 "Shine, Orb Rings, Spider Dash, Wave Trail, Progress Bar",
-                "AfterDav v4.5.0\n\n"
+                "AfterDav v4.5.1\n\n"
                 "F6 - cambiar etapa\n"
                 "F9 - abrir panel\n"
                 "F7 - alternar spam\n\n"
@@ -15580,6 +15582,14 @@ finally {
                 break;
             }
 
+            for (auto const& replayed : state.simReplay) {
+                if (replayed.first == currentTick) {
+                    pressGhost(state.ghostPlayer1, replayed.second, replayed.second);
+                    if (isSecondPlayer) {
+                        pressGhost(state.ghostPlayer2, replayed.second, replayed.second);
+                    }
+                }
+            }
             if (currentTick == delayTicks && !state.skipPressHandling) {
                 pressGhost(state.ghostPlayer1, isDown, true);
                 if (isSecondPlayer) {
@@ -16533,6 +16543,57 @@ finally {
         state.queuedInputs.push_back({ tickCount, isDown });
     }
 
+    // 4.5.0: a click that arrives while an earlier click is still waiting in the queue used to just copy that
+    // click's delay and never got a prediction of its own (the second click of a fast double tap had no help).
+    // The ghost now replays the waiting inputs and looks for the best delay for the new press. Returns the delay
+    // in prediction ticks, or -1 to keep the old behaviour.
+    int searchQueuedPress(PlayLayer* gameLayer, PlayerObject* player1, PlayerObject* player2, bool isDual, int earlyTicks, int maxDelayTicks) {
+        int const afterTicks = state.queuedInputs.back().ticksRemaining;
+        int const lowest = afterTicks + earlyTicks;
+        int const fallback = std::max(std::max(state.inputShiftTicks - earlyTicks, afterTicks) + earlyTicks, lowest);
+        int const highest = std::max(maxDelayTicks, fallback);
+        int horizonTicks = st(std::clamp(state.groundHorizonTicks, 48, 240));
+        horizonTicks = std::min(std::max(horizonTicks, highest + st(48)), CUSTOM_TICKS_MAX + 48);
+
+        state.simReplay.clear();
+        for (auto const& queued : state.queuedInputs) {
+            state.simReplay.emplace_back(queued.ticksRemaining + earlyTicks, queued.isDown);
+        }
+        struct ReplayReset {
+            ~ReplayReset() {
+                state.simReplay.clear();
+            }
+        } replayResetState;
+
+        int const releaseAfterTicks = holdEstimate();
+        g_simulationTimedOut = false;
+        searchStartTime = std::chrono::steady_clock::now();
+        SimEnd simulationEnd;
+        int const fallbackResult = simulateOrbs(gameLayer, player1, player2, isDual, fallback, true, horizonTicks, releaseAfterTicks, horizonTicks, &simulationEnd);
+        if (g_simulationTimedOut || fallbackResult >= horizonTicks) {
+            return -1;
+        }
+        int const need = std::min(horizonTicks, fallbackResult + st(12));
+        for (int delay = lowest; delay <= highest; ++delay) {
+            if (delay == fallback) {
+                continue;
+            }
+            if (std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - searchStartTime).count() > state.budgetMilliseconds) {
+                break;
+            }
+            SimEnd candidateEnd;
+            int const result = simulateOrbs(gameLayer, player1, player2, isDual, delay, true, horizonTicks, releaseAfterTicks, need, &candidateEnd);
+            if (g_simulationTimedOut) {
+                break;
+            }
+            if (result >= need) {
+                return delay;
+            }
+        }
+        g_simulationTimedOut = false;
+        return -1;
+    }
+
     bool interceptImpl(GJBaseGameLayer* baseGameLayer, bool isDown, bool isFirstPlayer) {
         if (inEditor()) {
             state.hasAppliedInput = isDown;
@@ -16709,6 +16770,23 @@ finally {
 
         if (!state.queuedInputs.empty()) {
             int afterTicks = state.queuedInputs.back().ticksRemaining;
+            bool const plainQueue = isDown && !hasShip && !player1->m_isDart && !player1->m_isRobot && !player1->m_isSpider
+                && !player1->m_isBird && !player1->m_isSwing && !(player2 && (player2->m_isDart || player2->m_isRobot
+                    || player2->m_isSpider || player2->m_isBird || player2->m_isSwing));
+            int const queueModeDelay = modeTicksAt(activeModeIndex());
+            int const queueMaxDelay = st(queueModeDelay > 0 ? queueModeDelay : state.ticksAllModes);
+            if (plainQueue && queueMaxDelay > 0) {
+                int const queuedDelay = searchQueuedPress(playLayer, player1, player2, isDual, earlyTicks, queueMaxDelay);
+                if (queuedDelay >= 0) {
+                    int const queuedTicks = std::max(queuedDelay - earlyTicks, afterTicks);
+                    if (state.explainEnabled) {
+                        say("second click: own save +{}t", queuedDelay);
+                    }
+                    state.inputShiftTicks = queuedDelay;
+                    queueInput(queuedTicks, isDown);
+                    return true;
+                }
+            }
             queueInput(std::max(state.inputShiftTicks - earlyTicks, afterTicks), isDown);
             return true;
         }
@@ -18098,6 +18176,28 @@ class $modify(BufEffectGameObject, EffectGameObject) {
     }
 };
 
+// 4.5.0: with the orb buffer on, an orb played its click animation many times for a single click. Each orb or pad
+// now plays it once per click: repeats within a few ticks of the last one are dropped.
+static bool effectAllowed(GameObject* gameObject) {
+    static std::unordered_map<GameObject*, int> lastPlayed;
+    if (!gameObject || !PlayLayer::get()) {
+        return true;
+    }
+    if (lastPlayed.size() > 512) {
+        lastPlayed.clear();
+    }
+    int const window = std::max(8, st(12));
+    auto found = lastPlayed.find(gameObject);
+    if (found != lastPlayed.end()) {
+        int const elapsed = currentTick - found->second;
+        if (elapsed >= 0 && elapsed < window) {
+            return false;
+        }
+    }
+    lastPlayed[gameObject] = currentTick;
+    return true;
+}
+
 class $modify(BufGameObject, GameObject) {
     static void onModify(auto& self) {
         (void)self.setHookPriority("GameObject::playShineEffect", MOD_HOOK_PRIORITY);
@@ -18105,6 +18205,9 @@ class $modify(BufGameObject, GameObject) {
 
     void playShineEffect() {
         if (state.isSimulating || (afterdav::boost::on(9) && PlayLayer::get())) {
+            return;
+        }
+        if (!effectAllowed(this)) {
             return;
         }
         GameObject::playShineEffect();
@@ -18118,6 +18221,9 @@ class $modify(BufRingObject, RingObject) {
 
     void spawnCircle() {
         if (state.isSimulating || (afterdav::boost::on(10) && PlayLayer::get())) {
+            return;
+        }
+        if (!effectAllowed(this)) {
             return;
         }
         RingObject::spawnCircle();
