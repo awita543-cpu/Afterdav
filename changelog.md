@@ -1,3 +1,8 @@
+# 4.5.9
+
+- Fix: The assist now works on high end pcs with tps bypass or physics bypass at high tick rates. The prediction time budget did not grow with the tick rate, so at 480 tps and above the search ran out of time and your click went out without help. The budget now grows with the tick rate, up to 4x. At 240 tps or lower nothing changes, and potato mode and performance protection still limit it.
+- Build: Version bumped to 4.5.9.
+
 # 4.5.8
 
 - Fix: Some clicks got no help from the assist at random, on every level, with or without click between frames, mostly with tps bypass. When the prediction ran out of time the click went out raw. It now tries once more with a bigger time budget before leaving the click alone, so those clicks are saved.

@@ -3197,6 +3197,10 @@ finally {
 
     int advantageDisplayTicks();
 
+    double tickRateBudget() {
+        return std::clamp(static_cast<double>(stepScale()), 1.0, 4.0);
+    }
+
     double budgetCeiling() {
         auto* cocosDirector = CCDirector::get();
         double frameMilliseconds = cocosDirector ? afterdav::unlock::frameInterval(cocosDirector) * 1000.0 : 16.6;
@@ -3210,6 +3214,7 @@ finally {
         }
         double const stallReach = std::pow(std::clamp(static_cast<double>(g_advantageTicks - SEARCH_SCALE_START_TICKS) / static_cast<double>(CUSTOM_TICKS_MAX - SEARCH_SCALE_START_TICKS), 0.0, 1.0), 0.8);
         ceiling = std::min(ceiling, std::clamp(frameMilliseconds * (0.5 + 2.0 * stallReach), 3.0, 45.0));
+        ceiling = std::min(ceiling * tickRateBudget(), std::max(ceiling, 60.0));
         if (potatoMode()) {
             ceiling = std::min(ceiling, POTATO_CEILING_MS);
         }
@@ -3220,13 +3225,13 @@ finally {
     }
 
     void clickBudget() {
-        double budgetScale = std::clamp(static_cast<double>(stepScale()), 1.0, 1.5);
+        double budgetScale = std::clamp(static_cast<double>(stepScale()), 1.0, 4.0);
         double budgetMilliseconds = state.userBudgetMilliseconds * budgetScale;
         if (auto* cocosDirector = CCDirector::get()) {
             double frameInterval = afterdav::unlock::frameInterval(cocosDirector) * 1000.0;
             double frameDuration = cocosDirector->getDeltaTime() * 1000.0;
             if (frameInterval > 0.0 && frameDuration > frameInterval * 1.5 && advantageDisplayTicks() <= SEARCH_SCALE_START_TICKS) {
-                budgetMilliseconds = std::min(budgetMilliseconds, 3.0);
+                budgetMilliseconds = std::min(budgetMilliseconds, 3.0 * tickRateBudget());
             }
         }
         if (potatoMode()) {
