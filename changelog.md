@@ -1,3 +1,9 @@
+# 4.5.0
+
+- Fix: The assist now works when the speed changes right before a jump. The click position inside the tick was measured at the old speed after a speed portal, so it was off by up to half a tick. It is now rescaled to the current speed.
+- Fix: If the prediction crosses a speed portal and finds no save, it retries with the prediction shifted half and one tick either way, so a frame perfect jump after a speed change is still saved. The log says "speed change: saved with a ... tick offset" when this helps.
+- Build: Version bumped to 4.5.0.
+
 # 4.4.9
 
 - Fix: The assist no longer switches itself off in the wave. Every press and every release counts as an input, so two quick taps in an open wave already looked like spam and the assist was skipped. The wave now needs a much longer streak of very fast inputs before the assist steps aside.
