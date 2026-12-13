@@ -249,7 +249,6 @@ namespace {
     }
 
     int g_advantageTicks = 0;
-    double g_budgetBoost = 1.0;
     // 4.4.7: remembers the delay the orb buffer is waiting for, so the next tick only has to re-check that one
     // delay instead of searching all of them again (that search was the lag when clicking an orb).
     int g_orbWaitDelay = -1;
@@ -3197,10 +3196,6 @@ finally {
 
     int advantageDisplayTicks();
 
-    double tickRateBudget() {
-        return std::clamp(static_cast<double>(stepScale()), 1.0, 4.0);
-    }
-
     double budgetCeiling() {
         auto* cocosDirector = CCDirector::get();
         double frameMilliseconds = cocosDirector ? afterdav::unlock::frameInterval(cocosDirector) * 1000.0 : 16.6;
@@ -3214,24 +3209,20 @@ finally {
         }
         double const stallReach = std::pow(std::clamp(static_cast<double>(g_advantageTicks - SEARCH_SCALE_START_TICKS) / static_cast<double>(CUSTOM_TICKS_MAX - SEARCH_SCALE_START_TICKS), 0.0, 1.0), 0.8);
         ceiling = std::min(ceiling, std::clamp(frameMilliseconds * (0.5 + 2.0 * stallReach), 3.0, 45.0));
-        ceiling = std::min(ceiling * tickRateBudget(), std::max(ceiling, 60.0));
         if (potatoMode()) {
             ceiling = std::min(ceiling, POTATO_CEILING_MS);
-        }
-        if (g_budgetBoost > 1.0) {
-            ceiling = std::max(ceiling, std::min(ceiling * g_budgetBoost, 16.0));
         }
         return ceiling;
     }
 
     void clickBudget() {
-        double budgetScale = std::clamp(static_cast<double>(stepScale()), 1.0, 4.0);
+        double budgetScale = std::clamp(static_cast<double>(stepScale()), 1.0, 1.5);
         double budgetMilliseconds = state.userBudgetMilliseconds * budgetScale;
         if (auto* cocosDirector = CCDirector::get()) {
             double frameInterval = afterdav::unlock::frameInterval(cocosDirector) * 1000.0;
             double frameDuration = cocosDirector->getDeltaTime() * 1000.0;
             if (frameInterval > 0.0 && frameDuration > frameInterval * 1.5 && advantageDisplayTicks() <= SEARCH_SCALE_START_TICKS) {
-                budgetMilliseconds = std::min(budgetMilliseconds, 3.0 * tickRateBudget());
+                budgetMilliseconds = std::min(budgetMilliseconds, 3.0);
             }
         }
         if (potatoMode()) {
@@ -15761,15 +15752,17 @@ finally {
         return objectId == 1704 || objectId == 1751;
     }
 
-    // 4.4.4: the ghost run above has no click at all, so in ufo, ball, swing and similar modes it
-    // falls or dies before it ever reaches the orb and the buffer never armed. This looks at the real
-    // orbs ahead of the icon instead, no simulation needed.
+    PlayLayer* g_orbCacheOwner = nullptr;
+    unsigned g_orbCacheCount = 0;
+    std::vector<RingObject*> g_orbCache;
+
+    void clearOrbCache() {
+        g_orbCacheOwner = nullptr;
+        g_orbCacheCount = 0;
+        g_orbCache.clear();
+    }
+
     bool orbAheadGeometric(PlayLayer* gameLayer, PlayerObject* player1, PlayerObject* player2, int windowTicks) {
-        constexpr uint64_t ORB_ONLY_TYPES =
-            typeBit(GameObjectType::YellowJumpRing) | typeBit(GameObjectType::PinkJumpRing) | typeBit(GameObjectType::RedJumpRing) |
-            typeBit(GameObjectType::GravityRing) | typeBit(GameObjectType::GreenRing) | typeBit(GameObjectType::DropRing) |
-            typeBit(GameObjectType::CustomRing) | typeBit(GameObjectType::DashRing) | typeBit(GameObjectType::GravityDashRing) |
-            typeBit(GameObjectType::SpiderOrb);
         if (!gameLayer || !gameLayer->m_objects || !player1) {
             return false;
         }
@@ -15785,14 +15778,26 @@ finally {
             lookAhead[index] = static_cast<float>(std::clamp(windowTicks, 1, 40)) * 1.4425f * speed + 20.f;
             directions[index] = playerObject->m_isGoingLeft ? -1.f : 1.f;
         }
-        for (auto* gameObject : CCArrayExt<GameObject*>(gameLayer->m_objects)) {
-            if (!gameObject || !(ORB_ONLY_TYPES & typeBit(gameObject->m_objectType))) {
-                continue;
+        unsigned const objectCount = gameLayer->m_objects->count();
+        if (g_orbCacheOwner != gameLayer || g_orbCacheCount != objectCount) {
+            constexpr uint64_t ORB_ONLY_TYPES =
+                typeBit(GameObjectType::YellowJumpRing) | typeBit(GameObjectType::PinkJumpRing) | typeBit(GameObjectType::RedJumpRing) |
+                typeBit(GameObjectType::GravityRing) | typeBit(GameObjectType::GreenRing) | typeBit(GameObjectType::DropRing) |
+                typeBit(GameObjectType::CustomRing) | typeBit(GameObjectType::DashRing) | typeBit(GameObjectType::GravityDashRing) |
+                typeBit(GameObjectType::SpiderOrb);
+            g_orbCache.clear();
+            for (auto* gameObject : CCArrayExt<GameObject*>(gameLayer->m_objects)) {
+                if (!gameObject || !(ORB_ONLY_TYPES & typeBit(gameObject->m_objectType))) {
+                    continue;
+                }
+                if (auto* ringObject = typeinfo_cast<RingObject*>(gameObject)) {
+                    g_orbCache.push_back(ringObject);
+                }
             }
-            auto* ringObject = typeinfo_cast<RingObject*>(gameObject);
-            if (!ringObject) {
-                continue;
-            }
+            g_orbCacheOwner = gameLayer;
+            g_orbCacheCount = objectCount;
+        }
+        for (auto* ringObject : g_orbCache) {
             CCPoint const ringPosition = ringObject->getPosition();
             for (int index = 0; index < 2; ++index) {
                 auto* playerObject = players[index];
@@ -16669,12 +16674,6 @@ finally {
     }
 
     bool interceptImpl(GJBaseGameLayer* baseGameLayer, bool isDown, bool isFirstPlayer) {
-        struct BudgetBoostReset {
-            ~BudgetBoostReset() {
-                g_budgetBoost = 1.0;
-            }
-        } budgetBoostResetState;
-        g_budgetBoost = 1.0;
         if (inEditor()) {
             state.hasAppliedInput = isDown;
             return false;
@@ -16791,6 +16790,10 @@ finally {
             state.orbArmedInside = true;
             state.armedOrbTicks = st(30);
             state.ticksSinceInput = 0;
+            deliverArmedOrb(playLayer, isDual);
+            if (state.orbArmed && g_orbWaitDelay > 0) {
+                ++g_orbWaitDelay;
+            }
             return true;
         }
 
@@ -16986,24 +16989,12 @@ finally {
         bool isShipInput = hasShip && !hasWave;
 
         state.hasBaseTouchedDown = false;
-        auto computeBase = [&]() -> int {
-            return isCubeStyleWave ? waveScore(playLayer, player1, player2, isDual, 0, isDown, horizonTicks, horizonTicks, &simulationEnd)
+        int baseDelay = isCubeStyleWave ? waveScore(playLayer, player1, player2, isDual, 0, isDown, horizonTicks, horizonTicks, &simulationEnd)
                  : isRobotPress    ? robotScore(playLayer, player1, player2, isDual, 0, horizonTicks, horizonTicks, &simulationEnd)
                  : isSpiderPress   ? spiderScore(playLayer, player1, player2, isDual, 0, horizonTicks, releaseAfterTicks, horizonTicks, &simulationEnd)
                  : isUfoPress      ? ufoScore(playLayer, player1, player2, isDual, 0, horizonTicks, releaseAfterTicks, horizonTicks, &simulationEnd)
                  : isShipInput     ? shipScore(playLayer, player1, player2, isDual, 0, isDown, horizonTicks, horizonTicks, &simulationEnd)
                                  : simulateOrbs(playLayer, player1, player2, isDual, 0, isDown, horizonTicks, releaseAfterTicks, horizonTicks, &simulationEnd);
-        };
-        int baseDelay = computeBase();
-
-        if (g_simulationTimedOut && !potatoMode()) {
-            g_budgetBoost = 2.0;
-            state.budgetMilliseconds = std::min(state.budgetMilliseconds * 2.0, budgetCeiling());
-            g_simulationTimedOut = false;
-            searchStartTime = std::chrono::steady_clock::now();
-            state.hasBaseTouchedDown = false;
-            baseDelay = computeBase();
-        }
 
         std::string tickTagText = midTickFraction > 0.f ? fmt::format(" @{:.2f}", midTickFraction) : std::string();
         if (g_simulationTimedOut) {
@@ -17032,8 +17023,7 @@ finally {
                 g_frontBiasPick = false;
             }
         } frontBiasResetState;
-        auto runSearch = [&]() -> int {
-            return isCubeStyleWave ? searchWave(playLayer, player1, player2, isDual, isDown, horizonTicks, maxDelayTicks, baseDelay, &landingTick)
+        savedTick = isCubeStyleWave ? searchWave(playLayer, player1, player2, isDual, isDown, horizonTicks, maxDelayTicks, baseDelay, &landingTick)
               : isRobotPress    ? searchTwoPass(horizonTicks, maxDelayTicks, baseDelay, &landingTick, [&](int candidateDelay, int targetTick, SimEnd* simulationEnd) {
                     return robotScore(playLayer, player1, player2, isDual, candidateDelay, horizonTicks, targetTick, simulationEnd);
                 }, true)
@@ -17048,17 +17038,6 @@ finally {
                 }, true)
                               : searchDelay(playLayer, player1, player2, isDual, isDown, hasWave, horizonTicks, maxDelayTicks, releaseAfterTicks, baseDelay, &landingTick,
                                     isGroundPress);
-        };
-        savedTick = runSearch();
-
-        if (g_simulationTimedOut && savedTick <= 0 && g_budgetBoost <= 1.0 && !potatoMode()) {
-            g_budgetBoost = 2.0;
-            state.budgetMilliseconds = std::min(state.budgetMilliseconds * 2.0, budgetCeiling());
-            g_simulationTimedOut = false;
-            searchStartTime = std::chrono::steady_clock::now();
-            landingTick = 0;
-            savedTick = runSearch();
-        }
 
         if (g_simulationTimedOut && savedTick <= 0) {
             say("prediction time limit hit, click left alone");
@@ -17066,9 +17045,6 @@ finally {
             return false;
         }
 
-        // 4.5.0: speed change grace. The ghost and the real game can cross a speed portal one tick apart, and a frame
-        // perfect jump right after it then falls outside every delay. The baseline click is already known to die
-        // here, so trying the same search with the ghost nudged half or one tick of travel either way can only help.
         struct GhostShiftReset {
             ~GhostShiftReset() {
                 state.ghostHorizontalShift = 0.f;
@@ -17077,7 +17053,12 @@ finally {
         bool const isPlainSearch = !isCubeStyleWave && !isRobotPress && !isSpiderPress && !isShipInput && !isUfoPress;
         if (savedTick <= 0 && (state.sawSpeedChange || currentTick - state.speedChangeTick <= st(160)) && isPlainSearch && !g_simulationTimedOut && std::abs(tickTravelX) > 0.01f) {
             float const travel = std::abs(tickTravelX);
+            auto const graceStart = std::chrono::steady_clock::now();
+            double const graceLimit = std::min(state.budgetMilliseconds * 2.0, budgetCeiling() * 1.5);
             for (float factor : { 0.5f, -0.5f, 1.f, -1.f, 1.5f, -1.5f, 2.f, -2.f }) {
+                if (std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - graceStart).count() > graceLimit) {
+                    break;
+                }
                 state.ghostHorizontalShift = travel * factor;
                 SimEnd shiftedEnd;
                 g_simulationTimedOut = false;
@@ -17781,12 +17762,14 @@ class $modify(BufPlayLayer, PlayLayer) {
 #ifdef AFTERDAV_LEGACY_GEODE
     bool init(GJGameLevel* gameLevel, bool useReplay, bool dontCreateObjects) {
         dropGhosts();
+        clearOrbCache();
         if (!PlayLayer::init(gameLevel, useReplay, dontCreateObjects)) {
             return false;
         }
 #else
     bool init(GJGameLevel* gameLevel, bool dontCreateObjects) {
         dropGhosts();
+        clearOrbCache();
         if (!PlayLayer::init(gameLevel, dontCreateObjects)) {
             return false;
         }
@@ -17813,6 +17796,7 @@ class $modify(BufPlayLayer, PlayLayer) {
     }
 
     void onQuit() {
+        clearOrbCache();
         fps::release();
         simple::resetCache();
         turbo::reset();
@@ -18295,16 +18279,8 @@ class $modify(BufEffectGameObject, EffectGameObject) {
     }
 };
 
-// 4.5.2: with the orb buffer on, the prediction runs on every tick while you are touching an orb, and the orb
-// opened its white circle again and again (5 to 6 rings for one touch, one per tick). An orb or pad now plays at
-// most two animations per touch (the touch circle and the activation), with a gap between them. A touch ends once
-// the orb has been quiet for half a second.
 static bool effectAllowed(GameObject* gameObject) {
-    struct EffectLog {
-        int count = 0;
-        int lastTick = 0;
-    };
-    static std::unordered_map<GameObject*, EffectLog> played;
+    static std::unordered_map<GameObject*, int> played;
     if (!gameObject || !PlayLayer::get()) {
         return true;
     }
@@ -18312,22 +18288,13 @@ static bool effectAllowed(GameObject* gameObject) {
         played.clear();
     }
     int const quietTicks = std::max(120, st(120));
-    int const gapTicks = std::max(12, st(12));
-    auto& entry = played[gameObject];
-    int const elapsed = currentTick - entry.lastTick;
-    if (entry.count > 0 && (elapsed < 0 || elapsed >= quietTicks)) {
-        entry.count = 0;
+    auto [entry, isNew] = played.try_emplace(gameObject, currentTick);
+    if (isNew) {
+        return true;
     }
-    if (entry.count >= 2) {
-        entry.lastTick = currentTick;
-        return false;
-    }
-    if (entry.count > 0 && elapsed < gapTicks) {
-        return false;
-    }
-    ++entry.count;
-    entry.lastTick = currentTick;
-    return true;
+    int const elapsed = currentTick - entry->second;
+    entry->second = currentTick;
+    return elapsed < 0 || elapsed >= quietTicks;
 }
 
 class $modify(BufGameObject, GameObject) {
@@ -18404,7 +18371,16 @@ class $modify(BufPlayerObject, PlayerObject) {
             return;
         }
         auto* gameLayer = GameManager::get()->m_playLayer;
+        bool startsTick = false;
         if (gameLayer && this == gameLayer->m_player1 && !gameLayer->m_isPaused) {
+            static float tickProgress = 0.f;
+            startsTick = tickProgress <= 0.f;
+            tickProgress += deltaTime;
+            if (!(state.tickLengthSeconds > 0.f) || tickProgress >= state.tickLengthSeconds * 0.95f) {
+                tickProgress = 0.f;
+            }
+        }
+        if (startsTick) {
             ++currentTick;
             if (state.isEnabled && !state.ghostPlayer1 && !state.isSimulating) {
                 ensureGhosts(gameLayer);
@@ -18452,8 +18428,7 @@ class $modify(BufPlayerObject, PlayerObject) {
                     streak = 0;
                 }
                 else if (candidate > 0.f && std::abs(deltaTime - candidate) < candidate * 0.05f) {
-                    int const streakNeeded = deltaTime < average * 0.85f ? 4 : 2;
-                    if (++streak >= streakNeeded) {
+                    if (++streak >= 2) {
                         state.tickLengthSeconds = deltaTime;
                         if (state.tickDeltaDt > 0.0001f) {
                             state.tickDeltaX *= std::clamp(deltaTime / state.tickDeltaDt, 0.125f, 8.f);

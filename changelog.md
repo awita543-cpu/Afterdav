@@ -1,13 +1,11 @@
-# 4.5.9
+# 4.6.0
 
-- Fix: The assist now works on high end pcs with tps bypass or physics bypass at high tick rates. The prediction time budget did not grow with the tick rate, so at 480 tps and above the search ran out of time and your click went out without help. The budget now grows with the tick rate, up to 4x. At 240 tps or lower nothing changes, and potato mode and performance protection still limit it.
-- Build: Version bumped to 4.5.9.
-
-# 4.5.8
-
-- Fix: Some clicks got no help from the assist at random, on every level, with or without click between frames, mostly with tps bypass. When the prediction ran out of time the click went out raw. It now tries once more with a bigger time budget before leaving the click alone, so those clicks are saved.
-- Fix: A click between frames no longer shortens the tick length the assist uses. Partial steps could make it learn a wrong tick length for a moment, and the click in that moment got no help. A shorter tick now has to stay for 4 steps in a row before it is learned.
-- Build: Version bumped to 4.5.8.
+- Fix: With the orb buffer, a click made while already touching an orb is now processed in the same frame instead of waiting for the next tick.
+- Fix: With Click Between Frames, partial steps are no longer counted as full ticks, so waiting clicks are not delivered too early.
+- Performance: The level is no longer scanned object by object on every ufo or swing click to find the orbs ahead. The orb list is built once and reused.
+- Performance: The extra prediction after a speed change now has a total time limit, which removes a source of stutters.
+- Change: Orbs and pads play one click effect per touch.
+- Build: Version bumped to 4.6.0.
 
 # 4.5.7
 
