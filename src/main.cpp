@@ -603,6 +603,7 @@ namespace {
         bool isInRealUpdate = false;
         float tickStartPositionX = 0.f;
         float tickDeltaX = 0.f;
+        float tickDeltaDt = 0.f;
         // 4.5.0: speed the last measured tickDeltaX was travelled at, and the speed the tick in progress started with,
         // so a speed portal does not leave the mid tick click fraction measured against the old speed.
         float tickDeltaSpeed = 0.f;
@@ -3399,7 +3400,7 @@ finally {
         double const up = player->m_isUpsideDown ? -1.0 : 1.0;
         double const x = player->getPositionX();
         double const y = player->getPositionY();
-        double const period = dvspam::TICKS_PER_SECOND / g_spamCps;
+        double const period = dvspam::ticksPerSecond / g_spamCps;
         if (int tilt = spamTiltOf(mode)) {
             g_spamSlope.observe(x, y);
             g_spamPulse.syncHeld(g_spamDown, tick);
@@ -16654,6 +16655,9 @@ finally {
         if (state.tickDeltaSpeed > 0.01f && state.tickStartSpeed > 0.01f) {
             tickTravelX *= std::clamp(state.tickStartSpeed / state.tickDeltaSpeed, 0.25f, 4.f);
         }
+        if (state.tickDeltaDt > 0.0001f && state.tickLengthSeconds > 0.0001f) {
+            tickTravelX *= std::clamp(state.tickLengthSeconds / state.tickDeltaDt, 0.125f, 8.f);
+        }
         if (state.clickBetweenFramesSync && state.isInRealUpdate && player1 && std::abs(tickTravelX) > 0.01f) {
             midTickFraction = std::clamp((player1->getPosition().x - state.tickStartPositionX) / tickTravelX, 0.f, 0.999f);
         }
@@ -18312,21 +18316,26 @@ class $modify(BufPlayerObject, PlayerObject) {
             if (fullStep && std::abs(deltaX) > 0.01f) {
                 state.tickDeltaX = deltaX;
                 state.tickDeltaSpeed = state.tickStartSpeed;
+                state.tickDeltaDt = deltaTime;
             }
             if (deltaTime > 0.f) {
                 static float candidate = 0.f;
                 static int streak = 0;
-                if (average > 0.f && std::abs(deltaTime - average) < average * 0.3f) {
-                    state.tickLengthSeconds = average * 0.9f + deltaTime * 0.1f;
-                    streak = 0;
-                }
-                else if (!(average > 0.f)) {
+                if (!(average > 0.f)) {
                     state.tickLengthSeconds = deltaTime;
                     streak = 0;
                 }
-                else if (candidate > 0.f && std::abs(deltaTime - candidate) < candidate * 0.1f) {
-                    if (++streak >= 6) {
+                else if (std::abs(deltaTime - average) < average * 0.03f) {
+                    state.tickLengthSeconds = average * 0.9f + deltaTime * 0.1f;
+                    streak = 0;
+                }
+                else if (candidate > 0.f && std::abs(deltaTime - candidate) < candidate * 0.05f) {
+                    if (++streak >= 2) {
                         state.tickLengthSeconds = deltaTime;
+                        if (state.tickDeltaDt > 0.0001f) {
+                            state.tickDeltaX *= std::clamp(deltaTime / state.tickDeltaDt, 0.125f, 8.f);
+                            state.tickDeltaDt = deltaTime;
+                        }
                         streak = 0;
                     }
                 }
@@ -18334,6 +18343,7 @@ class $modify(BufPlayerObject, PlayerObject) {
                     candidate = deltaTime;
                     streak = 1;
                 }
+                dvspam::ticksPerSecond = dvspam::TICKS_PER_SECOND * static_cast<double>(stepScale());
             }
         }
         if (gameLayer && !isGhost(this)) {

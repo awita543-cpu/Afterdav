@@ -7,6 +7,7 @@
 namespace dvspam {
 
 constexpr double TICKS_PER_SECOND = 240.0;
+inline double ticksPerSecond = TICKS_PER_SECOND;
 
 struct Meter {
     static constexpr int CAP = 8;
@@ -83,7 +84,7 @@ struct Pulse {
     }
 
     int step(unsigned tick, double cps, double holdFraction) {
-        double const period = TICKS_PER_SECOND / std::clamp(cps, 1.0, 150.0);
+        double const period = ticksPerSecond / std::clamp(cps, 1.0, 150.0);
         if (held && tick >= releaseAt) {
             held = false;
             return -1;

@@ -1,3 +1,11 @@
+# 4.5.3
+
+- Fix: The input buffer, spam buffer and orb buffer now work with fps bypass, physics bypass and speedhack. The tick length is now learned after 2 steady steps instead of 6, so a speed or fps change no longer leaves the assist working with the old timing.
+- Fix: The click position inside the tick is now rescaled to the current tick length. Before, it kept the distance measured at the old tick length, which made the icon die by about one pixel on the hitbox, mostly on frame perfects, only when fps bypass, physics bypass or speedhack was on.
+- Fix: Spam assist now clicks at the cps you set also when the tick length changes. It used a fixed 240 ticks per second, so with physics bypass or speedhack it spammed too slow or too fast and the cube or other icons could skip the clicks.
+- Fix: Orb buffer windows, practice mode included, now follow the real tick length. With speedhack the window was too long, so a click near an orb in practice mode could trigger the orb by accident.
+- Build: Version bumped to 4.5.3.
+
 # 4.5.2
 
 - Fix: With the orb buffer on, the white circle of an orb no longer opens 5 or 6 times in a row when you get close. The orb and pad animations now play at most twice per touch (the touch circle and the activation), like with the buffer off.
