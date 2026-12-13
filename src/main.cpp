@@ -574,6 +574,9 @@ namespace {
         bool hasRealRectangle = false;
         CCRect realRectanglePlayer1, realRectanglePlayer2;
         std::unordered_set<GameObject*> harmlessObjects;
+        std::unordered_set<uintptr_t> speedPortalsDone;
+        float lastRealSpeed = 0.f;
+        int speedChangeTick = -100000;
         int baseEscapeTicks = -1;
         int baseCrashTicks = -1;
 
@@ -15536,6 +15539,7 @@ finally {
         bool isSecondPlayer = isDual && state.ghostPlayer2 && player2;
         state.hasRealRectangle = state.ignoreTouchingObjects;
         state.harmlessObjects.clear();
+        state.speedPortalsDone.clear();
         if (state.hasRealRectangle) {
             state.realRectanglePlayer1 = player1->getObjectRect();
             state.realRectanglePlayer2 = isSecondPlayer ? player2->getObjectRect() : state.realRectanglePlayer1;
@@ -15849,6 +15853,9 @@ finally {
         auto* player2 = isDual ? gameLayer->m_player2 : nullptr;
         if (!player1 || player1->m_isDead || !state.orbBufferEnabled || state.armedOrbTicks-- <= 0) {
             resetPending();
+            return;
+        }
+        if (player1->m_isDashing || (player2 && player2->m_isDashing)) {
             return;
         }
         bool const touching = isTouchingOrb(player1) || isTouchingOrb(player2);
@@ -16699,7 +16706,8 @@ finally {
             isOrbUnderClick = true;
         }
 
-        bool const orbBufferCanHold = state.orbBufferEnabled && state.orbBufferTicks > 0 && !hasShip
+        bool const dashingNow = player1->m_isDashing || (player2 && player2->m_isDashing);
+        bool const orbBufferCanHold = state.orbBufferEnabled && state.orbBufferTicks > 0 && !hasShip && !dashingNow
             && !player1->m_isDart && !(player2 && player2->m_isDart);
         if (isDown && isOrbUnderClick && orbBufferCanHold) {
             resetPending();
@@ -16727,7 +16735,7 @@ finally {
         bool hasWave = isPlayer1Wave || (player2 && player2->m_isDart);
         bool isMini = (isPlayer1Wave && player1->m_vehicleSize < 1.f) || (player2 && player2->m_isDart && player2->m_vehicleSize < 1.f);
 
-        if (isDown && state.orbBufferEnabled && state.orbBufferTicks > 0 && !hasWave && !hasShip && !player1->m_isDart &&
+        if (isDown && state.orbBufferEnabled && state.orbBufferTicks > 0 && !dashingNow && !hasWave && !hasShip && !player1->m_isDart &&
             !(player2 && player2->m_isDart)) {
             if (armOrb(playLayer, player1, player2, isDual, state.orbBufferTicks)) {
                 state.queuedInputs.clear();
@@ -16970,9 +16978,9 @@ finally {
             }
         } ghostShiftResetState;
         bool const isPlainSearch = !isCubeStyleWave && !isRobotPress && !isSpiderPress && !isShipInput && !isUfoPress;
-        if (savedTick <= 0 && state.sawSpeedChange && isPlainSearch && !g_simulationTimedOut && std::abs(tickTravelX) > 0.01f) {
+        if (savedTick <= 0 && (state.sawSpeedChange || currentTick - state.speedChangeTick <= st(160)) && isPlainSearch && !g_simulationTimedOut && std::abs(tickTravelX) > 0.01f) {
             float const travel = std::abs(tickTravelX);
-            for (float factor : { 0.5f, -0.5f, 1.f, -1.f }) {
+            for (float factor : { 0.5f, -0.5f, 1.f, -1.f, 1.5f, -1.5f, 2.f, -2.f }) {
                 state.ghostHorizontalShift = travel * factor;
                 SimEnd shiftedEnd;
                 g_simulationTimedOut = false;
@@ -18315,6 +18323,10 @@ class $modify(BufPlayerObject, PlayerObject) {
 
             state.tickStartPositionX = getPosition().x;
             state.tickStartSpeed = m_playerSpeed;
+            if (std::abs(m_playerSpeed - state.lastRealSpeed) > 0.001f) {
+                state.lastRealSpeed = m_playerSpeed;
+                state.speedChangeTick = currentTick;
+            }
             state.isInRealUpdate = true;
         }
         PlayerObject::update(deltaTime);
@@ -18636,6 +18648,15 @@ class $modify(BufBaseGameLayer, GJBaseGameLayer) {
                     }
                 }
                 else {
+                    uintptr_t const portalKey = reinterpret_cast<uintptr_t>(gameObject) + (playerObject == state.ghostPlayer2 ? 1u : 0u);
+                    if (state.speedPortalsDone.contains(portalKey)) {
+                        continue;
+                    }
+                    state.speedPortalsDone.insert(portalKey);
+                    if (state.hasRealRectangle && state.simulationTick <= 1
+                        && (objectTouchesRect(gameObject, state.realRectanglePlayer1) || objectTouchesRect(gameObject, state.realRectanglePlayer2))) {
+                        continue;
+                    }
                     if (std::abs(playerObject->m_playerSpeed - speedValue) > 0.001f) {
                         state.sawSpeedChange = true;
                     }

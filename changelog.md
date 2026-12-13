@@ -2,6 +2,9 @@
 
 - Fix: The first click of a level (Amethyst for example) no longer fails. The buffer players used to be created on the first click, which took so long that the search had no time left and the click went out raw. They are now created on the first tick of the level, before you click, and the search clock starts after they exist.
 - Fix: With the orb buffer, if the search runs out of time on the tick you touch an orb, the click now waits one more tick instead of pressing on the hitbox corner, which caused deaths on frame perfect orbs, mostly with physics bypass at high tps.
+- Fix: Dash orbs no longer cause a huge lag spike, a teleport and a death. While the icon is dashing, the orb buffer does not search, does not re-press and does not arm any more. Before, it kept searching on every tick of the dash and pressed again in the middle of it.
+- Fix: Speed portals are now handled once each in the prediction, like in the real game. Before, a portal the icon was still overlapping was applied again on every tick, which overwrote the speed of the next portal when two speed changes are close or at the same spot, like before the first click of Amethyst. Portals the icon is already inside when the prediction starts are treated as already used.
+- Fix: After a speed change the assist now also retries the prediction shifted up to 2 ticks either way when the speed changed in the last moments, even if the prediction did not see the portal itself. This covers a speed change that happens at the same tick as the click.
 - Build: Version bumped to 4.5.4.
 
 # 4.5.3
