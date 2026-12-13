@@ -1,3 +1,9 @@
+# 4.5.4
+
+- Fix: The first click of a level (Amethyst for example) no longer fails. The buffer players used to be created on the first click, which took so long that the search had no time left and the click went out raw. They are now created on the first tick of the level, before you click, and the search clock starts after they exist.
+- Fix: With the orb buffer, if the search runs out of time on the tick you touch an orb, the click now waits one more tick instead of pressing on the hitbox corner, which caused deaths on frame perfect orbs, mostly with physics bypass at high tps.
+- Build: Version bumped to 4.5.4.
+
 # 4.5.3
 
 - Fix: The input buffer, spam buffer and orb buffer now work with fps bypass, physics bypass and speedhack. The tick length is now learned after 2 steady steps instead of 6, so a speed or fps change no longer leaves the assist working with the old timing.

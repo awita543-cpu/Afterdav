@@ -15878,6 +15878,7 @@ finally {
             int bestResult = -1;
             int surviveDelay = -1;
             bool verifiedWait = false;
+            bool searchTimedOut = false;
             if (g_orbWaitDelay > 0) {
                 // One tick ago the best delay was g_orbWaitDelay, so now it must be one less. Check only that.
                 int const target = g_orbWaitDelay - 1;
@@ -15896,6 +15897,7 @@ finally {
             for (int delay = 0; !verifiedWait && delay <= scanTicks; ++delay) {
                 int const result = simulate(gameLayer, player1, player2, isDual, delay, true, horizonTicks, releaseAfterTicks, horizonTicks, &simulationEnd);
                 if (g_simulationTimedOut) {
+                    searchTimedOut = true;
                     break;
                 }
                 if (state.pressOrbRingObject) {
@@ -15915,6 +15917,9 @@ finally {
             if (!verifiedWait) {
                 if (surviveDelay >= 0) {
                     pressNow = surviveDelay == 0;
+                }
+                else if (searchTimedOut && bestResult < 0 && state.armedOrbTicks > st(4)) {
+                    pressNow = false;
                 }
                 else {
                     pressNow = bestDelay == 0;
@@ -16643,6 +16648,8 @@ finally {
             state.hasAppliedInput = isDown;
             return false;
         }
+        clickStartTime = std::chrono::steady_clock::now();
+        searchStartTime = clickStartTime;
 
         auto* player1 = baseGameLayer->m_player1;
         auto* player2 = isDual ? playLayer->m_player2 : nullptr;
@@ -18291,6 +18298,9 @@ class $modify(BufPlayerObject, PlayerObject) {
         auto* gameLayer = GameManager::get()->m_playLayer;
         if (gameLayer && this == gameLayer->m_player1 && !gameLayer->m_isPaused) {
             ++currentTick;
+            if (state.isEnabled && !state.ghostPlayer1 && !state.isSimulating) {
+                ensureGhosts(gameLayer);
+            }
             if (g_spamActive) {
                 spamTick(gameLayer, this, static_cast<unsigned>(currentTick));
             }
