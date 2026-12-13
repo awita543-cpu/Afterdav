@@ -32,10 +32,12 @@ jobs:
             os: ubuntu-latest
             id: android32
             target: Android32
+            bindings-ref: c6ebc0888048bebfb55dabb91b9676604317208e
           - name: Android64
             os: ubuntu-latest
             id: android64
             target: Android64
+            bindings-ref: c6ebc0888048bebfb55dabb91b9676604317208e
 
     name: ${{ matrix.config.name }}
     runs-on: ${{ matrix.config.os }}

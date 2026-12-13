@@ -1,3 +1,8 @@
+# 4.5.7
+
+- Fix: Android crash when opening the game ("Geode crashed" right at launch). The Android builds were compiled against the newest Geode bindings, which no longer matched the Geode 6.1.0 installed on phones, so the game crashed while the mod was loading, before the menu. Android32 and Android64 are now built against the bindings of Geode 6.1.0.
+- Build: Version bumped to 4.5.7.
+
 # 4.5.6
 
 - Fix: Orb buffer anti double click. After the buffer pressed an orb, a second click while the icon was still on that same orb was buffered again and fired a second press (double click), which broke fast orb sections like Nullscapes. The orb already used is now remembered for a short time and a click on it goes on as a normal click, so it can still look for the next orb.
