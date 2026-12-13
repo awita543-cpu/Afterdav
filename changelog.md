@@ -1,3 +1,14 @@
+# 5.0.1
+
+- Performance: Path Assist planning time is now a limit per frame instead of per tick, which was the main cause of lag while it was active.
+- New: Light Mode plans half as often when there is no danger.
+- Precision: Path Assist now keeps real space from walls and spikes. Wall Space (close, normal, far) sets how much.
+- Fix: Mode portals no longer count the road ahead as safe. Path Assist keeps planning through them and reads speed portals.
+- New: Stay Level reduces drifting far up or down on open road.
+- Panel: Removed the highlighted look of the Path Assist tab.
+- Settings: Clearer names and descriptions for Path Assist options.
+- Build: Version is 5.0.1.
+
 # 5.0.0
 
 - New: Path Assist tab in the panel, right below Versions. It has its own highlighted look so it stands out from the other tabs.

@@ -587,6 +587,10 @@ namespace {
         CCRect realRectanglePlayer1, realRectanglePlayer2;
         std::unordered_set<GameObject*> harmlessObjects;
         std::unordered_set<uintptr_t> speedPortalsDone;
+        bool pathPlanning = false;
+        bool pathPortals = false;
+        bool ghostSwitched = false;
+        float startOffset = 0.f;
         float lastRealSpeed = 0.f;
         int speedChangeTick = -100000;
         int baseEscapeTicks = -1;
@@ -3330,6 +3334,14 @@ finally {
     double g_pathBudgetMs = 3.0;
     int g_pathScale = 100;
     int g_pathCalm = 0;
+    bool g_pathLight = true;
+    bool g_pathPortals = true;
+    bool g_pathAnchorSet = false;
+    double g_pathAnchorY = 0.0;
+    double g_pathLastY = 0.0;
+    double g_pathSpentMs = 0.0;
+    unsigned g_pathFrame = 0;
+    unsigned g_pathCalls = 0;
     constexpr double PATH_PLAN_BUDGET_MIN_MS = 0.75;
     constexpr double PATH_MUTE_SECONDS = 1.0;
     bool g_spamActive = false;
@@ -3396,6 +3408,9 @@ finally {
         pathCfg.safe = mod->getSettingValue<bool>("path-safe");
         pathCfg.trigger = static_cast<double>(std::clamp<int64_t>(mod->getSettingValue<int64_t>("path-trigger-cps"), dvpath::TRIGGER_MIN, dvpath::TRIGGER_MAX));
         pathCfg.style.deep = mod->getSettingValue<bool>("path-deep");
+        g_pathLight = mod->getSettingValue<bool>("path-light");
+        g_pathPortals = mod->getSettingValue<bool>("path-portals");
+        pathCfg.style.steady = mod->getSettingValue<bool>("path-steady");
         g_pathBudgetMs = static_cast<double>(std::clamp<int64_t>(mod->getSettingValue<int64_t>("path-budget"), 1, 8));
         pathCfg.quick = mod->getSettingValue<bool>("path-quick-start");
         pathCfg.style.human = mod->getSettingValue<bool>("path-human");
@@ -3512,6 +3527,7 @@ finally {
         g_spamClicks = 0;
         g_spamLastMode = mode;
         g_pathCtl.start(true);
+        g_pathAnchorSet = false;
         g_pathScale = 100;
         g_pathCalm = 0;
         resetPending();
@@ -3547,6 +3563,7 @@ finally {
                 g_spamLastMode = mode;
                 g_spamHover.start(player->getPositionY());
                 g_pathCtl.start(g_spamDown);
+                g_pathAnchorSet = false;
             }
             int const action = pathOn ? pathAction(playLayer, player, mode) : spamStepOnce(player, tick);
             if (action == dvpath::ACTION_ABORT) {
@@ -3565,6 +3582,7 @@ finally {
         g_spamPulse.held = false;
         g_spamMeter.reset();
         g_pathCtl.start(false);
+        g_pathAnchorSet = false;
         g_pathScale = 100;
         g_pathCalm = 0;
         g_pathCtl.reseed(static_cast<std::uint32_t>(spamNow() * 1000003.0) | 1u);
@@ -4004,7 +4022,7 @@ finally {
             {"raw input / stage disabled", "entrada directa / etapa desactivada"}, {"raw input, nothing is buffered", "entrada directa, sin buffer"},
             {"remove", "quitar"}, {"settings", "ajustes"}, {"skip", "saltar"}, {"sounds", "sonidos"},
             {"spam assist", "asistente de spam"}, {"stage", "etapa"}, {"human tremble", "temblor humano"}, {"extra safe", "extra seguro"}, {"look ahead", "mirar adelante"}, {"tremble", "temblor"},
-            {"reaction jitter", "jitter de reacción"}, {"wall distance", "distancia a paredes"}, {"close", "cerca"}, {"normal", "normal"}, {"far", "lejos"},
+            {"reaction jitter", "jitter de reacción"}, {"human shake", "movimiento humano"}, {"look further", "ver más lejos"}, {"fast start", "inicio rápido"}, {"starts at", "se activa a"}, {"sees ahead", "cuánto anticipa"}, {"shake amount", "cuánto tiembla"}, {"shake delay", "retraso humano"}, {"wall space", "espacio con paredes"}, {"wall distance", "distancia a paredes"}, {"close", "cerca"}, {"normal", "normal"}, {"far", "lejos"},
             {"path assist - new in 5.0", "path assist - nuevo en 5.0"},
             {"tap a mode to turn it on or off, -10 - + +10 set its max cps", "toca un modo para activarlo o apagarlo, -10 - + +10 cambian sus cps máximos"}, {"style", "estilo"}, {"theme", "tema"},
             {"tap + custom to make an editable copy of this stage", "toca + custom para crear una copia editable de esta etapa"},
@@ -11268,7 +11286,7 @@ finally {
         bool const masterOn = mod->getSettingValue<bool>("path-enabled");
         bool const human = mod->getSettingValue<bool>("path-human");
         static char const* const chipKeys[PATH_CHIP_COUNT] = { "path-enabled", "path-human", "path-safe", "path-quick-start" };
-        static char const* const chipText[PATH_CHIP_COUNT] = { "path assist", "human tremble", "extra safe", "quick start" };
+        static char const* const chipText[PATH_CHIP_COUNT] = { "path assist", "human shake", "look further", "fast start" };
         std::string signature;
         for (int index = 0; index < PATH_CHIP_COUNT; ++index) { signature += mod->getSettingValue<bool>(chipKeys[index]) ? '1' : '0'; }
         for (char const* key : { "path-trigger-cps", "path-strength", "path-tremble", "path-jitter" }) { signature += fmt::format("|{}", spamIntSetting(key)); }
@@ -11301,7 +11319,7 @@ finally {
         }
 
         auto const wall = mod->getSettingValue<std::string>("path-wall");
-        std::string const stepNames[PATH_STEP_COUNT] = { "trigger cps", "look ahead", "tremble", "reaction jitter", "wall distance" };
+        std::string const stepNames[PATH_STEP_COUNT] = { "starts at", "sees ahead", "shake amount", "shake delay", "wall space" };
         std::string const stepValues[PATH_STEP_COUNT] = {
             fmt::format("{} cps", spamIntSetting("path-trigger-cps")),
             fmt::format("{} / {}", spamIntSetting("path-strength"), dvpath::STRENGTH_MAX),
@@ -11370,7 +11388,7 @@ finally {
             }
         }
         std::string const lines[3] = {
-            fmt::format("{}: {}   {}: {}   {}: {}", tr2("look ahead", "mirar adelante"), spamIntSetting("path-strength"), tr2("walls", "paredes"), wall,
+            fmt::format("{}: {}   {}: {}   {}: {}", tr2("sees ahead", "anticipa"), spamIntSetting("path-strength"), tr2("walls", "paredes"), wall,
                 tr2("tremble", "temblor"), human ? fmt::format("{}%", spamIntSetting("path-tremble")) : std::string(tr2("off", "no"))),
             tr2("works in wave, ship, ufo and swing copter. not in platformer levels.", "funciona en wave, ship, ufo y swing copter. no en niveles de plataforma."),
             fmt::format("{} {} cps. {}", tr2("it starts when you spam at", "empieza cuando spameas a"), spamIntSetting("path-trigger-cps"), tr2("raise a mode's max cps up to 150 for fast sections.", "sube los cps máximos de un modo hasta 150 para partes rápidas.")),
@@ -13870,7 +13888,7 @@ finally {
             bool const isActive = slot == activeSlot;
             label->stopAllActions();
             label->setPosition(CCPoint(tabSlotRect(slot).getMidX(), tabSlotRect(slot).getMidY()));
-            bool const featured = m_tabOrder[slot] == 7;
+            bool const featured = false;
             label->setColor((isActive || featured) ? accentColor() : faintTextColor());
             label->setOpacity(isActive ? 255 : (featured ? 240 : 185));
             label->setScale(TAB_LABEL_SCALE * getUIFontScale());
@@ -15962,6 +15980,42 @@ finally {
 
     enum class SimEnd { Ok, StopSearch };
 
+    void setGhostMode(PlayerObject* ghost, GameObjectType type) {
+        ghost->toggleFlyMode(false, true);
+        ghost->toggleBirdMode(false, true);
+        ghost->toggleRollMode(false, true);
+        ghost->toggleDartMode(false, true);
+        ghost->toggleRobotMode(false, true);
+        ghost->toggleSpiderMode(false, true);
+        ghost->toggleSwingMode(false, true);
+        switch (type) {
+            case GameObjectType::ShipPortal: ghost->toggleFlyMode(true, true); break;
+            case GameObjectType::UfoPortal: ghost->toggleBirdMode(true, true); break;
+            case GameObjectType::BallPortal: ghost->toggleRollMode(true, true); break;
+            case GameObjectType::WavePortal: ghost->toggleDartMode(true, true); break;
+            case GameObjectType::RobotPortal: ghost->toggleRobotMode(true, true); break;
+            case GameObjectType::SpiderPortal: ghost->toggleSpiderMode(true, true); break;
+            case GameObjectType::SwingPortal: ghost->toggleSwingMode(true, true); break;
+            default: break;
+        }
+    }
+
+    bool isModePortalType(GameObjectType type) {
+        switch (type) {
+            case GameObjectType::CubePortal:
+            case GameObjectType::ShipPortal:
+            case GameObjectType::UfoPortal:
+            case GameObjectType::BallPortal:
+            case GameObjectType::WavePortal:
+            case GameObjectType::RobotPortal:
+            case GameObjectType::SpiderPortal:
+            case GameObjectType::SwingPortal:
+                return true;
+            default:
+                return false;
+        }
+    }
+
     bool g_simulationTimedOut = false;
     constexpr int SIMULATION_TICK_CAP = 4800;
 
@@ -15996,9 +16050,20 @@ finally {
             state.realRectanglePlayer1 = player1->getObjectRect();
             state.realRectanglePlayer2 = isSecondPlayer ? player2->getObjectRect() : state.realRectanglePlayer1;
         }
+        if (state.ghostSwitched) {
+            setGhostMode(state.ghostPlayer1, GameObjectType::CubePortal);
+            if (state.ghostPlayer2) {
+                setGhostMode(state.ghostPlayer2, GameObjectType::CubePortal);
+            }
+            state.ghostSwitched = false;
+        }
         copyState(state.ghostPlayer1, player1);
         if (isSecondPlayer) {
             copyState(state.ghostPlayer2, player2);
+        }
+        if (state.startOffset != 0.f) {
+            auto const spot = state.ghostPlayer1->getPosition();
+            state.ghostPlayer1->setPosition(CCPoint(spot.x, spot.y + state.startOffset));
         }
         state.isHeld1 = state.isHeld2 = state.hasAppliedInput;
         state.isAuto1 = state.isAuto2 = false;
@@ -16175,6 +16240,8 @@ finally {
         return simulate(gameLayer, player1, player2, isDual, delayTicks, isDown, horizonTicks, releaseAfterTicks, stopAtTick, simulationEnd);
     }
 
+    double clickMs();
+
     int pathAction(PlayLayer* playLayer, PlayerObject* player, SpamMode mode) {
         if (state.isSimulating || !playLayer || !player || player->m_isDead) {
             return 0;
@@ -16192,27 +16259,72 @@ finally {
         int const minGap = st(dvpath::gapFor(kind, g_pathCfg.cps[mode], tap ? 2 : 1));
         bool const applied = state.hasAppliedInput;
         double const savedBudget = state.budgetMilliseconds;
-        double planBudget = g_pathBudgetMs;
-        if (perfProtectionOn() && frameGuard.scale < 1.0) {
-            planBudget = std::max(PATH_PLAN_BUDGET_MIN_MS, planBudget * frameGuard.scale);
+        unsigned const frame = CCDirector::get()->getTotalFrames();
+        if (frame != g_pathFrame) {
+            g_pathFrame = frame;
+            g_pathSpentMs = 0.0;
         }
+        ++g_pathCalls;
+        double const frameLimit = g_pathCtl.urgent ? g_pathBudgetMs * 1.5 : g_pathBudgetMs;
+        if (g_pathSpentMs >= frameLimit || (g_pathLight && !g_pathCtl.urgent && (g_pathCalls & 1u))) {
+            g_pathCtl.sync(applied);
+            g_pathCtl.idle();
+            return 0;
+        }
+        double const y = player->getPositionY();
+        if (!g_pathAnchorSet) {
+            g_pathAnchorSet = true;
+            g_pathAnchorY = y;
+            g_pathLastY = y;
+        }
+        double const ahead = (y + (y - g_pathLastY) * st(8) - g_pathAnchorY) * (player->m_isUpsideDown ? -1.0 : 1.0);
+        g_pathLastY = y;
+        dvpath::Style style = g_pathCfg.style;
+        style.prefer = !style.steady ? 0 : (ahead < -6.0 ? 1 : (ahead > 6.0 ? -1 : 0));
+        float margin = style.wall == dvpath::WALL_CLOSE ? 1.f : (style.wall == dvpath::WALL_FAR ? 6.f : 3.f);
+        if (player->m_vehicleSize < 1.f) {
+            margin *= 0.6f;
+        }
+        double planBudget = g_pathBudgetMs - std::min(g_pathSpentMs, g_pathBudgetMs);
+        state.pathPlanning = true;
+        state.pathPortals = g_pathPortals;
+        if (perfProtectionOn() && frameGuard.scale < 1.0) {
+            planBudget *= frameGuard.scale;
+        }
+        planBudget = std::max(PATH_PLAN_BUDGET_MIN_MS, planBudget);
         state.budgetMilliseconds = std::min(savedBudget, planBudget);
         state.firstStepScale = 1.f;
         g_simulationTimedOut = false;
         searchStartTime = std::chrono::steady_clock::now();
 
-        auto eval = [&](dvpath::Plan plan) -> int {
+        auto run = [&](dvpath::Plan plan, float offset) -> int {
             SimEnd simulationEnd;
+            state.startOffset = offset;
             state.skipPressHandling = plan.press == applied && plan.switchAfter < 0;
             int const result = simulate(playLayer, player, player2, isDual, 0, plan.press, horizon, plan.switchAfter, horizon, &simulationEnd);
             state.skipPressHandling = false;
+            state.startOffset = 0.f;
             return g_simulationTimedOut ? -1 : std::min(result, horizon);
+        };
+
+        auto eval = [&](dvpath::Plan plan) -> int {
+            int const high = run(plan, margin);
+            if (high < 0) return -1;
+            int const low = run(plan, -margin);
+            if (low < 0) return -1;
+            int const safe = std::min(high, low);
+            if (safe >= horizon / 4) return safe;
+            int const exact = run(plan, 0.f);
+            return exact < 0 ? -1 : std::max(safe, std::min(exact, horizon / 4));
         };
 
         int action = 0;
         try {
             g_pathCtl.sync(applied);
-            action = g_pathCtl.step(eval, kind, horizon, strength, minGap, g_pathCfg.style);
+            action = g_pathCtl.step(eval, kind, horizon, strength, minGap, style);
+            if (g_pathCtl.urgent) {
+                g_pathAnchorY = y;
+            }
         }
         catch (...) {
             log::error("after dav: path assist failed");
@@ -16229,6 +16341,10 @@ finally {
             g_pathCalm = 0;
             g_pathScale = std::min(100, g_pathScale + 4);
         }
+        g_pathSpentMs += clickMs();
+        state.pathPlanning = false;
+        state.pathPortals = false;
+        state.startOffset = 0.f;
         state.budgetMilliseconds = savedBudget;
         state.skipPressHandling = false;
         g_simulationTimedOut = false;
@@ -19229,7 +19345,7 @@ class $modify(BufBaseGameLayer, GJBaseGameLayer) {
                 relevantObjects.push_back(gameObject);
                 continue;
             }
-            if (!state.smartEnabled) {
+            if (!state.smartEnabled && !state.pathPlanning) {
                 continue;
             }
             bool isStopPortal = (MODE_PORTAL_OBJECT_TYPES & typeBitMask) != 0;
@@ -19244,6 +19360,14 @@ class $modify(BufBaseGameLayer, GJBaseGameLayer) {
             }
             if (ghostRectangle.intersectsRect(gameObject->getObjectRect())) {
                 if (isStopPortal) {
+                    if (state.pathPortals && isModePortalType(gameObject->m_objectType)) {
+                        uintptr_t const modeKey = reinterpret_cast<uintptr_t>(gameObject) + (playerObject == state.ghostPlayer2 ? 1u : 0u);
+                        if (state.speedPortalsDone.insert(modeKey).second && state.simulationTick > 1) {
+                            setGhostMode(playerObject, gameObject->m_objectType);
+                            state.ghostSwitched = true;
+                        }
+                        continue;
+                    }
                     state.hasGhostHitPortal = true;
                 }
                 else if (isSizePortal) {

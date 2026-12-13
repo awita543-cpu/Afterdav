@@ -8,7 +8,7 @@
   },
   "id": "after.dav",
   "name": "DavMod",
-  "version": "5.0.0",
+  "version": "5.0.1",
   "developer": "DavStudio",
   "description": "a predictive input assist with spam assist, a clean control panel in english and spanish, built in help and optional interface sounds.",
   "tags": [
@@ -768,13 +768,13 @@
     "path-enabled": {
       "type": "bool",
       "name": "path assist",
-      "description": "master switch for path assist. it takes over with the same spam trigger as spam assist and, in the modes below, replaces the spam pattern with a path that follows the level",
+      "description": "turns the helper on or off. while you spam, it steers for you",
       "default": false
     },
     "path-strength": {
       "type": "int",
-      "name": "assistance strength",
-      "description": "how far ahead path assist looks and how early it turns, from 1 to 10. low reacts late and stays light, high plans further ahead and keeps more distance from walls, at a higher cpu cost",
+      "name": "sees ahead",
+      "description": "how far in advance it reacts, 1 to 10. raise it if it reacts late, lower it if your game lags",
       "default": 5,
       "min": 1,
       "max": 10
@@ -805,30 +805,30 @@
     },
     "path-human": {
       "type": "bool",
-      "name": "human tremble",
-      "description": "makes path assist move like a person: small random delays before it turns and tiny shakes while the road is clear. it only does this when there is room, never close to a wall",
+      "name": "human shake",
+      "description": "small random movements so it looks like a person. turn off for maximum precision",
       "default": false
     },
     "path-tremble": {
       "type": "int",
-      "name": "tremble amount",
-      "description": "how often and how strong the human tremble is, in percent. 0 is almost none, 100 is a shaky hand",
+      "name": "shake amount",
+      "description": "how much it shakes, 0 to 100",
       "default": 35,
       "min": 0,
       "max": 100
     },
     "path-jitter": {
       "type": "int",
-      "name": "reaction jitter",
-      "description": "random extra ticks of delay path assist may add before a turn when human tremble is on. it is cut short when the wall is near",
+      "name": "shake delay",
+      "description": "random delay before turning. 0 is the most precise",
       "default": 2,
       "min": 0,
       "max": 8
     },
     "path-wall": {
       "type": "string",
-      "name": "wall distance",
-      "description": "how close path assist lets you get to the walls. close turns late and stays tight, far turns early and keeps more room",
+      "name": "wall space",
+      "description": "room kept from walls and spikes. close: tight gaps. normal: recommended. far: most room",
       "default": "normal",
       "one-of": [
         "close",
@@ -838,36 +838,54 @@
     },
     "path-trigger-cps": {
       "type": "int",
-      "name": "path trigger cps",
-      "description": "path assist starts when you spam at this many clicks per second or more, from 2 to 50. spam assist keeps its own trigger",
+      "name": "starts at (cps)",
+      "description": "spam this fast and the helper takes over",
       "default": 12,
       "min": 2,
       "max": 50
     },
     "path-deep": {
       "type": "bool",
-      "name": "smart planner",
-      "description": "path assist also tries two step moves (turn and turn back, or wait and turn) in tight spots. it finds a way through more narrow corridors and slopes. costs a little more cpu only when a wall is close",
+      "name": "tight spot solver",
+      "description": "tries extra moves in narrow places",
       "default": true
     },
     "path-budget": {
       "type": "int",
-      "name": "planning time",
-      "description": "the most milliseconds per tick path assist may spend planning, from 1 to 8. if it is too low on your device it looks less far ahead. if the game stutters, lower it",
-      "default": 3,
+      "name": "max work per frame (ms)",
+      "description": "lower means more fps, higher means more precision. recommended 4",
+      "default": 4,
       "min": 1,
       "max": 8
     },
     "path-safe": {
       "type": "bool",
-      "name": "extra safe",
-      "description": "path assist looks 25 percent further ahead. costs a little more cpu",
+      "name": "look further",
+      "description": "plans 25 percent further. uses more cpu",
       "default": false
     },
     "path-quick-start": {
       "type": "bool",
-      "name": "path quick start",
-      "description": "path assist takes over after 2 clicks instead of 3",
+      "name": "fast start",
+      "description": "takes over after 2 clicks instead of 3",
+      "default": true
+    },
+    "path-portals": {
+      "type": "bool",
+      "name": "keep helping through portals",
+      "description": "reads mode and speed changes ahead so the help does not drop",
+      "default": true
+    },
+    "path-steady": {
+      "type": "bool",
+      "name": "stay level",
+      "description": "stops drifting far up or down when the road is clear",
+      "default": true
+    },
+    "path-light": {
+      "type": "bool",
+      "name": "light mode (more fps)",
+      "description": "plans half as often when there is no danger",
       "default": true
     },
     "path-cps-wave": {

@@ -35,6 +35,8 @@ struct Style {
     int tremble = 0;
     int jitter = 0;
     bool deep = true;
+    bool steady = false;
+    int prefer = 0;
 };
 
 struct Config {
@@ -87,6 +89,7 @@ struct Controller {
     int revert = 0;
     int extraGap = 0;
     bool strained = false;
+    bool urgent = false;
     std::uint32_t seed = 0x9e3779b9u;
 
     void start(bool pressed) {
@@ -98,6 +101,14 @@ struct Controller {
         armed = false;
         revert = 0;
         extraGap = 0;
+        urgent = false;
+    }
+
+    void idle() {
+        ++dwell;
+        strained = false;
+        if (wait > 0) --wait;
+        if (quiet > 0) --quiet;
     }
 
     void sync(bool pressed) {
@@ -138,6 +149,7 @@ struct Controller {
         int const keep = eval(stay);
         if (keep < 0) return failed();
         blind = 0;
+        urgent = keep < horizon;
         int const gap = minGap + (style.human ? extraGap : 0);
         if (back) {
             int const other = eval(move);
@@ -148,7 +160,11 @@ struct Controller {
         }
         if (keep >= horizon) {
             armed = false;
-            quiet = quietTicksFor(horizon);
+            quiet = style.steady ? std::min(3, quietTicksFor(horizon)) : quietTicksFor(horizon);
+            if (kind == Kind::Hold && style.prefer != 0 && held != (style.prefer > 0) && dwell >= minGap) {
+                int const other = eval(move);
+                if (other >= horizon) return flip();
+            }
             if (style.human && style.tremble > 0 && kind == Kind::Hold && dwell >= minGap * 2 && chance(style.tremble / 8 + 1)) {
                 int const other = eval(move);
                 if (other < 0) return failed();
