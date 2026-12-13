@@ -94,7 +94,9 @@ namespace {
     constexpr char const* KEYBIND_CLICK_SOUND = "keybind-click-sound";
     constexpr char const* KEYBIND_PERF_PROTECTION = "keybind-perf-protection";
     constexpr char const* KEYBIND_SPAM = "keybind-spam-toggle";
+    constexpr char const* KEYBIND_PATH = "keybind-path-toggle";
     void spamToggle();
+    void pathToggle();
 
     constexpr size_t RECENT_LOG_CAPACITY = 64;
     std::mutex g_recentLogMutex;
@@ -1881,6 +1883,12 @@ finally {
             }
             return true;
         });
+        listenForKeybindSettingPresses(KEYBIND_PATH, [](Keybind const&, bool isDown, bool isRepeat, double) {
+            if (isDown && !isRepeat) {
+                pathToggle();
+            }
+            return true;
+        });
         listenForKeybindSettingPresses(KEYBIND_TERMINAL, [](Keybind const&, bool isDown, bool isRepeat, double) {
             if (isDown && !isRepeat) {
                 toggleAfterdavPanel();
@@ -2342,7 +2350,7 @@ finally {
         auto addText = [&](char const* key) {
             out += fmt::format("  {}: {}\n", key, mod->getSettingValue<std::string>(key));
         };
-        for (auto const* key : { "spam-enabled", "path-enabled", "path-human", "path-safe", "path-quick-start", "spam-quick-start", "spam-match-speed", "spam-go-straight", "spam-ufo-straight",
+        for (auto const* key : { "spam-enabled", "path-enabled", "path-human", "path-safe", "path-quick-start", "path-deep", "spam-quick-start", "spam-match-speed", "spam-go-straight", "spam-ufo-straight",
                                  "ui-sounds", "ui-glow", "ui-glass", "ui-pc-layout", "ui-bg-blur", "potato-mode", "mini-mode", "perf-protection", "update-check",
                                  "click-sound-enabled", "click-sound-release",
                                  "simple-mode", "simple-particles-player", "simple-particles-effects", "simple-particles-level",
@@ -2350,7 +2358,7 @@ finally {
                                  "simple-spawn", "simple-culling" }) {
             addBool(key);
         }
-        for (auto const* key : { "spam-trigger-cps", "spam-hold-percent", "spam-wave-angle", "path-strength", "path-tremble", "path-jitter", "path-cps-wave", "path-cps-ship", "path-cps-ufo", "path-cps-swing", "click-sound" }) {
+        for (auto const* key : { "spam-trigger-cps", "spam-hold-percent", "spam-wave-angle", "path-strength", "path-tremble", "path-jitter", "path-budget", "path-trigger-cps", "path-cps-wave", "path-cps-ship", "path-cps-ufo", "path-cps-swing", "click-sound" }) {
             addInt(key);
         }
         for (auto const* key : { "ui-panel-scale", "ui-font-scale", "mini-opacity", "ui-sounds-volume", "click-sound-volume" }) {
@@ -3319,9 +3327,11 @@ finally {
     dvpath::Config g_pathCfg;
     dvpath::Controller g_pathCtl;
     double g_pathMuteUntil = 0.0;
-    constexpr double PATH_PLAN_BUDGET_MS = 2.0;
+    double g_pathBudgetMs = 3.0;
+    int g_pathScale = 100;
+    int g_pathCalm = 0;
     constexpr double PATH_PLAN_BUDGET_MIN_MS = 0.75;
-    constexpr double PATH_MUTE_SECONDS = 3.0;
+    constexpr double PATH_MUTE_SECONDS = 1.0;
     bool g_spamActive = false;
     bool g_spamDown = false;
     bool g_spamSending = false;
@@ -3384,6 +3394,9 @@ finally {
         pathCfg.on[SM_UFO] = mod->getSettingValue<bool>("path-mode-ufo");
         pathCfg.on[SM_SWING] = mod->getSettingValue<bool>("path-mode-swing");
         pathCfg.safe = mod->getSettingValue<bool>("path-safe");
+        pathCfg.trigger = static_cast<double>(std::clamp<int64_t>(mod->getSettingValue<int64_t>("path-trigger-cps"), dvpath::TRIGGER_MIN, dvpath::TRIGGER_MAX));
+        pathCfg.style.deep = mod->getSettingValue<bool>("path-deep");
+        g_pathBudgetMs = static_cast<double>(std::clamp<int64_t>(mod->getSettingValue<int64_t>("path-budget"), 1, 8));
         pathCfg.quick = mod->getSettingValue<bool>("path-quick-start");
         pathCfg.style.human = mod->getSettingValue<bool>("path-human");
         pathCfg.style.tremble = static_cast<int>(std::clamp<int64_t>(mod->getSettingValue<int64_t>("path-tremble"), 0, dvpath::TREMBLE_MAX));
@@ -3485,7 +3498,8 @@ finally {
         }
         bool const spamOn = g_spamCfg.enabled && g_spamCfg.on[mode];
         bool const pathOn = pathWanted(mode, playLayer) && ensureGhosts(playLayer);
-        if ((!spamOn && !pathOn) || !g_spamMeter.spamming(g_spamCfg.trigger, needed)) {
+        double const trigger = pathOn ? g_pathCfg.trigger : g_spamCfg.trigger;
+        if ((!spamOn && !pathOn) || !g_spamMeter.spamming(trigger, needed)) {
             return false;
         }
         unsigned const tick = static_cast<unsigned>(currentTick);
@@ -3498,6 +3512,8 @@ finally {
         g_spamClicks = 0;
         g_spamLastMode = mode;
         g_pathCtl.start(true);
+        g_pathScale = 100;
+        g_pathCalm = 0;
         resetPending();
         int const first_action = spamStepOnce(playLayer->m_player1, tick);
         g_spamHover.held = true;
@@ -3522,7 +3538,7 @@ finally {
         else if (!g_spamCfg.on[mode] && !pathOn) {
             spamStop(playLayer, ", mode off");
         }
-        else if (!g_spamMeter.alive(spamNow(), g_spamCfg.trigger)) {
+        else if (!g_spamMeter.alive(spamNow(), pathOn ? g_pathCfg.trigger : g_spamCfg.trigger)) {
             spamStop(playLayer, "");
         }
         else {
@@ -3549,6 +3565,8 @@ finally {
         g_spamPulse.held = false;
         g_spamMeter.reset();
         g_pathCtl.start(false);
+        g_pathScale = 100;
+        g_pathCalm = 0;
         g_pathCtl.reseed(static_cast<std::uint32_t>(spamNow() * 1000003.0) | 1u);
         g_pathMuteUntil = 0.0;
         g_spamCfgStamp = -1e9;
@@ -3580,6 +3598,13 @@ finally {
         Mod::get()->setSettingValue<bool>("spam-enabled", next);
         g_spamCfg.enabled = next;
         appendTerminalLog(next ? "spam assist on" : "spam assist off");
+    }
+
+    void pathToggle() {
+        bool const next = !Mod::get()->getSettingValue<bool>("path-enabled");
+        Mod::get()->setSettingValue<bool>("path-enabled", next);
+        g_pathCfg.enabled = next;
+        appendTerminalLog(next ? "path assist on" : "path assist off");
     }
 
     int spamIntSetting(char const* key) {
@@ -5074,7 +5099,8 @@ finally {
     CCRect spamWarnOkRect() { auto card = spamWarnRect(); return CCRect(card.getMidX() - 90.f, card.getMinY() + 14.f, 180.f, 32.f); }
 
     constexpr int PATH_CHIP_COUNT = 4;
-    constexpr int PATH_STEP_COUNT = 4;
+    constexpr int PATH_STEP_COUNT = 5;
+    constexpr float PATH_COL_W = (SPAM_INNER_W - SPAM_COL_GAP * 4.f) / 5.f;
     constexpr int PATH_MODE_COUNT = 4;
     constexpr SpamMode PATH_MODE_OF[PATH_MODE_COUNT] = { SM_WAVE, SM_SHIP, SM_UFO, SM_SWING };
     constexpr float PATH_BANNER_Y = 318.f;
@@ -5084,8 +5110,11 @@ finally {
     CCRect pathBannerRect() { return CCRect(SPAM_INNER_X, PATH_BANNER_Y, SPAM_INNER_W, PATH_BANNER_H); }
     CCRect pathInfoRect() { return CCRect(SPAM_INNER_X, PATH_INFO_Y, SPAM_INNER_W, PATH_INFO_H); }
     CCRect pathChipRect(int index) { return spamChipRect(index); }
-    CCRect pathStepCellRect(int index) { return spamStepCellRect(index); }
-    CCRect pathStepBtnRect(int index, bool plus) { return spamStepBtnRect(index, plus); }
+    CCRect pathStepCellRect(int index) { return CCRect(SPAM_INNER_X + static_cast<float>(index) * (PATH_COL_W + SPAM_COL_GAP), SPAM_STEP_Y, PATH_COL_W, SPAM_STEP_H); }
+    CCRect pathStepBtnRect(int index, bool plus) {
+        auto cell = pathStepCellRect(index);
+        return CCRect(plus ? cell.getMaxX() - 34.f : cell.getMinX() + 4.f, cell.getMinY() + 3.f, 30.f, SPAM_STEP_H - 6.f);
+    }
     CCRect pathTileRect(int index) { return spamTileRect(index); }
     CCRect pathTileStepRect(int index, int which) { return spamTileStepRect(index, which); }
     std::string pathModeSetting(char const* prefix, int index) { return std::string(prefix) + SPAM_MODE_KEYS[PATH_MODE_OF[index]]; }
@@ -5561,6 +5590,7 @@ finally {
             { KEYBIND_CLICK_SOUND, "toggle click sound" },
             { KEYBIND_PERF_PROTECTION, "toggle performance protection" },
             { KEYBIND_SPAM, "toggle spam assist" },
+            { KEYBIND_PATH, "toggle path assist" },
         };
         for (auto const& [settingName, ownerName] : extraKeybinds) {
             if (ignoredSetting != settingName && keybindOnSetting(settingName, candidate)) {
@@ -10330,7 +10360,7 @@ finally {
                 char const* setting;
                 char const* name;
             };
-            KeyRow const rows[8] = {
+            KeyRow const rows[9] = {
                 { KEYBIND_TERMINAL, "panel" },
                 { KEYBIND_STAGE, "cycle stages" },
                 { KEYBIND_STAGE_PREV, "previous stage" },
@@ -10339,9 +10369,10 @@ finally {
                 { KEYBIND_CLICK_P2, "player 2 click" },
                 { KEYBIND_CLICK_SOUND, "click sound" },
                 { KEYBIND_PERF_PROTECTION, "performance protection" },
+                { KEYBIND_PATH, "path assist" },
             };
-            for (int index = 0; index < 8; ++index) {
-                CCRect const rect(colX(index % 2), top - 44.f - static_cast<float>(index / 2) * 54.f, colWidth, 44.f);
+            for (int index = 0; index < 9; ++index) {
+                CCRect const rect(colX(index % 2), top - 44.f - static_cast<float>(index / 2) * 50.f, colWidth, 44.f);
                 bool const capturing = m_prefCapture == rows[index].setting;
                 addRow(rect, rows[index].name, capturing ? std::string("press a key...") : lowercaseText(keybindList(rows[index].setting)), capturing, 0.f);
                 addHit(rect, PrefAction::Key, rows[index].setting, 0);
@@ -11240,7 +11271,7 @@ finally {
         static char const* const chipText[PATH_CHIP_COUNT] = { "path assist", "human tremble", "extra safe", "quick start" };
         std::string signature;
         for (int index = 0; index < PATH_CHIP_COUNT; ++index) { signature += mod->getSettingValue<bool>(chipKeys[index]) ? '1' : '0'; }
-        for (char const* key : { "path-strength", "path-tremble", "path-jitter" }) { signature += fmt::format("|{}", spamIntSetting(key)); }
+        for (char const* key : { "path-trigger-cps", "path-strength", "path-tremble", "path-jitter" }) { signature += fmt::format("|{}", spamIntSetting(key)); }
         signature += "|" + mod->getSettingValue<std::string>("path-wall");
         for (int index = 0; index < PATH_MODE_COUNT; ++index) {
             signature += fmt::format("|{}{}", mod->getSettingValue<bool>(pathModeSetting("path-mode-", index)) ? 'y' : 'n', spamIntSetting(pathModeSetting("path-cps-", index).c_str()));
@@ -11270,8 +11301,9 @@ finally {
         }
 
         auto const wall = mod->getSettingValue<std::string>("path-wall");
-        std::string const stepNames[PATH_STEP_COUNT] = { "look ahead", "tremble", "reaction jitter", "wall distance" };
+        std::string const stepNames[PATH_STEP_COUNT] = { "trigger cps", "look ahead", "tremble", "reaction jitter", "wall distance" };
         std::string const stepValues[PATH_STEP_COUNT] = {
+            fmt::format("{} cps", spamIntSetting("path-trigger-cps")),
             fmt::format("{} / {}", spamIntSetting("path-strength"), dvpath::STRENGTH_MAX),
             human ? fmt::format("{}%", spamIntSetting("path-tremble")) : fmt::format("{}% off", spamIntSetting("path-tremble")),
             fmt::format("{} ticks", spamIntSetting("path-jitter")),
@@ -11284,8 +11316,8 @@ finally {
                     drawCurvedRect(m_pathBar, pathStepBtnRect(index, which == 1), 6.f, color4(accentColor(), 40), color4(accentColor(), 150), 1.f);
                 }
             }
-            spamSetText(m_pathStepNames[index], stepNames[index], 0.48f, SPAM_COL_W - 10.f);
-            spamSetText(m_pathStepValues[index], stepValues[index], 0.52f, SPAM_COL_W - 84.f);
+            spamSetText(m_pathStepNames[index], stepNames[index], 0.48f, PATH_COL_W - 10.f);
+            spamSetText(m_pathStepValues[index], stepValues[index], 0.52f, PATH_COL_W - 76.f);
         }
 
         for (int index = 0; index < PATH_MODE_COUNT; ++index) {
@@ -11341,7 +11373,7 @@ finally {
             fmt::format("{}: {}   {}: {}   {}: {}", tr2("look ahead", "mirar adelante"), spamIntSetting("path-strength"), tr2("walls", "paredes"), wall,
                 tr2("tremble", "temblor"), human ? fmt::format("{}%", spamIntSetting("path-tremble")) : std::string(tr2("off", "no"))),
             tr2("works in wave, ship, ufo and swing copter. not in platformer levels.", "funciona en wave, ship, ufo y swing copter. no en niveles de plataforma."),
-            tr2("hold your spam to start it. raise a mode's max cps to up to 150 for fast sections.", "mantén tu spam para empezar. sube los cps máximos de un modo hasta 150 para partes rápidas."),
+            fmt::format("{} {} cps. {}", tr2("it starts when you spam at", "empieza cuando spameas a"), spamIntSetting("path-trigger-cps"), tr2("raise a mode's max cps up to 150 for fast sections.", "sube los cps máximos de un modo hasta 150 para partes rápidas.")),
         };
         for (int line = 0; line < 3; ++line) {
             spamSetText(m_pathInfoLabels[line], lines[line], line == 0 ? 0.56f : 0.46f, SPAM_INNER_W - 40.f);
@@ -14540,7 +14572,7 @@ finally {
             else if (target == HitTarget::PathStep && slot >= 0 && slot < PATH_STEP_COUNT * 2) {
                 int const index = slot / 2;
                 bool const plus = (slot % 2) == 1;
-                if (index == 3) {
+                if (index == 4) {
                     static char const* const walls[3] = { "close", "normal", "far" };
                     auto current = mod->getSettingValue<std::string>("path-wall");
                     int at = current == "close" ? 0 : (current == "far" ? 2 : 1);
@@ -14548,10 +14580,10 @@ finally {
                     mod->setSettingValue<std::string>("path-wall", walls[at]);
                 }
                 else {
-                    static char const* const keys[3] = { "path-strength", "path-tremble", "path-jitter" };
-                    static int const lows[3] = { dvpath::STRENGTH_MIN, 0, 0 };
-                    static int const highs[3] = { dvpath::STRENGTH_MAX, dvpath::TREMBLE_MAX, dvpath::JITTER_MAX };
-                    static int const steps[3] = { 1, 5, 1 };
+                    static char const* const keys[4] = { "path-trigger-cps", "path-strength", "path-tremble", "path-jitter" };
+                    static int const lows[4] = { dvpath::TRIGGER_MIN, dvpath::STRENGTH_MIN, 0, 0 };
+                    static int const highs[4] = { dvpath::TRIGGER_MAX, dvpath::STRENGTH_MAX, dvpath::TREMBLE_MAX, dvpath::JITTER_MAX };
+                    static int const steps[4] = { 1, 1, 5, 1 };
                     int const value = spamIntSetting(keys[index]) + (plus ? steps[index] : -steps[index]);
                     mod->setSettingValue<int64_t>(keys[index], std::clamp(value, lows[index], highs[index]));
                 }
@@ -16156,11 +16188,11 @@ finally {
         bool const isDual = !twoPlayer && playLayer->m_gameState.m_isDualMode && playLayer->m_player2;
         PlayerObject* player2 = isDual ? playLayer->m_player2 : nullptr;
         int const strength = g_pathCfg.strength;
-        int const horizon = st(dvpath::horizonFor(kind, mode == SM_SHIP, strength, g_pathCfg.safe));
+        int const horizon = std::max(6, st(dvpath::horizonFor(kind, mode == SM_SHIP, strength, g_pathCfg.safe)) * g_pathScale / 100);
         int const minGap = st(dvpath::gapFor(kind, g_pathCfg.cps[mode], tap ? 2 : 1));
         bool const applied = state.hasAppliedInput;
         double const savedBudget = state.budgetMilliseconds;
-        double planBudget = PATH_PLAN_BUDGET_MS;
+        double planBudget = g_pathBudgetMs;
         if (perfProtectionOn() && frameGuard.scale < 1.0) {
             planBudget = std::max(PATH_PLAN_BUDGET_MIN_MS, planBudget * frameGuard.scale);
         }
@@ -16188,6 +16220,14 @@ finally {
             state.skipPressHandling = false;
             restoreObjects();
             action = dvpath::ACTION_ABORT;
+        }
+        if (g_pathCtl.strained) {
+            g_pathScale = std::max(45, g_pathScale - 12);
+            g_pathCalm = 0;
+        }
+        else if (++g_pathCalm >= 20) {
+            g_pathCalm = 0;
+            g_pathScale = std::min(100, g_pathScale + 4);
         }
         state.budgetMilliseconds = savedBudget;
         state.skipPressHandling = false;

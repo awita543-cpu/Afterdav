@@ -86,6 +86,24 @@ int main() {
             }
         }
     }
+    {
+        Corridor hard[] = {
+            { [](int t) { return 14.0 * std::sin(t / 9.0); }, 9 },
+            { [](int t) { return 20.0 * std::sin(t / 14.0) + 8.0 * std::sin(t / 5.0); }, 12 },
+            { [](int t) { return 30.0 * (std::fmod(t, 60.0) < 30 ? std::fmod(t, 60.0) / 30.0 : 2.0 - std::fmod(t, 60.0) / 30.0); }, 8 },
+        };
+        int shallowDead = 0, deepDead = 0;
+        for (auto const& c : hard) {
+            for (int strength : { 3, 5, 8, 10 }) {
+                dvpath::Style a; a.deep = false;
+                dvpath::Style b; b.deep = true;
+                shallowDead += run(c, strength, 3000, true, a).survived ? 0 : 1;
+                deepDead += run(c, strength, 3000, true, b).survived ? 0 : 1;
+            }
+        }
+        printf("hard corridors: shallow dead=%d deep dead=%d\n", shallowDead, deepDead);
+        if (deepDead > shallowDead) failures += 1;
+    }
     dvpath::Style human;
     human.human = true;
     human.tremble = 60;

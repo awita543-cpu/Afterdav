@@ -571,6 +571,15 @@
       "description": "master switch for spam assist",
       "default": true
     },
+    "keybind-path-toggle": {
+      "type": "keybind",
+      "name": "toggle path assist",
+      "description": "turn path assist on or off from anywhere",
+      "category": "gameplay",
+      "default": [
+        "F8"
+      ]
+    },
     "keybind-spam-toggle": {
       "type": "keybind",
       "name": "toggle spam assist",
@@ -826,6 +835,28 @@
         "normal",
         "far"
       ]
+    },
+    "path-trigger-cps": {
+      "type": "int",
+      "name": "path trigger cps",
+      "description": "path assist starts when you spam at this many clicks per second or more, from 2 to 50. spam assist keeps its own trigger",
+      "default": 12,
+      "min": 2,
+      "max": 50
+    },
+    "path-deep": {
+      "type": "bool",
+      "name": "smart planner",
+      "description": "path assist also tries two step moves (turn and turn back, or wait and turn) in tight spots. it finds a way through more narrow corridors and slopes. costs a little more cpu only when a wall is close",
+      "default": true
+    },
+    "path-budget": {
+      "type": "int",
+      "name": "planning time",
+      "description": "the most milliseconds per tick path assist may spend planning, from 1 to 8. if it is too low on your device it looks less far ahead. if the game stutters, lower it",
+      "default": 3,
+      "min": 1,
+      "max": 8
     },
     "path-safe": {
       "type": "bool",

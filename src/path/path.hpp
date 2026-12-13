@@ -11,9 +11,11 @@ constexpr int STRENGTH_MAX = 10;
 constexpr int STRENGTH_DEFAULT = 5;
 constexpr int MODE_SLOTS = 8;
 constexpr int ACTION_ABORT = 2;
-constexpr int BLIND_LIMIT = 8;
+constexpr int BLIND_LIMIT = 24;
 constexpr int CPS_MIN = 5;
 constexpr int CPS_MAX = 150;
+constexpr int TRIGGER_MIN = 2;
+constexpr int TRIGGER_MAX = 50;
 constexpr int TREMBLE_MAX = 100;
 constexpr int JITTER_MAX = 8;
 constexpr int WALL_CLOSE = 0;
@@ -32,6 +34,7 @@ struct Style {
     bool human = false;
     int tremble = 0;
     int jitter = 0;
+    bool deep = true;
 };
 
 struct Config {
@@ -41,12 +44,13 @@ struct Config {
     int cps[MODE_SLOTS] = {};
     bool safe = false;
     bool quick = true;
+    double trigger = 12.0;
     Style style;
 };
 
 inline int horizonFor(Kind kind, bool slowResponse, int strength, bool safe = false) {
     int const s = std::clamp(strength, STRENGTH_MIN, STRENGTH_MAX);
-    int const base = kind == Kind::Tap ? 20 + 5 * s : (slowResponse ? 16 + 6 * s : 8 + 4 * s);
+    int const base = kind == Kind::Tap ? 20 + 5 * s : (slowResponse ? 16 + 6 * s : 12 + 6 * s);
     return safe ? base * 125 / 100 : base;
 }
 
@@ -82,6 +86,7 @@ struct Controller {
     bool armed = false;
     int revert = 0;
     int extraGap = 0;
+    bool strained = false;
     std::uint32_t seed = 0x9e3779b9u;
 
     void start(bool pressed) {
@@ -109,6 +114,7 @@ struct Controller {
     template <class Eval>
     int step(Eval&& eval, Kind kind, int horizon, int strength, int minGap, Style const& style = Style{}) {
         ++dwell;
+        strained = false;
         if (kind == Kind::Tap && held) {
             held = false;
             dwell = 0;
@@ -161,7 +167,24 @@ struct Controller {
         }
         int const other = eval(move);
         if (other < 0) return failed();
-        bool const go = other >= horizon || other > keep + marginFor(horizon);
+        int bestNow = other;
+        int bestLater = -1;
+        if (style.deep && kind == Kind::Hold && other < horizon) {
+            static constexpr int tries[] = { 2, 3, 4, 6, 8, 12, 16, 24 };
+            for (int j : tries) {
+                if (j >= horizon) break;
+                int const a = eval(Plan{ !held, j });
+                if (a < 0) { strained = true; break; }
+                bestNow = std::max(bestNow, a);
+                if (a >= horizon) break;
+                int const b = eval(Plan{ held, j });
+                if (b < 0) { strained = true; break; }
+                bestLater = std::max(bestLater, b);
+                if (b >= horizon) break;
+            }
+        }
+        bool const better = bestNow >= horizon || bestNow > keep + marginFor(horizon);
+        bool const go = better && bestNow >= bestLater;
         if (!go || dwell < gap) return 0;
         if (style.human && !armed && keep > std::max(2, horizon / 5)) {
             int slack = std::max(0, (keep - marginFor(horizon) - 1) / 2);
@@ -179,6 +202,7 @@ struct Controller {
 
 private:
     int failed() {
+        strained = true;
         quiet = 2;
         return ++blind >= BLIND_LIMIT ? ACTION_ABORT : 0;
     }

@@ -7,6 +7,12 @@
 - New: Tremble Amount (0 to 100%) and Reaction Jitter (0 to 8 ticks) tune how strong the human look is.
 - New: Look Ahead (1 to 10) sets how far Path Assist plans. Wall Distance (close, normal, far) sets how early it turns. Extra Safe looks 25% further ahead. Quick Start takes over after 2 clicks.
 - Improved: Ship and Swing Copter can now click much faster. The old limits (about 60 CPS in Ship and 40 CPS in UFO and Swing) are now the default max CPS and can be raised up to 150 per mode, so full Ship and Wave levels can be passed by spamming alone.
+- New: Path Trigger CPS (2 to 50, default 12). Path Assist starts as soon as you spam at that speed or faster, set it to 12, 13, 14, 20 or any value. It is in the Path Assist tab and in the Geode settings. Spam Assist keeps its own trigger.
+- New: Keybind to turn Path Assist on or off from anywhere (F8 by default). It is in the Geode settings and in the keys page of the preferences.
+- Improved: Smart planner. In tight spots Path Assist now also tries two step moves (turn and turn back, or wait and turn), so it finds a way through more narrow corridors and slopes. It can be turned off in the Geode settings.
+- Improved: Wave looks about 50% further ahead than before at the same Look Ahead value.
+- Improved: When planning runs out of time on a slow device it now looks a little less far ahead instead of giving up. It goes back to full range when the device keeps up. New Planning Time setting (1 to 8 ms, default 3).
+- Improved: If planning fails for a long time it hands control back for 1 second instead of 3.
 - Improved: Path Assist takes over with the same trigger as Spam Assist and hands control back when you stop spamming. It does not work in platformer levels.
 - Improved: If a simulation runs out of its 2 ms budget the current input is kept, and if planning keeps failing it hands control back and Spam Assist works as usual for a few seconds.
 - Panel: Version name changed to AfterDav 5.0. The tab list is slightly tighter to fit the new tab. A path assist toggle is also in the preferences list.
