@@ -1,3 +1,9 @@
+# 4.5.6
+
+- Fix: Orb buffer anti double click. After the buffer pressed an orb, a second click while the icon was still on that same orb was buffered again and fired a second press (double click), which broke fast orb sections like Nullscapes. The orb already used is now remembered for a short time and a click on it goes on as a normal click, so it can still look for the next orb.
+- Fix: Less lag when touching orbs, mostly dash orbs that sometimes did not answer. The search that runs on every tick the icon touches an orb had up to 4x the normal time budget, which dropped frames. The extra budget is now smaller, and dash orbs use the normal budget. The search itself, the delays it checks and how far it looks ahead are the same, so the help is not changed.
+- Build: Version bumped to 4.5.6.
+
 # 4.5.4
 
 - Fix: The first click of a level (Amethyst for example) no longer fails. The buffer players used to be created on the first click, which took so long that the search had no time left and the click went out raw. They are now created on the first tick of the level, before you click, and the search clock starts after they exist.

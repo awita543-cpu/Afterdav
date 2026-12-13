@@ -534,6 +534,9 @@ namespace {
         std::deque<QueuedInput> queuedInputs;
         bool orbArmed = false;
         bool orbArmedInside = false;
+        // 4.5.5: ring the orb buffer already pressed on, so a quick second click on the same orb is not buffered again.
+        void* lastPressedRing = nullptr;
+        int lastPressedRingTicks = 0;
         int armedOrbTicks = 0;
         int inputShiftTicks = 0;
 
@@ -15848,6 +15851,34 @@ finally {
         return playerObject && playerObject->m_touchingRings && playerObject->m_touchingRings->count() > 0;
     }
 
+    // 4.5.5: true when every orb the icon touches is the one the buffer already pressed on. A second click there
+    // used to be buffered again and fired a second press (double click) on the orb that was already used.
+    bool touchesOnlyUsedRing(PlayerObject* playerObject) {
+        if (!state.lastPressedRing || state.lastPressedRingTicks <= 0 || !isTouchingOrb(playerObject)) {
+            return false;
+        }
+        for (auto* touched : CCArrayExt<CCObject*>(playerObject->m_touchingRings)) {
+            if (static_cast<void*>(touched) != state.lastPressedRing) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    bool touchesOnlyUsedRings(PlayerObject* player1, PlayerObject* player2) {
+        bool any = false;
+        for (auto* playerObject : { player1, player2 }) {
+            if (!isTouchingOrb(playerObject)) {
+                continue;
+            }
+            if (!touchesOnlyUsedRing(playerObject)) {
+                return false;
+            }
+            any = true;
+        }
+        return any;
+    }
+
     void deliverArmedOrb(PlayLayer* gameLayer, bool isDual) {
         auto* player1 = gameLayer->m_player1;
         auto* player2 = isDual ? gameLayer->m_player2 : nullptr;
@@ -15858,7 +15889,8 @@ finally {
         if (player1->m_isDashing || (player2 && player2->m_isDashing)) {
             return;
         }
-        bool const touching = isTouchingOrb(player1) || isTouchingOrb(player2);
+        bool const onlyUsedRing = touchesOnlyUsedRings(player1, player2);
+        bool const touching = !onlyUsedRing && (isTouchingOrb(player1) || isTouchingOrb(player2));
         if (!touching && !state.orbArmedInside) {
             return;
         }
@@ -15873,7 +15905,19 @@ finally {
             SimEnd simulationEnd;
             g_advantageTicks = std::clamp(state.orbBufferTicks, 0, CUSTOM_TICKS_MAX);
             clickBudget();
-            state.budgetMilliseconds = std::min(state.budgetMilliseconds * (1.0 + 3.0 * strength), budgetCeiling());
+            // 4.5.5: the extra budget is smaller (was up to 4x) and a dash orb gets no extra at all. The search runs on
+            // every tick the icon touches the orb, so a big budget there was a frame drop that made dash orbs lag.
+            bool touchingDash = false;
+            for (auto* touchPlayer : { player1, player2 }) {
+                if (touchPlayer && touchPlayer->m_touchingRings) {
+                    for (auto* touched : CCArrayExt<CCObject*>(touchPlayer->m_touchingRings)) {
+                        if (auto* touchedRing = typeinfo_cast<RingObject*>(touched); touchedRing && isDashRing(touchedRing)) {
+                            touchingDash = true;
+                        }
+                    }
+                }
+            }
+            state.budgetMilliseconds = std::min(state.budgetMilliseconds * (touchingDash ? 1.0 : 1.0 + 1.5 * strength), budgetCeiling());
             state.firstStepScale = 1.f;
             state.orbClickEnabled = false;
             g_simulationTimedOut = false;
@@ -15943,6 +15987,14 @@ finally {
             return;
         }
         bool const stillHeld = state.hasRealInput;
+        state.lastPressedRing = nullptr;
+        for (auto* pressedPlayer : { player1, player2 }) {
+            if (pressedPlayer && isTouchingOrb(pressedPlayer)) {
+                state.lastPressedRing = static_cast<void*>(pressedPlayer->m_touchingRings->objectAtIndex(0));
+                state.lastPressedRingTicks = st(60);
+                break;
+            }
+        }
         // 4.4.8: the prediction above assumed the click is held for holdEstimate() ticks, but when you had already
         // let go the release used to be sent only 2 ticks later. The orb animation played but the click was cut
         // too short for the orb to do its effect. The release now comes after the same hold the prediction used.
@@ -16706,6 +16758,12 @@ finally {
             isOrbUnderClick = true;
         }
 
+        if (isOrbUnderClick && touchesOnlyUsedRings(player1, player2)) {
+            // 4.5.5: anti double click. The orb under the icon was already pressed by the buffer, so this click
+            // is not held for it again. It goes on like a normal click (and can still look for the next orb).
+            isOrbUnderClick = false;
+        }
+
         bool const dashingNow = player1->m_isDashing || (player2 && player2->m_isDashing);
         bool const orbBufferCanHold = state.orbBufferEnabled && state.orbBufferTicks > 0 && !hasShip && !dashingNow
             && !player1->m_isDart && !(player2 && player2->m_isDart);
@@ -17259,6 +17317,9 @@ finally {
         }
         if (state.ticksSinceInput <= 998) {
             ++state.ticksSinceInput;
+        }
+        if (state.lastPressedRingTicks > 0) {
+            --state.lastPressedRingTicks;
         }
         bool isTwoPlayer = gameLayer->m_level && gameLayer->m_level->m_twoPlayerMode;
         bool isDual = !isTwoPlayer && gameLayer->m_gameState.m_isDualMode && gameLayer->m_player2;
