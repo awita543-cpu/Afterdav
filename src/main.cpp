@@ -3215,7 +3215,7 @@ finally {
             ceiling = std::min(ceiling, std::max(frameMilliseconds * advantage.frameCap, advantage.floorCapMs));
         }
         double const stallReach = std::pow(std::clamp(static_cast<double>(g_advantageTicks - SEARCH_SCALE_START_TICKS) / static_cast<double>(CUSTOM_TICKS_MAX - SEARCH_SCALE_START_TICKS), 0.0, 1.0), 0.8);
-        ceiling = std::min(ceiling, std::clamp(frameMilliseconds * (0.5 + stallReach), 3.0, 25.0));
+        ceiling = std::min(ceiling, std::clamp(frameMilliseconds * (0.5 + 2.0 * stallReach), 3.0, 45.0));
         if (potatoMode()) {
             ceiling = std::min(ceiling, POTATO_CEILING_MS);
         }

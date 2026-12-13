@@ -1,3 +1,8 @@
+# 4.6.2
+
+- Performance: The longest search allowed with very high buffer values is back to 45 ms (it was lowered to 25 ms in 4.6.1). Long searches can find more saves again, with possible hitches.
+- Build: Version bumped to 4.6.2.
+
 # 4.6.1
 
 - FPS: With Particle Limit on, particle systems that are not drawn because of the limit now also update less often.
