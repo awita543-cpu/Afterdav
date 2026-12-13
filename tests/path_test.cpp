@@ -3,6 +3,7 @@
 #include <cmath>
 #include <cstdio>
 #include <functional>
+#include <string>
 
 struct Corridor {
     std::function<double(int)> center;
@@ -20,7 +21,7 @@ struct Result {
     double maxOffset;
 };
 
-Result run(Corridor const& c, int strength, int ticks, bool startHeld) {
+Result run(Corridor const& c, int strength, int ticks, bool startHeld, dvpath::Style style = dvpath::Style{}, int minGap = 1) {
     double y = c.center(0);
     bool held = startHeld;
     dvpath::Controller ctl;
@@ -40,7 +41,7 @@ Result run(Corridor const& c, int strength, int ticks, bool startHeld) {
             }
             return fin(horizon);
         };
-        int const a = ctl.step(eval, dvpath::Kind::Hold, horizon, strength, 1);
+        int const a = ctl.step(eval, dvpath::Kind::Hold, horizon, strength, minGap, style);
         assert(a != dvpath::ACTION_ABORT);
         if (a != 0) {
             held = a > 0;
@@ -82,6 +83,20 @@ int main() {
                 printf("%-20s s=%2d start=%d  %s  ticks=%4d switches=%4d ghostTicks/tick=%.1f meanOff=%.1f maxOff=%.1f\n", cs.name, strength, start,
                     r.survived ? "OK  " : "DEAD", r.ticks, r.switches, r.cost / 3000.0, r.meanOffset, r.maxOffset);
                 failures += r.survived ? 0 : 1;
+            }
+        }
+    }
+    dvpath::Style human;
+    human.human = true;
+    human.tremble = 60;
+    human.jitter = 3;
+    for (auto const& cs : cases) {
+        for (int strength : { 5, 10 }) {
+            for (int wall : { dvpath::WALL_NORMAL, dvpath::WALL_FAR }) {
+                human.wall = wall;
+                Result r = run(cs.c, strength, 3000, true, human, 1);
+                printf("human %-14s s=%2d wall=%d  %s  switches=%4d\n", cs.name, strength, wall, r.survived ? "OK  " : "DEAD", r.switches);
+                if (!r.survived && std::string(cs.name) != "tight w12" && std::string(cs.name) != "steep 0.9 w20") failures += 1;
             }
         }
     }

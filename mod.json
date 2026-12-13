@@ -794,6 +794,83 @@
       "description": "let path assist steer in swing",
       "default": false
     },
+    "path-human": {
+      "type": "bool",
+      "name": "human tremble",
+      "description": "makes path assist move like a person: small random delays before it turns and tiny shakes while the road is clear. it only does this when there is room, never close to a wall",
+      "default": false
+    },
+    "path-tremble": {
+      "type": "int",
+      "name": "tremble amount",
+      "description": "how often and how strong the human tremble is, in percent. 0 is almost none, 100 is a shaky hand",
+      "default": 35,
+      "min": 0,
+      "max": 100
+    },
+    "path-jitter": {
+      "type": "int",
+      "name": "reaction jitter",
+      "description": "random extra ticks of delay path assist may add before a turn when human tremble is on. it is cut short when the wall is near",
+      "default": 2,
+      "min": 0,
+      "max": 8
+    },
+    "path-wall": {
+      "type": "string",
+      "name": "wall distance",
+      "description": "how close path assist lets you get to the walls. close turns late and stays tight, far turns early and keeps more room",
+      "default": "normal",
+      "one-of": [
+        "close",
+        "normal",
+        "far"
+      ]
+    },
+    "path-safe": {
+      "type": "bool",
+      "name": "extra safe",
+      "description": "path assist looks 25 percent further ahead. costs a little more cpu",
+      "default": false
+    },
+    "path-quick-start": {
+      "type": "bool",
+      "name": "path quick start",
+      "description": "path assist takes over after 2 clicks instead of 3",
+      "default": true
+    },
+    "path-cps-wave": {
+      "type": "int",
+      "name": "path wave max cps",
+      "description": "the most clicks per second path assist may make in wave, from 5 to 150",
+      "default": 150,
+      "min": 5,
+      "max": 150
+    },
+    "path-cps-ship": {
+      "type": "int",
+      "name": "path ship max cps",
+      "description": "the most clicks per second path assist may make in ship, from 5 to 150",
+      "default": 60,
+      "min": 5,
+      "max": 150
+    },
+    "path-cps-ufo": {
+      "type": "int",
+      "name": "path ufo max cps",
+      "description": "the most clicks per second path assist may make in ufo, from 5 to 150",
+      "default": 40,
+      "min": 5,
+      "max": 150
+    },
+    "path-cps-swing": {
+      "type": "int",
+      "name": "path swing max cps",
+      "description": "the most clicks per second path assist may make in swing copter, from 5 to 150",
+      "default": 40,
+      "min": 5,
+      "max": 150
+    },
     "updates-title": {
       "type": "title",
       "name": "updates",

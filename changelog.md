@@ -1,14 +1,17 @@
 # 5.0.0
 
-- New: Path Assist. While you spam, the mod now simulates the road ahead with the same ghost physics the buffers use, and steers through curves and narrow corridors instead of only holding a line. It plans with real collisions, so it never teleports you or goes through objects.
-- Path Assist options (Geode settings, section "path assist"): Path Assist on/off (off by default), Assistance Strength from 1 to 10, and Game Modes: Wave and Ship (on by default), UFO and Swing (off by default).
-- Path Assist takes over with the same trigger as Spam Assist. Stop spamming and the control comes back to you. It does not work in platformer levels.
-- Path Assist keeps the current input while the path ahead is safe and only turns when a wall comes within the comfort distance of the chosen strength, so the movement stays smooth. In tight sections it turns towards the side that leaves more room.
-- Path Assist is fail-safe: if a simulation runs out of its 2 ms budget the current input is kept, and if planning keeps failing it hands control back and Spam Assist works as usual for a few seconds.
-- Spam Assist is unchanged. With Path Assist off, or in modes where it is off, Spam Assist behaves exactly as in 4.6.2. The ghost players are now created at level start when Path Assist is on, even with the stage off.
-- Panel: a "path assist" toggle was added at the end of the toggle list in the preferences, so it can be switched without opening the Geode settings. Strength and modes stay in the Geode settings. With the extra row on mobile, the row spacing of that list is slightly tighter.
-- Diagnostics: path-enabled and path-strength are included in the copied diagnostics.
-- Build: Version bumped to 5.0.0.
+- New: Path Assist tab in the panel, right below Versions. It has its own highlighted look so it stands out from the other tabs.
+- New: Path Assist reads the road ahead with the same ghost physics the buffers use and steers through curves and narrow corridors while you spam. It never moves you through objects.
+- New: Works in Wave, Ship, UFO and Swing Copter. Each mode has its own on/off switch and its own max CPS, from 5 to 150.
+- New: Human Tremble. Adds small random delays before a turn and tiny shakes while the road is clear, so the movement looks less robotic. It only acts when there is room and never close to a wall.
+- New: Tremble Amount (0 to 100%) and Reaction Jitter (0 to 8 ticks) tune how strong the human look is.
+- New: Look Ahead (1 to 10) sets how far Path Assist plans. Wall Distance (close, normal, far) sets how early it turns. Extra Safe looks 25% further ahead. Quick Start takes over after 2 clicks.
+- Improved: Ship and Swing Copter can now click much faster. The old limits (about 60 CPS in Ship and 40 CPS in UFO and Swing) are now the default max CPS and can be raised up to 150 per mode, so full Ship and Wave levels can be passed by spamming alone.
+- Improved: Path Assist takes over with the same trigger as Spam Assist and hands control back when you stop spamming. It does not work in platformer levels.
+- Improved: If a simulation runs out of its 2 ms budget the current input is kept, and if planning keeps failing it hands control back and Spam Assist works as usual for a few seconds.
+- Panel: Version name changed to AfterDav 5.0. The tab list is slightly tighter to fit the new tab. A path assist toggle is also in the preferences list.
+- Settings: New Geode settings in the path assist section: human tremble, tremble amount, reaction jitter, wall distance, extra safe, path quick start and max CPS for wave, ship, UFO and swing.
+- Build: Version is 5.0.0.
 
 # 4.6.2
 
