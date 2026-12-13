@@ -1,0 +1,174 @@
+# 5.0.0
+
+- New: Path Assist. While you spam, the mod now simulates the road ahead with the same ghost physics the buffers use, and steers through curves and narrow corridors instead of only holding a line. It plans with real collisions, so it never teleports you or goes through objects.
+- Path Assist options (Geode settings, section "path assist"): Path Assist on/off (off by default), Assistance Strength from 1 to 10, and Game Modes: Wave and Ship (on by default), UFO and Swing (off by default).
+- Path Assist takes over with the same trigger as Spam Assist. Stop spamming and the control comes back to you. It does not work in platformer levels.
+- Path Assist keeps the current input while the path ahead is safe and only turns when a wall comes within the comfort distance of the chosen strength, so the movement stays smooth. In tight sections it turns towards the side that leaves more room.
+- Path Assist is fail-safe: if a simulation runs out of its 2 ms budget the current input is kept, and if planning keeps failing it hands control back and Spam Assist works as usual for a few seconds.
+- Spam Assist is unchanged. With Path Assist off, or in modes where it is off, Spam Assist behaves exactly as in 4.6.2. The ghost players are now created at level start when Path Assist is on, even with the stage off.
+- Panel: a "path assist" toggle was added at the end of the toggle list in the preferences, so it can be switched without opening the Geode settings. Strength and modes stay in the Geode settings. With the extra row on mobile, the row spacing of that list is slightly tighter.
+- Diagnostics: path-enabled and path-strength are included in the copied diagnostics.
+- Build: Version bumped to 5.0.0.
+
+# 4.6.2
+
+- Performance: The longest search allowed with very high buffer values is back to 45 ms (it was lowered to 25 ms in 4.6.1). Long searches can find more saves again, with possible hitches.
+- Build: Version bumped to 4.6.2.
+
+# 4.6.1
+
+- FPS: With Particle Limit on, particle systems that are not drawn because of the limit now also update less often.
+- Fix: When the orb buffer ran out of time before finding any usable click, it restarted from the first delay on every tick. It now continues where it stopped, using half the time budget.
+- Performance: The longest search allowed with very high buffer values went from 45 ms to 25 ms, to reduce hitches. On slow devices very long searches may find fewer saves.
+- Fix: The tick counter is now reset when a level starts.
+- PC: At high FPS limits the search time was cut to about 3 ms. It is now based on at least a 60 FPS frame, so the Input Buffer and Orb Buffer time out less often.
+- Performance: While the orb buffer is still looking for a usable click, its searches are now limited within a single frame.
+- FPS: With particle density or offscreen freeze on and more than 2048 particle systems, the cleanup now runs once per frame at most and no longer resets systems that are still in use.
+- PC: With performance protection on, a high FPS limit no longer counts normal 60 FPS frames as lag and lowers the search time.
+- Build: Version bumped to 4.6.1.
+
+# 4.6.0
+
+- Fix: With the orb buffer, a click made while already touching an orb is now processed in the same frame instead of waiting for the next tick.
+- Fix: With Click Between Frames, partial steps are no longer counted as full ticks, so waiting clicks are not delivered too early.
+- Performance: The level is no longer scanned object by object on every ufo or swing click to find the orbs ahead. The orb list is built once and reused.
+- Performance: The extra prediction after a speed change now has a total time limit, which removes a source of stutters.
+- Change: Orbs and pads play one click effect per touch.
+- Build: Version bumped to 4.6.0.
+
+# 4.5.7
+
+- Fix: Android crash when opening the game ("Geode crashed" right at launch). The Android builds were compiled against the newest Geode bindings, which no longer matched the Geode 6.1.0 installed on phones, so the game crashed while the mod was loading, before the menu. Android32 and Android64 are now built against the bindings of Geode 6.1.0.
+- Build: Version bumped to 4.5.7.
+
+# 4.5.6
+
+- Fix: Orb buffer anti double click. After the buffer pressed an orb, a second click while the icon was still on that same orb was buffered again and fired a second press (double click), which broke fast orb sections like Nullscapes. The orb already used is now remembered for a short time and a click on it goes on as a normal click, so it can still look for the next orb.
+- Fix: Less lag when touching orbs, mostly dash orbs that sometimes did not answer. The search that runs on every tick the icon touches an orb had up to 4x the normal time budget, which dropped frames. The extra budget is now smaller, and dash orbs use the normal budget. The search itself, the delays it checks and how far it looks ahead are the same, so the help is not changed.
+- Build: Version bumped to 4.5.6.
+
+# 4.5.4
+
+- Fix: The first click of a level (Amethyst for example) no longer fails. The buffer players used to be created on the first click, which took so long that the search had no time left and the click went out raw. They are now created on the first tick of the level, before you click, and the search clock starts after they exist.
+- Fix: With the orb buffer, if the search runs out of time on the tick you touch an orb, the click now waits one more tick instead of pressing on the hitbox corner, which caused deaths on frame perfect orbs, mostly with physics bypass at high tps.
+- Fix: Dash orbs no longer cause a huge lag spike, a teleport and a death. While the icon is dashing, the orb buffer does not search, does not re-press and does not arm any more. Before, it kept searching on every tick of the dash and pressed again in the middle of it.
+- Fix: Speed portals are now handled once each in the prediction, like in the real game. Before, a portal the icon was still overlapping was applied again on every tick, which overwrote the speed of the next portal when two speed changes are close or at the same spot, like before the first click of Amethyst. Portals the icon is already inside when the prediction starts are treated as already used.
+- Fix: After a speed change the assist now also retries the prediction shifted up to 2 ticks either way when the speed changed in the last moments, even if the prediction did not see the portal itself. This covers a speed change that happens at the same tick as the click.
+- Build: Version bumped to 4.5.4.
+
+# 4.5.3
+
+- Fix: The input buffer, spam buffer and orb buffer now work with fps bypass, physics bypass and speedhack. The tick length is now learned after 2 steady steps instead of 6, so a speed or fps change no longer leaves the assist working with the old timing.
+- Fix: The click position inside the tick is now rescaled to the current tick length. Before, it kept the distance measured at the old tick length, which made the icon die by about one pixel on the hitbox, mostly on frame perfects, only when fps bypass, physics bypass or speedhack was on.
+- Fix: Spam assist now clicks at the cps you set also when the tick length changes. It used a fixed 240 ticks per second, so with physics bypass or speedhack it spammed too slow or too fast and the cube or other icons could skip the clicks.
+- Fix: Orb buffer windows, practice mode included, now follow the real tick length. With speedhack the window was too long, so a click near an orb in practice mode could trigger the orb by accident.
+- Build: Version bumped to 4.5.3.
+
+# 4.5.2
+
+- Fix: With the orb buffer on, the white circle of an orb no longer opens 5 or 6 times in a row when you get close. The orb and pad animations now play at most twice per touch (the touch circle and the activation), like with the buffer off.
+- Build: Version bumped to 4.5.2.
+
+# 4.5.1
+
+- Fix: The second click of a fast double tap now gets its own prediction. Before, a click that arrived while the first one was still waiting just copied the first click's delay, so the second one got no help (for example the second click in Silent Clubstep). The prediction now replays the waiting click and looks for the best delay for the new one.
+- Fix: With the orb buffer on, orbs and pads no longer play their click animation many times for one click. Each one plays it once per click, which also removes the extra drawing work that caused lag. Works for every orb and pad.
+- Build: Version bumped to 4.5.1.
+
+# 4.5.0
+
+- Fix: The assist now works when the speed changes right before a jump. The click position inside the tick was measured at the old speed after a speed portal, so it was off by up to half a tick. It is now rescaled to the current speed.
+- Fix: If the prediction crosses a speed portal and finds no save, it retries with the prediction shifted half and one tick either way, so a frame perfect jump after a speed change is still saved. The log says "speed change: saved with a ... tick offset" when this helps.
+- Build: Version bumped to 4.5.0.
+
+# 4.4.9
+
+- Fix: The assist no longer switches itself off in the wave. Every press and every release counts as an input, so two quick taps in an open wave already looked like spam and the assist was skipped. The wave now needs a much longer streak of very fast inputs before the assist steps aside.
+- Change: With explain on, the log now says when the assist was skipped because of a spam streak.
+- Build: Version bumped to 4.4.9.
+
+# 4.4.8
+
+- Fix: Sometimes the orb played its animation but did nothing. When you had already let go of the button, the buffered click was released 2 ticks after pressing, much shorter than the hold the prediction used, so the orb effect got cut. The release now comes after the same hold time the prediction used.
+- Fix: If the button was still down when the buffered click was sent, it is released first so the orb always gets a fresh press.
+- Build: Version bumped to 4.4.8.
+
+# 4.4.7
+
+- Performance: Fixed the lag spikes when clicking an orb. While waiting at the orb, the buffer used to search every delay again on every tick. It now remembers the delay it is waiting for and only re-checks that one, so it does far less work per tick. The orb behavior is exactly the same.
+- Build: Version bumped to 4.4.7.
+
+# 4.4.6
+
+- Change: The orb buffer help now grows a lot with the value. At 380 it checks up to 120 delays (was 30), looks further ahead and gets up to 4x more search time on every tick. Lower values stay light and cheap, and the help follows the slider tick by tick.
+- Build: Version bumped to 4.4.6.
+
+# 4.4.5
+
+- Fix: Cube, ball and other icons no longer ignore your click near an orb. 4.4.4 could keep a click waiting for an orb that was far away. The extra "orb ahead" check now only applies to ufo and swing, and only for orbs close ahead.
+- Fix: When the icon touches the orb, the buffer now looks for the first tick where the click uses the orb and survives, instead of pressing on the very first touch (the hitbox corner).
+- Build: Version bumped to 4.4.5.
+
+# 4.4.4
+
+- Fix: The orb buffer now works in ufo, ball, swing and the other modes. Before, it simulated your icon without any click, so the icon fell or died before reaching the orb and the buffer never armed. It now also looks at the real orbs ahead of the icon inside your buffer window.
+- Fix: Fast clicking (spam) no longer skips the orb buffer.
+- Fix: A click that was waiting in the queue no longer blocks the orb buffer.
+- Build: Version bumped to 4.4.4.
+
+# 4.4.3
+
+- Fix: Clicking inside the orb hitbox now goes through the orb buffer.
+- Fix: A click close to an orb no longer stays waiting for one specific orb that the icon will not touch again. It is pressed on the next orb touched.
+- Fix: Releasing while a click is waiting no longer leaves the button stuck held.
+- Build: Version bumped to 4.4.3.
+
+# 4.4.2
+
+- Fix: An early orb click now works at any distance inside your buffer value, not only near the maximum.
+- Change: The click is kept waiting and is pressed when your icon really touches the orb, instead of after a number of ticks calculated in advance.
+- Change: While touching the orb it waits for a tick where you survive before pressing.
+- Build: Version bumped to 4.4.2.
+
+# 4.4.1
+
+- Fix: A new click right after a delayed orb click is now searched again instead of just copying the previous delay.
+- Fix: Early orb clicks keep waiting up to 120 ticks while the player can still reach the orb, at any buffer value.
+- Change: When possible the orb click lands one tick later than the first safe tick, for more margin.
+- Change: The orb search has more time before giving up.
+- Build: Version bumped to 4.4.1.
+
+# 4.4.0
+
+- New: Official release of the orb buffer (no more bug warning popup).
+- Fix: At high values the orb buffer ran out of search time before reaching a safe tick. Each tick now gets its own time, with a total cap to limit lag.
+- Change: Early orb clicks now wait tick by tick until they find one that hits the orb without dying.
+- Change: Strength grows with the value: soft from 1 to 50 ticks, up to 48 extra ticks of waiting and 12 orbs checked at 380.
+- Change: The orb buffer bar now uses the same color as every other bar, with no highlight.
+- Build: Version bumped to 4.4.0.
+
+# 4.3.9
+
+- Fix: The dark card with the colored border no longer gets stuck at another size or position behind the panel. It now follows the panel on every frame, on phones and PC.
+- Fix: Changing the panel scale while the panel is still animating now applies the new size correctly.
+- Fix: The panel now adapts when the window or screen safe area changes (long phones, wide monitors, resized windows).
+- Build: Version bumped to 4.3.9.
+
+# 4.3.8
+
+- Fix: Android now loads on any game version reported by the device (mod.json `gd.android` is `*`). Geode 6 is still required, so GD 2.2081 / Geode 5 users keep using `after.dav-2.2081.geode`. This fixes the "game version not supported" message that some GD 2.2091 Android users saw.
+- Change: The PC interface is now much bigger. It fills almost the whole window (95%) and is centered, so it looks like a desktop app instead of a phone card. Text and buttons scale with it.
+- Fix: Panel scale now keeps growing above 60%. 100% is about 83% of the window and 120% (the maximum) fills it, so the panel can be as big as the screen.
+- Fix: The dark card behind the PC panel now resizes together with the panel instead of staying at the old size.
+- Change: The blurred background refreshes 30 times per second (it was 6-8), so it no longer looks laggy.
+- Build: Version bumped to 4.3.8.
+
+# 4.3.7
+
+- Fix: The PC interface is now a floating card on the left, with margins, rounded corners and a soft shadow, instead of a full height slab. The panel is scaled evenly to fit, so buttons and text are never stretched.
+- Fix: The background blur was drawn zoomed in on the right half of the screen. It now covers the whole screen at the right size.
+- Fix: The mouse wheel now scrolls the help popup (the question mark) and any other popup with a scroll list. The panel no longer takes the wheel while a popup is open.
+- Change: The PC card uses up to 56% of the screen width so the text is easier to read.
+- Change: The help text now lists the 14 Boost modules.
+- Build: Version bumped to 4.3.7.
+
