@@ -1,0 +1,144 @@
+diff -ruN -x resources -x .git a/changelog.md b/changelog.md
+--- a/changelog.md	2026-12-13 06:34:38.937153348 +0000
++++ b/changelog.md	2026-12-13 06:34:50.992308145 +0000
+@@ -1,3 +1,11 @@
++# 4.5.3
++
++- Fix: The input buffer, spam buffer and orb buffer now work with fps bypass, physics bypass and speedhack. The tick length is now learned after 2 steady steps instead of 6, so a speed or fps change no longer leaves the assist working with the old timing.
++- Fix: The click position inside the tick is now rescaled to the current tick length. Before, it kept the distance measured at the old tick length, which made the icon die by about one pixel on the hitbox, mostly on frame perfects, only when fps bypass, physics bypass or speedhack was on.
++- Fix: Spam assist now clicks at the cps you set also when the tick length changes. It used a fixed 240 ticks per second, so with physics bypass or speedhack it spammed too slow or too fast and the cube or other icons could skip the clicks.
++- Fix: Orb buffer windows, practice mode included, now follow the real tick length. With speedhack the window was too long, so a click near an orb in practice mode could trigger the orb by accident.
++- Build: Version bumped to 4.5.3.
++
+ # 4.5.2
+ 
+ - Fix: With the orb buffer on, the white circle of an orb no longer opens 5 or 6 times in a row when you get close. The orb and pad animations now play at most twice per touch (the touch circle and the activation), like with the buffer off.
+diff -ruN -x resources -x .git a/mod.json b/mod.json
+--- a/mod.json	2026-12-13 06:34:38.931359753 +0000
++++ b/mod.json	2026-12-13 06:34:50.995884923 +0000
+@@ -8,7 +8,7 @@
+   },
+   "id": "after.dav",
+   "name": "DavMod",
+-  "version": "4.5.2",
++  "version": "4.5.3",
+   "developer": "DavStudio",
+   "description": "a predictive input assist with spam assist, a clean control panel in english and spanish, built in help and optional interface sounds.",
+   "tags": [
+diff -ruN -x resources -x .git a/src/main.cpp b/src/main.cpp
+--- a/src/main.cpp	2026-12-13 06:34:38.930912222 +0000
++++ b/src/main.cpp	2026-12-13 06:34:42.746069111 +0000
+@@ -603,6 +603,7 @@
+         bool isInRealUpdate = false;
+         float tickStartPositionX = 0.f;
+         float tickDeltaX = 0.f;
++        float tickDeltaDt = 0.f;
+         // 4.5.0: speed the last measured tickDeltaX was travelled at, and the speed the tick in progress started with,
+         // so a speed portal does not leave the mid tick click fraction measured against the old speed.
+         float tickDeltaSpeed = 0.f;
+@@ -3399,7 +3400,7 @@
+         double const up = player->m_isUpsideDown ? -1.0 : 1.0;
+         double const x = player->getPositionX();
+         double const y = player->getPositionY();
+-        double const period = dvspam::TICKS_PER_SECOND / g_spamCps;
++        double const period = dvspam::ticksPerSecond / g_spamCps;
+         if (int tilt = spamTiltOf(mode)) {
+             g_spamSlope.observe(x, y);
+             g_spamPulse.syncHeld(g_spamDown, tick);
+@@ -16654,6 +16655,9 @@
+         if (state.tickDeltaSpeed > 0.01f && state.tickStartSpeed > 0.01f) {
+             tickTravelX *= std::clamp(state.tickStartSpeed / state.tickDeltaSpeed, 0.25f, 4.f);
+         }
++        if (state.tickDeltaDt > 0.0001f && state.tickLengthSeconds > 0.0001f) {
++            tickTravelX *= std::clamp(state.tickLengthSeconds / state.tickDeltaDt, 0.125f, 8.f);
++        }
+         if (state.clickBetweenFramesSync && state.isInRealUpdate && player1 && std::abs(tickTravelX) > 0.01f) {
+             midTickFraction = std::clamp((player1->getPosition().x - state.tickStartPositionX) / tickTravelX, 0.f, 0.999f);
+         }
+@@ -18312,21 +18316,26 @@
+             if (fullStep && std::abs(deltaX) > 0.01f) {
+                 state.tickDeltaX = deltaX;
+                 state.tickDeltaSpeed = state.tickStartSpeed;
++                state.tickDeltaDt = deltaTime;
+             }
+             if (deltaTime > 0.f) {
+                 static float candidate = 0.f;
+                 static int streak = 0;
+-                if (average > 0.f && std::abs(deltaTime - average) < average * 0.3f) {
+-                    state.tickLengthSeconds = average * 0.9f + deltaTime * 0.1f;
++                if (!(average > 0.f)) {
++                    state.tickLengthSeconds = deltaTime;
+                     streak = 0;
+                 }
+-                else if (!(average > 0.f)) {
+-                    state.tickLengthSeconds = deltaTime;
++                else if (std::abs(deltaTime - average) < average * 0.03f) {
++                    state.tickLengthSeconds = average * 0.9f + deltaTime * 0.1f;
+                     streak = 0;
+                 }
+-                else if (candidate > 0.f && std::abs(deltaTime - candidate) < candidate * 0.1f) {
+-                    if (++streak >= 6) {
++                else if (candidate > 0.f && std::abs(deltaTime - candidate) < candidate * 0.05f) {
++                    if (++streak >= 2) {
+                         state.tickLengthSeconds = deltaTime;
++                        if (state.tickDeltaDt > 0.0001f) {
++                            state.tickDeltaX *= std::clamp(deltaTime / state.tickDeltaDt, 0.125f, 8.f);
++                            state.tickDeltaDt = deltaTime;
++                        }
+                         streak = 0;
+                     }
+                 }
+@@ -18334,6 +18343,7 @@
+                     candidate = deltaTime;
+                     streak = 1;
+                 }
++                dvspam::ticksPerSecond = dvspam::TICKS_PER_SECOND * static_cast<double>(stepScale());
+             }
+         }
+         if (gameLayer && !isGhost(this)) {
+diff -ruN -x resources -x .git a/src/spam/spam.hpp b/src/spam/spam.hpp
+--- a/src/spam/spam.hpp	2026-12-13 06:34:38.930616664 +0000
++++ b/src/spam/spam.hpp	2026-12-13 06:34:38.973109190 +0000
+@@ -7,6 +7,7 @@
+ namespace dvspam {
+ 
+ constexpr double TICKS_PER_SECOND = 240.0;
++inline double ticksPerSecond = TICKS_PER_SECOND;
+ 
+ struct Meter {
+     static constexpr int CAP = 8;
+@@ -83,7 +84,7 @@
+     }
+ 
+     int step(unsigned tick, double cps, double holdFraction) {
+-        double const period = TICKS_PER_SECOND / std::clamp(cps, 1.0, 150.0);
++        double const period = ticksPerSecond / std::clamp(cps, 1.0, 150.0);
+         if (held && tick >= releaseAt) {
+             held = false;
+             return -1;
+diff -ruN -x resources -x .git a/src/spam.hpp b/src/spam.hpp
+--- a/src/spam.hpp	2026-12-13 06:34:38.930749916 +0000
++++ b/src/spam.hpp	2026-12-13 06:34:38.974802705 +0000
+@@ -7,6 +7,7 @@
+ namespace dvspam {
+ 
+ constexpr double TICKS_PER_SECOND = 240.0;
++inline double ticksPerSecond = TICKS_PER_SECOND;
+ 
+ struct Meter {
+     static constexpr int CAP = 8;
+@@ -83,7 +84,7 @@
+     }
+ 
+     int step(unsigned tick, double cps, double holdFraction) {
+-        double const period = TICKS_PER_SECOND / std::clamp(cps, 1.0, 150.0);
++        double const period = ticksPerSecond / std::clamp(cps, 1.0, 150.0);
+         if (held && tick >= releaseAt) {
+             held = false;
+             return -1;
+diff -ruN -x resources -x .git a/version.txt b/version.txt
+--- a/version.txt	2026-12-13 06:34:38.931303105 +0000
++++ b/version.txt	2026-12-13 06:34:50.993736955 +0000
+@@ -1 +1 @@
+-4.5.2
++4.5.3
