@@ -151,7 +151,7 @@ class $modify(LiftParticleSystem, CCParticleSystem) {
         auto* fields = m_fields.self();
         bool const switching = afterdav::lift::switching() && afterdav::lift::inLevel();
         bool const eased = afterdav::lift::particlesOn() && afterdav::lift::pressure() && afterdav::lift::inLevel();
-        bool const hidden = afterdav::lift::inLevel() && afterdav::simple::culled(this);
+        bool const hidden = afterdav::lift::inLevel() && (afterdav::simple::culled(this) || afterdav::turbo::budgetHidden(this));
         if (!switching && !eased && !hidden) {
             if (fields->carry > 0.f) {
                 delta += fields->carry;

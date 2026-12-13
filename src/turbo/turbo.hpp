@@ -25,6 +25,7 @@ void setBudgetLimit(int limit);
 int budgetDrawn();
 int budgetSkipped();
 bool skipParticle(cocos2d::CCParticleSystem* system);
+bool budgetHidden(cocos2d::CCParticleSystem const* system);
 
 bool liteOn();
 void setLite(bool enabled);

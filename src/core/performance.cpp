@@ -46,6 +46,7 @@ void sampleFrameGuard(int currentTickWindow) {
     if (!(interval > 1.0 && interval < 100.0)) {
         interval = 16.6;
     }
+    interval = std::max(interval, 1000.0 / 60.0);
     double const frameMilliseconds = cocosDirector->getDeltaTime() * 1000.0;
     if (!(frameMilliseconds > 0.0) || frameMilliseconds > 1000.0) {
         return;

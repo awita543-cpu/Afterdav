@@ -1,3 +1,15 @@
+# 4.6.1
+
+- FPS: With Particle Limit on, particle systems that are not drawn because of the limit now also update less often.
+- Fix: When the orb buffer ran out of time before finding any usable click, it restarted from the first delay on every tick. It now continues where it stopped, using half the time budget.
+- Performance: The longest search allowed with very high buffer values went from 45 ms to 25 ms, to reduce hitches. On slow devices very long searches may find fewer saves.
+- Fix: The tick counter is now reset when a level starts.
+- PC: At high FPS limits the search time was cut to about 3 ms. It is now based on at least a 60 FPS frame, so the Input Buffer and Orb Buffer time out less often.
+- Performance: While the orb buffer is still looking for a usable click, its searches are now limited within a single frame.
+- FPS: With particle density or offscreen freeze on and more than 2048 particle systems, the cleanup now runs once per frame at most and no longer resets systems that are still in use.
+- PC: With performance protection on, a high FPS limit no longer counts normal 60 FPS frames as lag and lowers the search time.
+- Build: Version bumped to 4.6.1.
+
 # 4.6.0
 
 - Fix: With the orb buffer, a click made while already touching an orb is now processed in the same frame instead of waiting for the next tick.

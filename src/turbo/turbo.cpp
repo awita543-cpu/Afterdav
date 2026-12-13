@@ -52,10 +52,12 @@ constexpr unsigned LITE_EXIT_FRAMES = 600;
 constexpr uint32_t VERDICT_INTERVAL = 48;
 constexpr uint32_t VERDICT_MAX_AGE = 1500;
 constexpr size_t VERDICT_LIMIT = 2048;
+constexpr uint32_t HIDDEN_HOLD_MS = 120;
 
 struct Seen {
     uint32_t frame = 0;
     bool offscreen = false;
+    uint32_t hiddenAt = 0;
 };
 
 struct State {
@@ -327,14 +329,25 @@ bool skipParticle(CCParticleSystem* system) {
         entry.offscreen = simple::offscreen(system, extra);
     }
     if (entry.offscreen) {
+        entry.hiddenAt = simple::stamp();
         return true;
     }
     if (g.drawn >= static_cast<unsigned>(g.limit)) {
         ++g.skipped;
+        entry.hiddenAt = simple::stamp();
         return true;
     }
+    entry.hiddenAt = 0;
     ++g.drawn;
     return false;
+}
+
+bool budgetHidden(CCParticleSystem const* system) {
+    if (!g.budget) {
+        return false;
+    }
+    auto const found = g.seen.find(system);
+    return found != g.seen.end() && found->second.hiddenAt != 0 && simple::stamp() - found->second.hiddenAt < HIDDEN_HOLD_MS;
 }
 
 bool liteOn() {

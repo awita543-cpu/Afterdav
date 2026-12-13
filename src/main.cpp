@@ -254,6 +254,10 @@ namespace {
     int g_orbWaitDelay = -1;
     bool g_orbWaitSurvive = false;
     int g_orbWaitResult = -1;
+    int g_orbScanFrom = 0;
+    unsigned g_orbSearchFrame = 0;
+    double g_orbSearchFrameMs = 0.0;
+    constexpr double BUDGET_REFERENCE_FRAME_MS = 1000.0 / 60.0;
 
     void rearmAssist();
     bool ensureGhosts(PlayLayer* gameLayer);
@@ -541,6 +545,7 @@ namespace {
         int inputShiftTicks = 0;
 
         float tickLengthSeconds = TICK_DURATION;
+        float tickProgress = 0.f;
         int ticksSinceInput = 999;
         int rapidInputTicks = 0;
 
@@ -3132,6 +3137,7 @@ finally {
 
     void resetPending() {
         g_orbWaitDelay = -1;
+        g_orbScanFrom = 0;
         state.queuedInputs.clear();
         state.orbArmed = false;
         state.orbArmedInside = false;
@@ -3202,13 +3208,14 @@ finally {
         if (!(frameMilliseconds > 1.0 && frameMilliseconds < 100.0)) {
             frameMilliseconds = 16.6;
         }
+        frameMilliseconds = std::max(frameMilliseconds, BUDGET_REFERENCE_FRAME_MS);
         auto const& advantage = advantageAt(g_advantageTicks);
         double ceiling = std::clamp(frameMilliseconds * 0.4, 3.0, 7.0) * advantage.budgetScale;
         if (g_advantageTicks > SEARCH_SCALE_START_TICKS) {
             ceiling = std::min(ceiling, std::max(frameMilliseconds * advantage.frameCap, advantage.floorCapMs));
         }
         double const stallReach = std::pow(std::clamp(static_cast<double>(g_advantageTicks - SEARCH_SCALE_START_TICKS) / static_cast<double>(CUSTOM_TICKS_MAX - SEARCH_SCALE_START_TICKS), 0.0, 1.0), 0.8);
-        ceiling = std::min(ceiling, std::clamp(frameMilliseconds * (0.5 + 2.0 * stallReach), 3.0, 45.0));
+        ceiling = std::min(ceiling, std::clamp(frameMilliseconds * (0.5 + stallReach), 3.0, 25.0));
         if (potatoMode()) {
             ceiling = std::min(ceiling, POTATO_CEILING_MS);
         }
@@ -3221,6 +3228,7 @@ finally {
         if (auto* cocosDirector = CCDirector::get()) {
             double frameInterval = afterdav::unlock::frameInterval(cocosDirector) * 1000.0;
             double frameDuration = cocosDirector->getDeltaTime() * 1000.0;
+            frameInterval = frameInterval > 0.0 ? std::max(frameInterval, BUDGET_REFERENCE_FRAME_MS) : frameInterval;
             if (frameInterval > 0.0 && frameDuration > frameInterval * 1.5 && advantageDisplayTicks() <= SEARCH_SCALE_START_TICKS) {
                 budgetMilliseconds = std::min(budgetMilliseconds, 3.0);
             }
@@ -15909,7 +15917,17 @@ finally {
             return;
         }
         bool pressNow = true;
-        if (touching && ensureGhosts(gameLayer)) {
+        auto* frameDirector = CCDirector::get();
+        unsigned const searchFrame = frameDirector ? static_cast<unsigned>(frameDirector->getTotalFrames()) : 0u;
+        if (searchFrame != g_orbSearchFrame) {
+            g_orbSearchFrame = searchFrame;
+            g_orbSearchFrameMs = 0.0;
+        }
+        if (touching && g_orbScanFrom > 0 && g_orbSearchFrameMs > BUDGET_REFERENCE_FRAME_MS * 0.5) {
+            --g_orbScanFrom;
+            pressNow = false;
+        }
+        else if (touching && ensureGhosts(gameLayer)) {
             // 4.4.5: the help scales with the buffer value. Low value = short, cheap search. At 380 it checks
             // about 6x more delays, looks further ahead and gets a much bigger time budget on every tick.
             double const strength = std::clamp(static_cast<double>(state.orbBufferTicks) / static_cast<double>(ORB_BUFFER_MAX), 0.0, 1.0);
@@ -15959,7 +15977,13 @@ finally {
                     searchStartTime = std::chrono::steady_clock::now();
                 }
             }
-            for (int delay = 0; !verifiedWait && delay <= scanTicks; ++delay) {
+            bool const resumingScan = g_orbScanFrom > 0;
+            if (resumingScan) {
+                state.budgetMilliseconds *= 0.5;
+            }
+            int lastDelay = 0;
+            for (int delay = std::min(g_orbScanFrom, scanTicks); !verifiedWait && delay <= scanTicks; ++delay) {
+                lastDelay = delay;
                 int const result = simulate(gameLayer, player1, player2, isDual, delay, true, horizonTicks, releaseAfterTicks, horizonTicks, &simulationEnd);
                 if (g_simulationTimedOut) {
                     searchTimedOut = true;
@@ -15979,6 +16003,7 @@ finally {
                     break;
                 }
             }
+            g_orbScanFrom = !verifiedWait && searchTimedOut && surviveDelay < 0 && bestResult < 0 ? std::max(0, lastDelay - 1) : 0;
             if (!verifiedWait) {
                 if (surviveDelay >= 0) {
                     pressNow = surviveDelay == 0;
@@ -15994,6 +16019,7 @@ finally {
                 g_orbWaitSurvive = surviveDelay >= 0;
                 g_orbWaitResult = bestResult;
             }
+            g_orbSearchFrameMs += clickMs();
             state.orbClickEnabled = state.assumeOrbHits;
             g_simulationTimedOut = false;
         }
@@ -17138,6 +17164,7 @@ finally {
     }
 
     void rearmAssist() {
+        state.tickProgress = 0.f;
         state.isSimulating = false;
         state.isInjecting = false;
         state.retapTick = -1;
@@ -17763,6 +17790,7 @@ class $modify(BufPlayLayer, PlayLayer) {
     bool init(GJGameLevel* gameLevel, bool useReplay, bool dontCreateObjects) {
         dropGhosts();
         clearOrbCache();
+        state.tickProgress = 0.f;
         if (!PlayLayer::init(gameLevel, useReplay, dontCreateObjects)) {
             return false;
         }
@@ -17770,6 +17798,7 @@ class $modify(BufPlayLayer, PlayLayer) {
     bool init(GJGameLevel* gameLevel, bool dontCreateObjects) {
         dropGhosts();
         clearOrbCache();
+        state.tickProgress = 0.f;
         if (!PlayLayer::init(gameLevel, dontCreateObjects)) {
             return false;
         }
@@ -18373,11 +18402,10 @@ class $modify(BufPlayerObject, PlayerObject) {
         auto* gameLayer = GameManager::get()->m_playLayer;
         bool startsTick = false;
         if (gameLayer && this == gameLayer->m_player1 && !gameLayer->m_isPaused) {
-            static float tickProgress = 0.f;
-            startsTick = tickProgress <= 0.f;
-            tickProgress += deltaTime;
-            if (!(state.tickLengthSeconds > 0.f) || tickProgress >= state.tickLengthSeconds * 0.95f) {
-                tickProgress = 0.f;
+            startsTick = state.tickProgress <= 0.f;
+            state.tickProgress += deltaTime;
+            if (!(state.tickLengthSeconds > 0.f) || state.tickProgress >= state.tickLengthSeconds * 0.95f) {
+                state.tickProgress = 0.f;
             }
         }
         if (startsTick) {

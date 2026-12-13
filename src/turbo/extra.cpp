@@ -49,6 +49,7 @@ struct State {
     int cleanDelay = 4;
 
     uint32_t frame = 1;
+    uint32_t prunedFrame = 0;
     unsigned thinSeen = 0;
     unsigned freezeSeen = 0;
     unsigned shownThin = 0;
@@ -104,9 +105,10 @@ void writeInt(char const* key, int value, int low, int high) {
 }
 
 void prune() {
-    if (g.entries.size() <= ENTRY_LIMIT) {
+    if (g.entries.size() <= ENTRY_LIMIT || g.prunedFrame == g.frame) {
         return;
     }
+    g.prunedFrame = g.frame;
     for (auto it = g.entries.begin(); it != g.entries.end();) {
         if (g.frame - it->second.last > PRUNE_AGE) {
             it = g.entries.erase(it);
@@ -114,10 +116,6 @@ void prune() {
         else {
             ++it;
         }
-    }
-    if (g.entries.size() > ENTRY_LIMIT) {
-        g.entries.clear();
-        g.frozenLive = 0;
     }
 }
 
