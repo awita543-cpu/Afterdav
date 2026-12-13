@@ -249,6 +249,7 @@ namespace {
     }
 
     int g_advantageTicks = 0;
+    double g_budgetBoost = 1.0;
     // 4.4.7: remembers the delay the orb buffer is waiting for, so the next tick only has to re-check that one
     // delay instead of searching all of them again (that search was the lag when clicking an orb).
     int g_orbWaitDelay = -1;
@@ -3211,6 +3212,9 @@ finally {
         ceiling = std::min(ceiling, std::clamp(frameMilliseconds * (0.5 + 2.0 * stallReach), 3.0, 45.0));
         if (potatoMode()) {
             ceiling = std::min(ceiling, POTATO_CEILING_MS);
+        }
+        if (g_budgetBoost > 1.0) {
+            ceiling = std::max(ceiling, std::min(ceiling * g_budgetBoost, 16.0));
         }
         return ceiling;
     }
@@ -16660,6 +16664,12 @@ finally {
     }
 
     bool interceptImpl(GJBaseGameLayer* baseGameLayer, bool isDown, bool isFirstPlayer) {
+        struct BudgetBoostReset {
+            ~BudgetBoostReset() {
+                g_budgetBoost = 1.0;
+            }
+        } budgetBoostResetState;
+        g_budgetBoost = 1.0;
         if (inEditor()) {
             state.hasAppliedInput = isDown;
             return false;
@@ -16971,12 +16981,24 @@ finally {
         bool isShipInput = hasShip && !hasWave;
 
         state.hasBaseTouchedDown = false;
-        int baseDelay = isCubeStyleWave ? waveScore(playLayer, player1, player2, isDual, 0, isDown, horizonTicks, horizonTicks, &simulationEnd)
+        auto computeBase = [&]() -> int {
+            return isCubeStyleWave ? waveScore(playLayer, player1, player2, isDual, 0, isDown, horizonTicks, horizonTicks, &simulationEnd)
                  : isRobotPress    ? robotScore(playLayer, player1, player2, isDual, 0, horizonTicks, horizonTicks, &simulationEnd)
                  : isSpiderPress   ? spiderScore(playLayer, player1, player2, isDual, 0, horizonTicks, releaseAfterTicks, horizonTicks, &simulationEnd)
                  : isUfoPress      ? ufoScore(playLayer, player1, player2, isDual, 0, horizonTicks, releaseAfterTicks, horizonTicks, &simulationEnd)
                  : isShipInput     ? shipScore(playLayer, player1, player2, isDual, 0, isDown, horizonTicks, horizonTicks, &simulationEnd)
                                  : simulateOrbs(playLayer, player1, player2, isDual, 0, isDown, horizonTicks, releaseAfterTicks, horizonTicks, &simulationEnd);
+        };
+        int baseDelay = computeBase();
+
+        if (g_simulationTimedOut && !potatoMode()) {
+            g_budgetBoost = 2.0;
+            state.budgetMilliseconds = std::min(state.budgetMilliseconds * 2.0, budgetCeiling());
+            g_simulationTimedOut = false;
+            searchStartTime = std::chrono::steady_clock::now();
+            state.hasBaseTouchedDown = false;
+            baseDelay = computeBase();
+        }
 
         std::string tickTagText = midTickFraction > 0.f ? fmt::format(" @{:.2f}", midTickFraction) : std::string();
         if (g_simulationTimedOut) {
@@ -17005,7 +17027,8 @@ finally {
                 g_frontBiasPick = false;
             }
         } frontBiasResetState;
-        savedTick = isCubeStyleWave ? searchWave(playLayer, player1, player2, isDual, isDown, horizonTicks, maxDelayTicks, baseDelay, &landingTick)
+        auto runSearch = [&]() -> int {
+            return isCubeStyleWave ? searchWave(playLayer, player1, player2, isDual, isDown, horizonTicks, maxDelayTicks, baseDelay, &landingTick)
               : isRobotPress    ? searchTwoPass(horizonTicks, maxDelayTicks, baseDelay, &landingTick, [&](int candidateDelay, int targetTick, SimEnd* simulationEnd) {
                     return robotScore(playLayer, player1, player2, isDual, candidateDelay, horizonTicks, targetTick, simulationEnd);
                 }, true)
@@ -17020,6 +17043,17 @@ finally {
                 }, true)
                               : searchDelay(playLayer, player1, player2, isDual, isDown, hasWave, horizonTicks, maxDelayTicks, releaseAfterTicks, baseDelay, &landingTick,
                                     isGroundPress);
+        };
+        savedTick = runSearch();
+
+        if (g_simulationTimedOut && savedTick <= 0 && g_budgetBoost <= 1.0 && !potatoMode()) {
+            g_budgetBoost = 2.0;
+            state.budgetMilliseconds = std::min(state.budgetMilliseconds * 2.0, budgetCeiling());
+            g_simulationTimedOut = false;
+            searchStartTime = std::chrono::steady_clock::now();
+            landingTick = 0;
+            savedTick = runSearch();
+        }
 
         if (g_simulationTimedOut && savedTick <= 0) {
             say("prediction time limit hit, click left alone");
@@ -18413,7 +18447,8 @@ class $modify(BufPlayerObject, PlayerObject) {
                     streak = 0;
                 }
                 else if (candidate > 0.f && std::abs(deltaTime - candidate) < candidate * 0.05f) {
-                    if (++streak >= 2) {
+                    int const streakNeeded = deltaTime < average * 0.85f ? 4 : 2;
+                    if (++streak >= streakNeeded) {
                         state.tickLengthSeconds = deltaTime;
                         if (state.tickDeltaDt > 0.0001f) {
                             state.tickDeltaX *= std::clamp(deltaTime / state.tickDeltaDt, 0.125f, 8.f);

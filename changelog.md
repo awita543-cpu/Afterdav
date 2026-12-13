@@ -1,3 +1,9 @@
+# 4.5.8
+
+- Fix: Some clicks got no help from the assist at random, on every level, with or without click between frames, mostly with tps bypass. When the prediction ran out of time the click went out raw. It now tries once more with a bigger time budget before leaving the click alone, so those clicks are saved.
+- Fix: A click between frames no longer shortens the tick length the assist uses. Partial steps could make it learn a wrong tick length for a moment, and the click in that moment got no help. A shorter tick now has to stay for 4 steps in a row before it is learned.
+- Build: Version bumped to 4.5.8.
+
 # 4.5.7
 
 - Fix: Android crash when opening the game ("Geode crashed" right at launch). The Android builds were compiled against the newest Geode bindings, which no longer matched the Geode 6.1.0 installed on phones, so the game crashed while the mod was loading, before the menu. Android32 and Android64 are now built against the bindings of Geode 6.1.0.
