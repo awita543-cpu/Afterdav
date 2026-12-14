@@ -1,3 +1,11 @@
+# 5.1.6
+
+- Fix: Input Buffer in wave now plans up to 4 turns after the click, so zigzag spike and saw sections are no longer rejected.
+- Fix: Input Buffer in wave no longer needs 12 ticks to react, it accepts a turn as soon as 4 ticks after the click.
+- Fix: Input Buffer in wave no longer delays a click up to 96 ticks on its own, the extra window is 32 ticks.
+- Fix: iOS release no longer ships without after.dav.ios.dylib, the build fails instead of publishing a package without it.
+- Build: Version is 5.1.6.
+
 # 5.1.5
 
 - Fix: Saws use their full round hitbox in the prediction, even when it is bigger than their object box.

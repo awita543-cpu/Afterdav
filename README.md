@@ -1,4 +1,6 @@
-# DAV MOD 5.1.5
+# DAV MOD 5.1.6
+
+5.1.6: Input Buffer in wave follows several turns through spike and saw sections, and the iOS package is never published without its binary.
 
 5.1.5: Full saw hitbox, no long dead clicks in wave and quick taps are kept by the buffer.
 

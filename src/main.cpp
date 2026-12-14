@@ -150,10 +150,13 @@ namespace {
     constexpr int HOLD_SAMPLE_COUNT = 8;
     constexpr int SPIDER_LAND_TICKS = 12;
     constexpr int SPAM_STREAK_COUNT = 3;
-    constexpr int WAVE_TURN_MARGIN_TICKS[] = { 4, 8, 12 };
+    constexpr int WAVE_TURN_MARGIN_TICKS[] = { 3, 6, 10, 16 };
     constexpr int WAVE_MIN_TURN_TICKS = 6;
     constexpr int WAVE_ESCAPE_TICKS = 16;
-    constexpr int WAVE_REACTION_TICKS = 12;
+    constexpr int WAVE_FIRST_TURN_TICKS = 4;
+    constexpr int WAVE_TURN_GAP_TICKS = 4;
+    constexpr int WAVE_MAX_TURNS = 4;
+    constexpr int WAVE_EXTENDED_DELAY_TICKS = 32;
     constexpr int ROBOT_HOLD_TICKS[] = { 6, 14, 26, 45 };
     constexpr int SPIDER_RETAP_TICKS[] = { 4, 8, 12 };
     constexpr int SPIDER_MIN_RETAP_TICKS = 4;
@@ -17151,29 +17154,81 @@ finally {
         return foundTick;
     }
 
+    struct WaveReplayGuard {
+        std::vector<std::pair<int, bool>> saved;
+        WaveReplayGuard() : saved(state.simReplay) {}
+        ~WaveReplayGuard() {
+            state.simReplay = saved;
+        }
+    };
+
     int waveScore(PlayLayer* gameLayer, PlayerObject* player1, PlayerObject* player2, bool isDual, int delayTicks, bool isDown, int horizonTicks, int targetTick,
         SimEnd* simulationEnd) {
         int candidateResult = simulateOrbs(gameLayer, player1, player2, isDual, delayTicks, isDown, horizonTicks, -1, targetTick, simulationEnd);
         if (candidateResult >= targetTick || *simulationEnd == SimEnd::StopSearch) {
             return candidateResult;
         }
-        for (int marginTicks : WAVE_TURN_MARGIN_TICKS) {
-            int turnTick = candidateResult - st(marginTicks);
-            if (turnTick < st(WAVE_REACTION_TICKS)) {
+        if (candidateResult < st(WAVE_FIRST_TURN_TICKS) + 1) {
+            return candidateResult;
+        }
+
+        WaveReplayGuard replayGuard;
+        std::vector<int> turns;
+        int currentResult = candidateResult;
+        int bestResult = candidateResult;
+        int const firstTurnTicks = st(WAVE_FIRST_TURN_TICKS);
+        int const gapTicks = st(WAVE_TURN_GAP_TICKS);
+
+        for (int depth = 0; depth < WAVE_MAX_TURNS; ++depth) {
+            int const earliestTurn = turns.empty() ? firstTurnTicks : turns.back() + gapTicks;
+            int roundBestResult = -1;
+            int roundBestTurn = -1;
+            int lastTriedTurn = -1;
+            for (int marginTicks : WAVE_TURN_MARGIN_TICKS) {
+                int const turnTick = currentResult - st(marginTicks);
+                if (turnTick < earliestTurn) {
+                    break;
+                }
+                if (turnTick == lastTriedTurn) {
+                    continue;
+                }
+                lastTriedTurn = turnTick;
+                int const runLengthTicks = std::min(horizonTicks, turnTick + st(WAVE_ESCAPE_TICKS));
+
+                state.simReplay.clear();
+                bool toggleDown = !isDown;
+                for (int earlierTurn : turns) {
+                    state.simReplay.emplace_back(delayTicks + earlierTurn, toggleDown);
+                    toggleDown = !toggleDown;
+                }
+                state.simReplay.emplace_back(delayTicks + turnTick, toggleDown);
+
+                SimEnd turnEndReason;
+                int const turnedTicks = simulateOrbs(gameLayer, player1, player2, isDual, delayTicks, isDown, runLengthTicks, -1, runLengthTicks, &turnEndReason);
+                if (turnEndReason == SimEnd::StopSearch) {
+                    *simulationEnd = SimEnd::StopSearch;
+                    return std::min(bestResult, targetTick - 1);
+                }
+                if (turnedTicks >= runLengthTicks) {
+                    if (state.captureKillerObject && state.baseEscapeTicks < 0) {
+                        state.baseEscapeTicks = turns.empty() ? turnTick : turns.front();
+                        state.baseCrashTicks = candidateResult;
+                    }
+                    return horizonTicks;
+                }
+                if (turnedTicks > roundBestResult) {
+                    roundBestResult = turnedTicks;
+                    roundBestTurn = turnTick;
+                }
+            }
+            if (roundBestTurn < 0 || roundBestResult <= currentResult + st(2)) {
                 break;
             }
-            int runLengthTicks = std::min(horizonTicks, turnTick + st(WAVE_ESCAPE_TICKS));
-            SimEnd turnEndReason;
-            int turnedTicks = simulateOrbs(gameLayer, player1, player2, isDual, delayTicks, isDown, runLengthTicks, turnTick, runLengthTicks, &turnEndReason);
-            if (turnedTicks >= runLengthTicks) {
-                if (state.captureKillerObject && state.baseEscapeTicks < 0) {
-                    state.baseEscapeTicks = turnTick;
-                    state.baseCrashTicks = candidateResult;
-                }
-                return horizonTicks;
-            }
+            turns.push_back(roundBestTurn);
+            currentResult = roundBestResult;
+            bestResult = std::max(bestResult, roundBestResult);
         }
-        return candidateResult;
+        return std::min(bestResult, targetTick - 1);
     }
 
     int robotScore(PlayLayer* gameLayer, PlayerObject* player1, PlayerObject* player2, bool isDual, int delayTicks, int horizonTicks, int targetTick, SimEnd* simulationEnd) {
@@ -18038,8 +18093,8 @@ finally {
             baseDelay = baseScore();
         }
 
-        if (isCubeStyleWave && isDown && maxDelayTicks > 0 && baseDelay < std::min(horizonTicks, st(96))) {
-            maxDelayTicks = std::max(maxDelayTicks, st(96));
+        if (isCubeStyleWave && isDown && maxDelayTicks > 0 && baseDelay < std::min(horizonTicks, st(WAVE_EXTENDED_DELAY_TICKS))) {
+            maxDelayTicks = std::max(maxDelayTicks, st(WAVE_EXTENDED_DELAY_TICKS));
             state.budgetMilliseconds = std::max(state.budgetMilliseconds, 40.0);
             g_searchWindowTicks = std::max(g_searchWindowTicks, maxDelayTicks);
         }

@@ -382,6 +382,15 @@ jobs:
     if: ${{ always() && !cancelled() }}
 
     steps:
+      - name: Require the macOS and iOS builds
+        shell: bash
+        run: |
+          result="${{ needs.build-2091-apple.result }}"
+          if [ "$result" != "success" ]; then
+            echo "::error::The macOS/iOS build finished as '$result', so the package has no after.dav.ios.dylib. Open the failed iOS job in this run to see the compile error."
+            exit 1
+          fi
+
       - uses: actions/checkout@v4
 
       - uses: geode-sdk/cli/.github/actions/setup@main
@@ -418,7 +427,7 @@ jobs:
         run: python3 tools/check-geode-compression.py out
 
       - name: Verify the package contains every platform binary
-        run: python3 tools/check-geode-platforms.py --apple-optional out
+        run: python3 tools/check-geode-platforms.py out
 
       - uses: actions/upload-artifact@v4
         with:
@@ -667,6 +676,15 @@ jobs:
     if: ${{ always() && !cancelled() }}
 
     steps:
+      - name: Require the macOS and iOS builds
+        shell: bash
+        run: |
+          result="${{ needs.build-2081-apple.result }}"
+          if [ "$result" != "success" ]; then
+            echo "::error::The macOS/iOS build finished as '$result', so the package has no after.dav.ios.dylib. Open the failed iOS job in this run to see the compile error."
+            exit 1
+          fi
+
       - uses: actions/checkout@v4
 
       - uses: geode-sdk/cli/.github/actions/setup@main
@@ -703,7 +721,7 @@ jobs:
         run: python3 tools/check-geode-compression.py out
 
       - name: Verify the package contains every platform binary
-        run: python3 tools/check-geode-platforms.py --apple-optional out
+        run: python3 tools/check-geode-platforms.py out
 
       - uses: actions/upload-artifact@v4
         with:
