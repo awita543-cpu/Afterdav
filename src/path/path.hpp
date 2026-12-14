@@ -27,6 +27,7 @@ enum class Kind { Hold, Tap };
 struct Plan {
     bool press;
     int switchAfter;
+    int period = 0;
 };
 
 struct Style {
@@ -161,7 +162,7 @@ struct Controller {
         }
         if (keep >= horizon) {
             armed = false;
-            quiet = style.steady ? std::min(3, quietTicksFor(horizon)) : quietTicksFor(horizon);
+            quiet = std::min(2, quietTicksFor(horizon));
             if (kind == Kind::Hold && style.prefer != 0 && held != (style.prefer > 0) && dwell >= minGap) {
                 int const other = eval(move);
                 if (other >= comfortFor(horizon, strength, style.wall)) return flip();
@@ -179,7 +180,7 @@ struct Controller {
         int const comfort = std::clamp(comfortFor(horizon, strength, style.wall) + horizon * style.early / 100, 1, std::max(1, horizon - 1));
         if (keep > comfort) {
             armed = false;
-            quiet = std::clamp(keep - comfort - 1, 0, quietTicksFor(horizon));
+            quiet = std::clamp(keep - comfort - 1, 0, std::min(2, quietTicksFor(horizon)));
             return 0;
         }
         int const other = eval(move);
@@ -200,8 +201,43 @@ struct Controller {
                 if (b >= horizon) break;
             }
         }
+        if (style.deep && kind == Kind::Hold && bestNow < horizon && bestLater < horizon) {
+            static constexpr int periods[] = { 3, 6, 12 };
+            for (int p : periods) {
+                if (p >= horizon) break;
+                int const a = eval(Plan{ !held, -1, p });
+                if (a < 0) { strained = true; break; }
+                bestNow = std::max(bestNow, a);
+                if (a >= horizon) break;
+                int const b = eval(Plan{ held, -1, p });
+                if (b < 0) { strained = true; break; }
+                bestLater = std::max(bestLater, b);
+                if (b >= horizon) break;
+            }
+        }
+        if (style.deep && kind == Kind::Tap) {
+            static constexpr int periods[] = { 12, 20, 30 };
+            static constexpr int waits[] = { 3, 6, 10, 16 };
+            for (int p : periods) {
+                if (bestNow >= horizon) break;
+                int const a = eval(Plan{ true, 0, p });
+                if (a < 0) { strained = true; break; }
+                bestNow = std::max(bestNow, a);
+            }
+            for (int j : waits) {
+                if (j >= horizon || strained || bestLater >= horizon) break;
+                for (int p : periods) {
+                    int const b = eval(Plan{ false, j, p });
+                    if (b < 0) { strained = true; break; }
+                    bestLater = std::max(bestLater, b);
+                    if (b >= horizon) break;
+                }
+            }
+        }
         bool const better = bestNow >= horizon || bestNow > keep + std::min(marginFor(horizon), std::max(1, keep / 4));
-        bool const go = better && bestNow >= bestLater;
+        bool const go = better && (kind == Kind::Tap && style.deep
+            ? bestNow > bestLater || (bestNow >= bestLater && keep <= minGap + 4)
+            : bestNow >= bestLater);
         if (!go || dwell < gap) return 0;
         if (style.human && !armed && keep > std::max(2, horizon / 5)) {
             int slack = std::max(0, (keep - marginFor(horizon) - 1) / 2);

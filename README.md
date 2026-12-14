@@ -1,4 +1,6 @@
-# DAV MOD 5.0.9
+# DAV MOD 5.1.0
+
+5.1.0: Path Assist is more accurate in ship, ufo, swing and wave, holding from the start or a respawn no longer spams, and Input Buffer works better with spikes and saws.
 
 5.0.9: red hitboxes (spikes, saws, round hazards) of every size are now helped in wave, ship, ufo and swing. Max stage no longer dies on early clicks in wave and ship, and big delay windows no longer stall the frame.
 

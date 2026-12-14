@@ -1,3 +1,12 @@
+# 5.1.0
+
+- Fix: Path Assist in ufo and swing now plans when to tap, including waiting and follow up taps.
+- Fix: Path Assist in ship and wave tests pulsing patterns and checks more often, so it is more precise in tight parts.
+- Fix: Holding from the start of a level or a respawn with Path Assist on no longer starts a spam.
+- Fix: Input Buffer uses the real size of scaled saws and checks spikes in cube, ball, robot and spider.
+- Fix: Input Buffer retries with more time in levels full of spikes and saws instead of dropping the help.
+- Build: Version is 5.1.0.
+
 # 5.0.9
 
 - Fix: Click Assist now sees spikes, saws and every other red hitbox in wave, ship, ufo and swing at any size. Hazards close to the icon were being ignored while the icon overlapped them, so only blue hitboxes were helped.

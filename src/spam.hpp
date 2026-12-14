@@ -17,6 +17,7 @@ struct Meter {
     double lastRelease = -1e9;
 
     void press(double t) {
+        if (count > 0 && lastRelease < lastPress && t - lastPress < 0.02) return;
         if (count == CAP) {
             std::copy(stamps.begin() + 1, stamps.end(), stamps.begin());
             stamps[CAP - 1] = t;

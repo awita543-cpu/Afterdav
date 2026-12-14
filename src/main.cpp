@@ -3649,8 +3649,8 @@ finally {
         double const now = spamNow();
         SpamMode const mode = spamModeOf(player);
         if (static_cast<int>(mode) != g_pathSeenMode) {
+            g_pathModeSince = g_pathSeenMode < 0 ? -1e9 : now;
             g_pathSeenMode = mode;
-            g_pathModeSince = now;
         }
         if (!g_pathArm || !pathWanted(mode, playLayer)) {
             return;
@@ -16160,6 +16160,7 @@ finally {
 
         float radius = gameObject->m_objectRadius;
         if (radius > 0.f) {
+            radius *= std::max(1.f, std::max(std::fabs(gameObject->getScaleX()), std::fabs(gameObject->getScaleY())));
             radius = std::min(radius, std::max(boundsHalfW, boundsHalfH));
             return circleHitsRect(centerX, centerY, radius, rect);
         }
@@ -16532,7 +16533,7 @@ finally {
         }
         ++g_pathCalls;
         double const frameLimit = g_pathCtl.urgent ? g_pathBudgetMs * 1.5 : g_pathBudgetMs;
-        bool const saving = g_pathLight && !g_pathMax;
+        bool const saving = g_pathLight && !g_pathMax && mode == SM_WAVE && g_pathCtl.quiet > 0;
         if (g_pathSpentMs >= frameLimit || (saving && g_pathAnchorSet && !g_pathCtl.urgent && (g_pathCalls & 1u))) {
             g_pathCtl.sync(applied);
             g_pathCtl.idle();
@@ -16579,8 +16580,32 @@ finally {
         auto run = [&](dvpath::Plan plan, float offset) -> int {
             SimEnd simulationEnd;
             state.startOffset = offset;
+            auto const savedReplay = state.simReplay;
+            bool press = plan.press;
+            int switchAfter = plan.switchAfter;
             state.skipPressHandling = plan.press == applied && plan.switchAfter < 0;
-            int const result = simulate(playLayer, player, player2, isDual, 0, plan.press, horizon, plan.switchAfter, horizon, &simulationEnd);
+            if (plan.period > 0) {
+                state.simReplay.clear();
+                if (tap) {
+                    for (int at = std::max(0, plan.switchAfter); at < horizon; at += std::max(2, st(plan.period))) {
+                        state.simReplay.emplace_back(at, true);
+                        state.simReplay.emplace_back(at + 1, false);
+                    }
+                    press = false;
+                    state.skipPressHandling = true;
+                }
+                else {
+                    bool down = plan.press;
+                    for (int at = std::max(1, st(plan.period)); at < horizon; at += std::max(1, st(plan.period))) {
+                        down = !down;
+                        state.simReplay.emplace_back(at, down);
+                    }
+                    state.skipPressHandling = plan.press == applied;
+                }
+                switchAfter = -1;
+            }
+            int const result = simulate(playLayer, player, player2, isDual, 0, press, horizon, switchAfter, horizon, &simulationEnd);
+            state.simReplay = savedReplay;
             state.skipPressHandling = false;
             state.startOffset = 0.f;
             return g_simulationTimedOut ? -1 : std::min(result, horizon);
@@ -16592,9 +16617,9 @@ finally {
             int const low = run(plan, -margin);
             if (low < 0) return -1;
             int const safe = std::min(high, low);
-            if (safe >= horizon / 4) return safe;
+            if (safe >= horizon) return safe;
             int const exact = run(plan, 0.f);
-            return exact < 0 ? -1 : std::max(safe, std::min(exact, horizon / 4));
+            return exact < 0 ? -1 : std::max(safe, (safe + exact) / 2);
         };
 
         int action = 0;
@@ -16613,7 +16638,7 @@ finally {
             action = dvpath::ACTION_ABORT;
         }
         if (g_pathCtl.strained) {
-            g_pathScale = std::max(45, g_pathScale - 12);
+            g_pathScale = std::max(mode == SM_WAVE ? 60 : 75, g_pathScale - 8);
             g_pathCalm = 0;
         }
         else if (++g_pathCalm >= 20) {
@@ -17963,12 +17988,22 @@ finally {
         bool isShipInput = hasShip && !hasWave;
 
         state.hasBaseTouchedDown = false;
-        int baseDelay = isCubeStyleWave ? waveScore(playLayer, player1, player2, isDual, 0, isDown, horizonTicks, horizonTicks, &simulationEnd)
-                 : isRobotPress    ? robotScore(playLayer, player1, player2, isDual, 0, horizonTicks, horizonTicks, &simulationEnd)
-                 : isSpiderPress   ? spiderScore(playLayer, player1, player2, isDual, 0, horizonTicks, releaseAfterTicks, horizonTicks, &simulationEnd)
-                 : isUfoPress      ? ufoScore(playLayer, player1, player2, isDual, 0, horizonTicks, releaseAfterTicks, horizonTicks, &simulationEnd)
-                 : isShipInput     ? shipScore(playLayer, player1, player2, isDual, 0, isDown, horizonTicks, horizonTicks, &simulationEnd)
-                                 : simulateOrbs(playLayer, player1, player2, isDual, 0, isDown, horizonTicks, releaseAfterTicks, horizonTicks, &simulationEnd);
+        auto const baseScore = [&]() -> int {
+            return isCubeStyleWave ? waveScore(playLayer, player1, player2, isDual, 0, isDown, horizonTicks, horizonTicks, &simulationEnd)
+                     : isRobotPress    ? robotScore(playLayer, player1, player2, isDual, 0, horizonTicks, horizonTicks, &simulationEnd)
+                     : isSpiderPress   ? spiderScore(playLayer, player1, player2, isDual, 0, horizonTicks, releaseAfterTicks, horizonTicks, &simulationEnd)
+                     : isUfoPress      ? ufoScore(playLayer, player1, player2, isDual, 0, horizonTicks, releaseAfterTicks, horizonTicks, &simulationEnd)
+                     : isShipInput     ? shipScore(playLayer, player1, player2, isDual, 0, isDown, horizonTicks, horizonTicks, &simulationEnd)
+                                     : simulateOrbs(playLayer, player1, player2, isDual, 0, isDown, horizonTicks, releaseAfterTicks, horizonTicks, &simulationEnd);
+        };
+        int baseDelay = baseScore();
+        if (g_simulationTimedOut) {
+            g_simulationTimedOut = false;
+            state.budgetMilliseconds = std::min(state.budgetMilliseconds * 2.5, budgetCeiling());
+            searchStartTime = std::chrono::steady_clock::now();
+            state.hasBaseTouchedDown = false;
+            baseDelay = baseScore();
+        }
 
         std::string tickTagText = midTickFraction > 0.f ? fmt::format(" @{:.2f}", midTickFraction) : std::string();
         if (g_simulationTimedOut) {
@@ -18905,6 +18940,7 @@ class $modify(BufPlayLayer, PlayLayer) {
         muteClicks(40);
         PlayLayer::resetLevel();
         muteClicks(40);
+        spamReset();
         state.hasRealInput = false;
         state.hasAppliedInput = false;
         state.wasAutoReleased = false;
@@ -19852,6 +19888,10 @@ class $modify(BufBaseGameLayer, GJBaseGameLayer) {
             float const reach = playerObject->m_isDart ? 2.f : (isFlying(playerObject) ? 1.f : 0.f);
             if (reach > 0.f) {
                 ghostBox = CCRect(ghostBox.origin.x - reach, ghostBox.origin.y - reach, ghostBox.size.width + reach * 2.f, ghostBox.size.height + reach * 2.f);
+            }
+            else {
+                CCRect const full = playerObject->getObjectRect();
+                ghostBox = CCRect(full.origin.x + 0.5f, full.origin.y + 0.5f, full.size.width - 1.f, full.size.height - 1.f);
             }
             for (auto* gameObject : relevantObjects) {
                 if (!hasType(HAZARD_OBJECT_TYPES, gameObject)) {
