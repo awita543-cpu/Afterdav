@@ -8,7 +8,7 @@
   },
   "id": "after.dav",
   "name": "DavMod",
-  "version": "5.0.1",
+  "version": "5.0.3",
   "developer": "DavStudio",
   "description": "a predictive input assist with spam assist, a clean control panel in english and spanish, built in help and optional interface sounds.",
   "tags": [
@@ -887,6 +887,56 @@
       "name": "light mode (more fps)",
       "description": "plans half as often when there is no danger",
       "default": true
+    },
+    "path-orbs": {
+      "type": "bool",
+      "name": "see orbs",
+      "description": "takes orbs into account so it does not click on a deadly one",
+      "default": true
+    },
+    "path-wave-sight": {
+      "type": "int",
+      "name": "wave: sees ahead %",
+      "description": "how far it looks in wave. 100 is normal, higher avoids dead ends but uses more cpu",
+      "default": 100,
+      "min": 50,
+      "max": 200,
+      "control": {
+        "slider": true
+      }
+    },
+    "path-ship-sight": {
+      "type": "int",
+      "name": "ship: sees ahead %",
+      "description": "how far it looks in ship. raise it if the ship reacts late",
+      "default": 130,
+      "min": 50,
+      "max": 200,
+      "control": {
+        "slider": true
+      }
+    },
+    "path-extra-gap": {
+      "type": "int",
+      "name": "extra wall space",
+      "description": "more pixels of room from walls and spikes, 0 to 10",
+      "default": 0,
+      "min": 0,
+      "max": 10,
+      "control": {
+        "slider": true
+      }
+    },
+    "path-level-band": {
+      "type": "int",
+      "name": "stay level range",
+      "description": "how much it may drift before correcting. lower is flatter",
+      "default": 6,
+      "min": 2,
+      "max": 40,
+      "control": {
+        "slider": true
+      }
     },
     "path-cps-wave": {
       "type": "int",

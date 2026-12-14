@@ -3336,6 +3336,12 @@ finally {
     int g_pathCalm = 0;
     bool g_pathLight = true;
     bool g_pathPortals = true;
+    bool g_pathOrbs = true;
+    int g_pathWaveSight = 100;
+    int g_pathShipSight = 130;
+    int g_pathExtraGap = 0;
+    int g_pathBand = 6;
+    unsigned g_pathLastTick = 0;
     bool g_pathAnchorSet = false;
     double g_pathAnchorY = 0.0;
     double g_pathLastY = 0.0;
@@ -3410,6 +3416,11 @@ finally {
         pathCfg.style.deep = mod->getSettingValue<bool>("path-deep");
         g_pathLight = mod->getSettingValue<bool>("path-light");
         g_pathPortals = mod->getSettingValue<bool>("path-portals");
+        g_pathOrbs = mod->getSettingValue<bool>("path-orbs");
+        g_pathWaveSight = static_cast<int>(std::clamp<int64_t>(mod->getSettingValue<int64_t>("path-wave-sight"), 50, 200));
+        g_pathShipSight = static_cast<int>(std::clamp<int64_t>(mod->getSettingValue<int64_t>("path-ship-sight"), 50, 200));
+        g_pathExtraGap = static_cast<int>(std::clamp<int64_t>(mod->getSettingValue<int64_t>("path-extra-gap"), 0, 10));
+        g_pathBand = static_cast<int>(std::clamp<int64_t>(mod->getSettingValue<int64_t>("path-level-band"), 2, 40));
         pathCfg.style.steady = mod->getSettingValue<bool>("path-steady");
         g_pathBudgetMs = static_cast<double>(std::clamp<int64_t>(mod->getSettingValue<int64_t>("path-budget"), 1, 8));
         pathCfg.quick = mod->getSettingValue<bool>("path-quick-start");
@@ -6344,6 +6355,7 @@ finally {
             PathStep,
             PathTile,
             PathTileStep,
+            PathPage,
             SpamWarnOk,
             SpamWarnCard,
             FpsChip,
@@ -6520,6 +6532,7 @@ finally {
         CCLabelBMFont* m_simpleInfoLabels[3] = {};
         CCNode* m_pathPane = nullptr;
         std::string m_pathSignature;
+        int m_pathPage = 0;
         CCDrawNode* m_pathBar = nullptr;
         CCLabelBMFont* m_pathStatusLabel = nullptr;
         CCLabelBMFont* m_pathTitleLabel = nullptr;
@@ -8959,7 +8972,7 @@ finally {
         m_pathPane->addChild(m_pathBar, 1);
         {
             auto banner = pathBannerRect();
-            if (auto* title = makeLabel("path assist - new in 5.0", true, 0.50f, accentColor())) {
+            if (auto* title = makeLabel("path assist", true, 0.50f, accentColor())) {
                 title->setAnchorPoint(CCPoint(0.f, 0.5f));
                 title->setPosition(CCPoint(banner.getMinX() + 14.f, banner.getMidY()));
                 fitLabelToWidth(title, banner.size.width * 0.5f);
@@ -11285,11 +11298,17 @@ finally {
         auto* mod = Mod::get();
         bool const masterOn = mod->getSettingValue<bool>("path-enabled");
         bool const human = mod->getSettingValue<bool>("path-human");
-        static char const* const chipKeys[PATH_CHIP_COUNT] = { "path-enabled", "path-human", "path-safe", "path-quick-start" };
-        static char const* const chipText[PATH_CHIP_COUNT] = { "path assist", "human shake", "look further", "fast start" };
-        std::string signature;
+        bool const more = m_pathPage == 1;
+        static char const* const mainKeys[PATH_CHIP_COUNT] = { "path-enabled", "path-human", "path-safe", "path-quick-start" };
+        static char const* const mainText[PATH_CHIP_COUNT] = { "path assist", "human shake", "look further", "fast start" };
+        static char const* const moreKeys[PATH_CHIP_COUNT] = { "path-portals", "path-steady", "path-light", "path-orbs" };
+        static char const* const moreText[PATH_CHIP_COUNT] = { "portals", "stay level", "light mode", "see orbs" };
+        auto const* chipKeys = more ? moreKeys : mainKeys;
+        auto const* chipText = more ? moreText : mainText;
+        std::string signature = more ? "b" : "a";
+        signature += mod->getSettingValue<bool>("path-deep") ? '1' : '0';
         for (int index = 0; index < PATH_CHIP_COUNT; ++index) { signature += mod->getSettingValue<bool>(chipKeys[index]) ? '1' : '0'; }
-        for (char const* key : { "path-trigger-cps", "path-strength", "path-tremble", "path-jitter" }) { signature += fmt::format("|{}", spamIntSetting(key)); }
+        for (char const* key : { "path-trigger-cps", "path-strength", "path-tremble", "path-jitter", "path-wave-sight", "path-ship-sight", "path-extra-gap", "path-level-band", "path-budget" }) { signature += fmt::format("|{}", spamIntSetting(key)); }
         signature += "|" + mod->getSettingValue<std::string>("path-wall");
         for (int index = 0; index < PATH_MODE_COUNT; ++index) {
             signature += fmt::format("|{}{}", mod->getSettingValue<bool>(pathModeSetting("path-mode-", index)) ? 'y' : 'n', spamIntSetting(pathModeSetting("path-cps-", index).c_str()));
@@ -11307,26 +11326,35 @@ finally {
         }
         for (int index = 0; index < PATH_CHIP_COUNT; ++index) {
             bool const on = mod->getSettingValue<bool>(chipKeys[index]);
-            auto tint = (index == 0 && !on) ? warningColor() : accentColor();
+            auto tint = (!more && index == 0 && !on) ? warningColor() : accentColor();
             if (redraw) {
                 drawCurvedRect(m_pathBar, pathChipRect(index), 8.f,
                     on ? color4(tint, 64) : panelTint(8), on ? color4(tint, 215) : panelTint(26), on ? 1.5f : 1.f);
             }
             spamSetText(m_pathChipLabels[index], fmt::format("{} {}", chipText[index], on ? "on" : "off"), 0.56f, SPAM_COL_W - 14.f);
             if (m_pathChipLabels[index] && redraw) {
-                m_pathChipLabels[index]->setColor(on ? onSurfaceStrong() : (index == 0 ? warningColor() : softTextColor()));
+                m_pathChipLabels[index]->setColor(on ? onSurfaceStrong() : (!more && index == 0 ? warningColor() : softTextColor()));
             }
         }
 
         auto const wall = mod->getSettingValue<std::string>("path-wall");
-        std::string const stepNames[PATH_STEP_COUNT] = { "starts at", "sees ahead", "shake amount", "shake delay", "wall space" };
-        std::string const stepValues[PATH_STEP_COUNT] = {
+        std::string stepNames[PATH_STEP_COUNT] = { "starts at", "sees ahead", "shake amount", "shake delay", "wall space" };
+        std::string stepValues[PATH_STEP_COUNT] = {
             fmt::format("{} cps", spamIntSetting("path-trigger-cps")),
             fmt::format("{} / {}", spamIntSetting("path-strength"), dvpath::STRENGTH_MAX),
             human ? fmt::format("{}%", spamIntSetting("path-tremble")) : fmt::format("{}% off", spamIntSetting("path-tremble")),
             fmt::format("{} ticks", spamIntSetting("path-jitter")),
             wall,
         };
+        if (more) {
+            static char const* const names[PATH_STEP_COUNT] = { "wave sight", "ship sight", "extra gap", "level range", "work per frame" };
+            static char const* const keys[PATH_STEP_COUNT] = { "path-wave-sight", "path-ship-sight", "path-extra-gap", "path-level-band", "path-budget" };
+            static char const* const units[PATH_STEP_COUNT] = { "%", "%", " px", " px", " ms" };
+            for (int index = 0; index < PATH_STEP_COUNT; ++index) {
+                stepNames[index] = names[index];
+                stepValues[index] = fmt::format("{}{}", spamIntSetting(keys[index]), units[index]);
+            }
+        }
         for (int index = 0; index < PATH_STEP_COUNT; ++index) {
             if (redraw) {
                 drawCurvedRect(m_pathBar, pathStepCellRect(index), 8.f, panelTint(8), color4(accentColor(), 70), 1.f);
@@ -11339,23 +11367,32 @@ finally {
         }
 
         for (int index = 0; index < PATH_MODE_COUNT; ++index) {
-            bool const on = mod->getSettingValue<bool>(pathModeSetting("path-mode-", index));
+            bool const shown = !more || index == 0;
+            for (auto* label : { m_pathTileNames[index], m_pathTileStates[index], m_pathTileValues[index] }) {
+                if (label) { label->setVisible(shown); }
+            }
+            for (int which = 0; which < SPAM_TILE_STEPS; ++which) {
+                if (auto* glyph = m_pathTileGlyphs[index * 4 + which]) { glyph->setVisible(!more); }
+            }
+            if (!shown) { continue; }
+            bool const on = mod->getSettingValue<bool>(more ? std::string("path-deep") : pathModeSetting("path-mode-", index));
             if (redraw) {
                 drawCurvedRect(m_pathBar, pathTileRect(index), 8.f,
                     on ? color4(accentColor(), 38) : panelTint(7), on ? color4(accentColor(), 170) : panelTint(26), on ? 1.5f : 1.f);
-                for (int which = 0; which < SPAM_TILE_STEPS; ++which) {
+                for (int which = 0; which < SPAM_TILE_STEPS && !more; ++which) {
                     bool const big = which == 0 || which == 3;
                     drawCurvedRect(m_pathBar, pathTileStepRect(index, which), 6.f, color4(accentColor(), big ? 56 : 38), color4(accentColor(), big ? 180 : 140), 1.f);
                 }
             }
             if (m_pathTileNames[index] && redraw) {
+                spamSetText(m_pathTileNames[index], more ? std::string("tight spots") : std::string(SPAM_MODE_KEYS[PATH_MODE_OF[index]]), 0.50f, SPAM_COL_W - 16.f);
                 m_pathTileNames[index]->setColor(on ? onSurfaceStrong() : softTextColor());
             }
             if (m_pathTileStates[index] && redraw) {
                 locSet(m_pathTileStates[index], on ? "helping" : "off");
                 m_pathTileStates[index]->setColor(on ? accentColor() : faintTextColor());
             }
-            spamSetText(m_pathTileValues[index], fmt::format("{} cps max", spamIntSetting(pathModeSetting("path-cps-", index).c_str())), 0.50f, SPAM_COL_W - 14.f);
+            spamSetText(m_pathTileValues[index], more ? std::string("tap to change") : fmt::format("{} cps max", spamIntSetting(pathModeSetting("path-cps-", index).c_str())), 0.50f, SPAM_COL_W - 14.f);
             if (m_pathTileValues[index] && redraw) {
                 m_pathTileValues[index]->setColor(on ? onSurfaceStrong() : softTextColor());
             }
@@ -11388,11 +11425,11 @@ finally {
             }
         }
         std::string const lines[3] = {
-            fmt::format("{}: {}   {}: {}   {}: {}", tr2("sees ahead", "anticipa"), spamIntSetting("path-strength"), tr2("walls", "paredes"), wall,
-                tr2("tremble", "temblor"), human ? fmt::format("{}%", spamIntSetting("path-tremble")) : std::string(tr2("off", "no"))),
-            tr2("works in wave, ship, ufo and swing copter. not in platformer levels.", "funciona en wave, ship, ufo y swing copter. no en niveles de plataforma."),
-            fmt::format("{} {} cps. {}", tr2("it starts when you spam at", "empieza cuando spameas a"), spamIntSetting("path-trigger-cps"), tr2("raise a mode's max cps up to 150 for fast sections.", "sube los cps máximos de un modo hasta 150 para partes rápidas.")),
+            std::string(more ? tr2("tap this box to go back", "toca este cuadro para volver") : tr2("tap this box for more options", "toca este cuadro para más opciones")),
+            std::string(tr2("works in wave, ship, ufo and swing copter. not in platformer levels.", "funciona en wave, ship, ufo y swing copter. no en niveles de plataforma.")),
+            std::string(more ? tr2("higher sight and work cost fps.", "más alcance y trabajo cuestan fps.") : tr2("page 1 of 2", "página 1 de 2")),
         };
+        if (m_pathHintLabel) { m_pathHintLabel->setVisible(!more); }
         for (int line = 0; line < 3; ++line) {
             spamSetText(m_pathInfoLabels[line], lines[line], line == 0 ? 0.56f : 0.46f, SPAM_INNER_W - 40.f);
         }
@@ -13888,9 +13925,8 @@ finally {
             bool const isActive = slot == activeSlot;
             label->stopAllActions();
             label->setPosition(CCPoint(tabSlotRect(slot).getMidX(), tabSlotRect(slot).getMidY()));
-            bool const featured = false;
-            label->setColor((isActive || featured) ? accentColor() : faintTextColor());
-            label->setOpacity(isActive ? 255 : (featured ? 240 : 185));
+            label->setColor(isActive ? accentColor() : faintTextColor());
+            label->setOpacity(isActive ? 255 : 185);
             label->setScale(TAB_LABEL_SCALE * getUIFontScale());
             fitLabelToWidth(label, TAB_ITEM_W - 12.f);
         }
@@ -13901,12 +13937,6 @@ finally {
             return;
         }
         glass::clear(m_tabBar);
-        {
-            auto const featured = tabSlotRect(tabSlotOfId(7));
-            drawCurvedRect(m_tabBar, CCRect(featured.origin.x - 2.f, featured.origin.y - 2.f, featured.size.width + 4.f, featured.size.height + 4.f), 12.f, color4(accentColor(), 14), color4(accentColor(), 40), 1.f);
-            drawCurvedRect(m_tabBar, featured, 10.f, color4(accentColor(), 26), color4(accentColor(), 150), 1.4f);
-            m_tabBar->drawCircle(CCPoint(featured.getMaxX() - 9.f, featured.getMaxY() - 9.f), 3.f, color4(accentColor(), 255), 0.f, color4(0, 0, 0, 0), 14);
-        }
         auto drawPill = [this](float bottom, float height) {
             drawCurvedRect(
                 m_tabBar,
@@ -14148,6 +14178,10 @@ finally {
             }
         }
         if (m_activeTab == 7) {
+            if (pathInfoRect().containsPoint(point)) {
+                if (stageSlot) { *stageSlot = 0; }
+                return HitTarget::PathPage;
+            }
             for (int index = 0; index < PATH_CHIP_COUNT; ++index) {
                 if (pathChipRect(index).containsPoint(point)) {
                     if (stageSlot) { *stageSlot = index; }
@@ -14163,13 +14197,13 @@ finally {
                 }
             }
             for (int index = 0; index < PATH_MODE_COUNT; ++index) {
-                for (int which = 0; which < SPAM_TILE_STEPS; ++which) {
+                for (int which = 0; which < SPAM_TILE_STEPS && m_pathPage == 0; ++which) {
                     if (pathTileStepRect(index, which).containsPoint(point)) {
                         if (stageSlot) { *stageSlot = index * 4 + which; }
                         return HitTarget::PathTileStep;
                     }
                 }
-                if (pathTileRect(index).containsPoint(point)) {
+                if ((m_pathPage == 0 || index == 0) && pathTileRect(index).containsPoint(point)) {
                     if (stageSlot) { *stageSlot = index; }
                     return HitTarget::PathTile;
                 }
@@ -14580,17 +14614,33 @@ finally {
             return;
         }
 
+        if (target == HitTarget::PathPage) {
+            m_pathPage = 1 - m_pathPage;
+            refreshPath();
+            return;
+        }
+
         if (target == HitTarget::PathChip || target == HitTarget::PathStep || target == HitTarget::PathTile || target == HitTarget::PathTileStep) {
             auto* mod = Mod::get();
             int const slot = m_pressedStageSlot;
             if (target == HitTarget::PathChip && slot >= 0 && slot < PATH_CHIP_COUNT) {
                 static char const* const chipKeys[PATH_CHIP_COUNT] = { "path-enabled", "path-human", "path-safe", "path-quick-start" };
-                mod->setSettingValue<bool>(chipKeys[slot], !mod->getSettingValue<bool>(chipKeys[slot]));
+                static char const* const moreKeys[PATH_CHIP_COUNT] = { "path-portals", "path-steady", "path-light", "path-orbs" };
+                char const* key = m_pathPage == 1 ? moreKeys[slot] : chipKeys[slot];
+                mod->setSettingValue<bool>(key, !mod->getSettingValue<bool>(key));
             }
             else if (target == HitTarget::PathStep && slot >= 0 && slot < PATH_STEP_COUNT * 2) {
                 int const index = slot / 2;
                 bool const plus = (slot % 2) == 1;
-                if (index == 4) {
+                if (m_pathPage == 1) {
+                    static char const* const keys[5] = { "path-wave-sight", "path-ship-sight", "path-extra-gap", "path-level-band", "path-budget" };
+                    static int const lows[5] = { 50, 50, 0, 2, 1 };
+                    static int const highs[5] = { 200, 200, 10, 40, 8 };
+                    static int const steps[5] = { 10, 10, 1, 2, 1 };
+                    int const value = spamIntSetting(keys[index]) + (plus ? steps[index] : -steps[index]);
+                    mod->setSettingValue<int64_t>(keys[index], std::clamp(value, lows[index], highs[index]));
+                }
+                else if (index == 4) {
                     static char const* const walls[3] = { "close", "normal", "far" };
                     auto current = mod->getSettingValue<std::string>("path-wall");
                     int at = current == "close" ? 0 : (current == "far" ? 2 : 1);
@@ -14607,7 +14657,7 @@ finally {
                 }
             }
             else if (target == HitTarget::PathTile && slot >= 0 && slot < PATH_MODE_COUNT) {
-                auto key = pathModeSetting("path-mode-", slot);
+                auto key = m_pathPage == 1 ? std::string("path-deep") : pathModeSetting("path-mode-", slot);
                 mod->setSettingValue<bool>(key, !mod->getSettingValue<bool>(key));
             }
             else if (target == HitTarget::PathTileStep && slot >= 0 && slot < PATH_MODE_COUNT * SPAM_TILE_STEPS) {
@@ -16255,7 +16305,7 @@ finally {
         bool const isDual = !twoPlayer && playLayer->m_gameState.m_isDualMode && playLayer->m_player2;
         PlayerObject* player2 = isDual ? playLayer->m_player2 : nullptr;
         int const strength = g_pathCfg.strength;
-        int const horizon = std::max(6, st(dvpath::horizonFor(kind, mode == SM_SHIP, strength, g_pathCfg.safe)) * g_pathScale / 100);
+        int const horizon = std::max(6, st(dvpath::horizonFor(kind, mode == SM_SHIP, strength, g_pathCfg.safe)) * g_pathScale / 100 * (mode == SM_WAVE ? g_pathWaveSight : (mode == SM_SHIP ? g_pathShipSight : 100)) / 100);
         int const minGap = st(dvpath::gapFor(kind, g_pathCfg.cps[mode], tap ? 2 : 1));
         bool const applied = state.hasAppliedInput;
         double const savedBudget = state.budgetMilliseconds;
@@ -16266,7 +16316,7 @@ finally {
         }
         ++g_pathCalls;
         double const frameLimit = g_pathCtl.urgent ? g_pathBudgetMs * 1.5 : g_pathBudgetMs;
-        if (g_pathSpentMs >= frameLimit || (g_pathLight && !g_pathCtl.urgent && (g_pathCalls & 1u))) {
+        if (g_pathSpentMs >= frameLimit || (g_pathLight && g_pathAnchorSet && !g_pathCtl.urgent && (g_pathCalls & 1u))) {
             g_pathCtl.sync(applied);
             g_pathCtl.idle();
             return 0;
@@ -16276,12 +16326,17 @@ finally {
             g_pathAnchorSet = true;
             g_pathAnchorY = y;
             g_pathLastY = y;
+            g_pathLastTick = static_cast<unsigned>(currentTick);
         }
-        double const ahead = (y + (y - g_pathLastY) * st(8) - g_pathAnchorY) * (player->m_isUpsideDown ? -1.0 : 1.0);
+        unsigned const nowTick = static_cast<unsigned>(currentTick);
+        double const elapsed = nowTick > g_pathLastTick ? static_cast<double>(nowTick - g_pathLastTick) : 1.0;
+        g_pathLastTick = nowTick;
+        double const ahead = (y + (y - g_pathLastY) / elapsed * st(mode == SM_SHIP ? 24 : 8) - g_pathAnchorY) * (player->m_isUpsideDown ? -1.0 : 1.0);
         g_pathLastY = y;
         dvpath::Style style = g_pathCfg.style;
-        style.prefer = !style.steady ? 0 : (ahead < -6.0 ? 1 : (ahead > 6.0 ? -1 : 0));
+        style.prefer = !style.steady ? 0 : (ahead < -g_pathBand ? 1 : (ahead > g_pathBand ? -1 : 0));
         float margin = style.wall == dvpath::WALL_CLOSE ? 1.f : (style.wall == dvpath::WALL_FAR ? 6.f : 3.f);
+        margin += static_cast<float>(g_pathExtraGap);
         if (player->m_vehicleSize < 1.f) {
             margin *= 0.6f;
         }
@@ -16322,7 +16377,7 @@ finally {
         try {
             g_pathCtl.sync(applied);
             action = g_pathCtl.step(eval, kind, horizon, strength, minGap, style);
-            if (g_pathCtl.urgent) {
+            if (g_pathCtl.urgent && action) {
                 g_pathAnchorY = y;
             }
         }
@@ -19306,7 +19361,7 @@ class $modify(BufBaseGameLayer, GJBaseGameLayer) {
             relevantObjects.reserve(gameObjectCount);
         }
 
-        uint64_t keptTypesMask = state.smartEnabled ? (COLLIDING_OBJECT_TYPES | INTERACTABLE_OBJECT_TYPES) : COLLIDING_OBJECT_TYPES;
+        uint64_t keptTypesMask = (state.smartEnabled || (state.pathPlanning && g_pathOrbs)) ? (COLLIDING_OBJECT_TYPES | INTERACTABLE_OBJECT_TYPES) : COLLIDING_OBJECT_TYPES;
         bool hasRectangle = false;
         CCRect ghostRectangle;
         auto& objectList = *gameObjects;
@@ -19419,7 +19474,7 @@ class $modify(BufBaseGameLayer, GJBaseGameLayer) {
 
     void playerTouchedRing(PlayerObject* playerObject, RingObject* ringObject) {
         if (state.isSimulating) {
-            if (!state.smartEnabled || !isGhost(playerObject)) {
+            if ((!state.smartEnabled && !(state.pathPlanning && g_pathOrbs)) || !isGhost(playerObject)) {
                 return;
             }
             snapshotObject(ringObject);

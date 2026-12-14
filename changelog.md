@@ -1,3 +1,17 @@
+# 5.0.3
+
+- Panel: Every Path Assist option is now in its tab. Tap the info box to switch between the two pages.
+- Build: Version is 5.0.3.
+
+# 5.0.2
+
+- Precision: Ship looks further ahead and predicts its momentum, to stop it shooting upward when the assist takes over.
+- Precision: Tight corridors need a smaller gain before turning.
+- New: Path Assist takes orbs into account.
+- New: Settings for wave and ship sight, extra wall space, stay level range and orbs.
+- Panel: Removed the remaining highlight of the Path Assist tab.
+- Build: Version is 5.0.2.
+
 # 5.0.1
 
 - Performance: Path Assist planning time is now a limit per frame instead of per tick, which was the main cause of lag while it was active.

@@ -163,7 +163,7 @@ struct Controller {
             quiet = style.steady ? std::min(3, quietTicksFor(horizon)) : quietTicksFor(horizon);
             if (kind == Kind::Hold && style.prefer != 0 && held != (style.prefer > 0) && dwell >= minGap) {
                 int const other = eval(move);
-                if (other >= horizon) return flip();
+                if (other >= comfortFor(horizon, strength, style.wall)) return flip();
             }
             if (style.human && style.tremble > 0 && kind == Kind::Hold && dwell >= minGap * 2 && chance(style.tremble / 8 + 1)) {
                 int const other = eval(move);
@@ -199,7 +199,7 @@ struct Controller {
                 if (b >= horizon) break;
             }
         }
-        bool const better = bestNow >= horizon || bestNow > keep + marginFor(horizon);
+        bool const better = bestNow >= horizon || bestNow > keep + std::min(marginFor(horizon), std::max(1, keep / 4));
         bool const go = better && bestNow >= bestLater;
         if (!go || dwell < gap) return 0;
         if (style.human && !armed && keep > std::max(2, horizon / 5)) {
