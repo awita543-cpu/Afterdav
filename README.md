@@ -1,3 +1,7 @@
+# DAV MOD 5.1.5
+
+5.1.5: Input Buffer in wave now tries turns right next to spikes, saws and in open sections (turns 1 tick from the hazard, plus a two-turn escape), so it can save clicks that need a quick turn.
+
 # DAV MOD 5.1.4
 
 5.1.4: Input Buffer checks every saw and spike of the level by itself and can delay a deadly wave click much longer.

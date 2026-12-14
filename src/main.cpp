@@ -17149,28 +17149,89 @@ finally {
         return foundTick;
     }
 
+    bool g_waveDeepEscape = false;
+
     int waveScore(PlayLayer* gameLayer, PlayerObject* player1, PlayerObject* player2, bool isDual, int delayTicks, bool isDown, int horizonTicks, int targetTick,
         SimEnd* simulationEnd) {
         int candidateResult = simulateOrbs(gameLayer, player1, player2, isDual, delayTicks, isDown, horizonTicks, -1, targetTick, simulationEnd);
         if (candidateResult >= targetTick || *simulationEnd == SimEnd::StopSearch) {
             return candidateResult;
         }
-        for (int marginTicks : WAVE_TURN_MARGIN_TICKS) {
+        // Spikes, saws and open sections need a turn very close to the hazard and often a
+        // second turn right after it, so try many turn ticks (down to 1) and a two-turn escape.
+        constexpr int TURN_MARGINS[] = { 1, 2, 3, 4, 5, 6, 8, 10, 12, 14, 17, 20, 24, 30, 38 };
+        constexpr int SECOND_MARGINS[] = { 1, 2, 4, 8, 12 };
+        auto const markEscape = [&](int tick) {
+            if (state.captureKillerObject && state.baseEscapeTicks < 0) {
+                state.baseEscapeTicks = tick;
+                state.baseCrashTicks = candidateResult;
+            }
+        };
+        auto const savedReplay = state.simReplay;
+        int lastMargin = -1;
+        for (int marginTicks : TURN_MARGINS) {
             int turnTick = candidateResult - st(marginTicks);
-            if (turnTick < st(WAVE_MIN_TURN_TICKS)) {
+            if (turnTick < st(1)) {
                 break;
             }
+            if (turnTick == lastMargin) {
+                continue;
+            }
+            lastMargin = turnTick;
             int runLengthTicks = std::min(horizonTicks, turnTick + st(WAVE_ESCAPE_TICKS));
             SimEnd turnEndReason;
             int turnedTicks = simulateOrbs(gameLayer, player1, player2, isDual, delayTicks, isDown, runLengthTicks, turnTick, runLengthTicks, &turnEndReason);
+            if (turnEndReason == SimEnd::StopSearch) {
+                state.simReplay = savedReplay;
+                return candidateResult;
+            }
             if (turnedTicks >= runLengthTicks) {
-                if (state.captureKillerObject && state.baseEscapeTicks < 0) {
-                    state.baseEscapeTicks = turnTick;
-                    state.baseCrashTicks = candidateResult;
-                }
+                markEscape(turnTick);
+                state.simReplay = savedReplay;
                 return horizonTicks;
             }
         }
+        if (!isQuickScore && g_waveDeepEscape) {
+            for (int marginTicks : TURN_MARGINS) {
+                if (marginTicks > 14) {
+                    break;
+                }
+                int turnTick = candidateResult - st(marginTicks);
+                if (turnTick < st(2)) {
+                    break;
+                }
+                SimEnd firstEnd;
+                int firstRun = simulateOrbs(gameLayer, player1, player2, isDual, delayTicks, isDown, horizonTicks, turnTick, targetTick, &firstEnd);
+                if (firstEnd == SimEnd::StopSearch) {
+                    break;
+                }
+                if (firstRun >= targetTick) {
+                    markEscape(turnTick);
+                    state.simReplay = savedReplay;
+                    return horizonTicks;
+                }
+                for (int secondMargin : SECOND_MARGINS) {
+                    int backTick = firstRun - st(secondMargin);
+                    if (backTick <= turnTick) {
+                        break;
+                    }
+                    int runLengthTicks = std::min(horizonTicks, backTick + st(WAVE_ESCAPE_TICKS));
+                    state.simReplay = savedReplay;
+                    state.simReplay.emplace_back(delayTicks + backTick, isDown);
+                    SimEnd secondEnd;
+                    int secondRun = simulateOrbs(gameLayer, player1, player2, isDual, delayTicks, isDown, runLengthTicks, turnTick, runLengthTicks, &secondEnd);
+                    state.simReplay = savedReplay;
+                    if (secondEnd == SimEnd::StopSearch) {
+                        return candidateResult;
+                    }
+                    if (secondRun >= runLengthTicks) {
+                        markEscape(turnTick);
+                        return horizonTicks;
+                    }
+                }
+            }
+        }
+        state.simReplay = savedReplay;
         return candidateResult;
     }
 
@@ -17452,7 +17513,7 @@ finally {
         return baseResult;
     }
 
-    int searchWave(PlayLayer* gameLayer, PlayerObject* player1, PlayerObject* player2, bool isDual, bool isDown, int horizonTicks, int maxDelayTicks, int baseDelay,
+    int searchWaveImpl(PlayLayer* gameLayer, PlayerObject* player1, PlayerObject* player2, bool isDual, bool isDown, int horizonTicks, int maxDelayTicks, int baseDelay,
         int* landingTick) {
         isMarginUsed = false;
         g_searchResumeDelay = 0;
@@ -17517,6 +17578,18 @@ finally {
             return debugBestDelay;
         }
         return 0;
+    }
+
+    int searchWave(PlayLayer* gameLayer, PlayerObject* player1, PlayerObject* player2, bool isDual, bool isDown, int horizonTicks, int maxDelayTicks, int baseDelay,
+        int* landingTick) {
+        g_waveDeepEscape = false;
+        int found = searchWaveImpl(gameLayer, player1, player2, isDual, isDown, horizonTicks, maxDelayTicks, baseDelay, landingTick);
+        if (found <= 0 && !g_simulationTimedOut && g_searchResumeDelay <= 0) {
+            g_waveDeepEscape = true;
+            found = searchWaveImpl(gameLayer, player1, player2, isDual, isDown, horizonTicks, maxDelayTicks, baseDelay, landingTick);
+            g_waveDeepEscape = false;
+        }
+        return found;
     }
 
     int searchDelay(PlayLayer* gameLayer, PlayerObject* player1, PlayerObject* player2, bool isDual, bool isDown, bool hasWave, int horizonTicks, int maxDelayTicks,
