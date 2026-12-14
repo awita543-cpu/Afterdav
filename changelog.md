@@ -1,6 +1,10 @@
 # 5.1.5
 
-Input Buffer in wave now tries turns right next to spikes, saws and in open sections, plus a two-turn escape.
+- Fix: Saws use their full round hitbox in the prediction, even when it is bigger than their object box.
+- Fix: Input Buffer in wave no longer holds a click for a long time when no safe delay exists.
+- Fix: A quick tap made while the buffer is still waiting for a safe tick is no longer lost.
+- Change: In wave, a click only counts as safe if there is at least 12 ticks to react before turning.
+- Build: Version is 5.1.5.
 
 # 5.1.4
 
