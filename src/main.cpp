@@ -17739,7 +17739,7 @@ finally {
         bool hasSwing = player1->m_isSwing || (player2 && player2->m_isSwing);
         // 4.4.9: in the wave every press and every release counts as an input, so two normal quick taps in an open
         // wave already reached the streak and switched the assist off. The wave now needs a much longer streak.
-        int const spamStreakNeeded = (hasWave && !hasShip) ? SPAM_STREAK_COUNT * 3 : SPAM_STREAK_COUNT;
+        int const spamStreakNeeded = (hasWave && !hasShip) ? SPAM_STREAK_COUNT * 6 : SPAM_STREAK_COUNT;
         if ((hasWave || hasShip || (hasUfo && state.ufoSmartEnabled) || (hasBall && state.ballSmartEnabled) || (hasSwing && state.swingSmartEnabled)) &&
             state.rapidInputTicks >= spamStreakNeeded) {
             if (state.explainEnabled) {
@@ -19289,7 +19289,7 @@ class $modify(BufPlayerObject, PlayerObject) {
             if ((state.isEnabled || g_pathCfg.enabled) && !state.ghostPlayer1 && !state.isSimulating) {
                 ensureGhosts(gameLayer);
             }
-            if (g_pathCfg.enabled && g_pathPrewarm && state.ghostPlayer1 && g_pathWarmed != state.ghostPlayer1 && gameLayer && currentTick > 2) {
+            if (((g_pathCfg.enabled && g_pathPrewarm) || state.isEnabled) && state.ghostPlayer1 && g_pathWarmed != state.ghostPlayer1 && gameLayer && currentTick > 2) {
                 g_pathWarmed = state.ghostPlayer1;
                 pathWarm(gameLayer, this);
             }
@@ -19661,7 +19661,11 @@ class $modify(BufBaseGameLayer, GJBaseGameLayer) {
         }
         GJBaseGameLayer::collisionCheckObjects(playerObject, &relevantObjects, static_cast<int>(relevantObjects.size()), deltaTime);
         if (!state.hasGhostDied && isGhost(playerObject)) {
-            CCRect const ghostBox = playerObject->getObjectRect();
+            CCRect ghostBox = playerObject->getObjectRect();
+            float const reach = playerObject->m_isDart ? 2.f : (isFlying(playerObject) ? 1.f : 0.f);
+            if (reach > 0.f) {
+                ghostBox = CCRect(ghostBox.origin.x - reach, ghostBox.origin.y - reach, ghostBox.size.width + reach * 2.f, ghostBox.size.height + reach * 2.f);
+            }
             for (auto* gameObject : relevantObjects) {
                 if (!hasType(HAZARD_OBJECT_TYPES, gameObject)) {
                     continue;

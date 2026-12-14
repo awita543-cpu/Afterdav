@@ -1,3 +1,10 @@
+# 5.0.8
+
+- Fix: Click Assist keeps a small safety gap from spikes and saws in wave, ship, ufo and swing, so it no longer plans paths that graze them.
+- Fix: Click Assist in wave stays on during fast spam through dense spike and saw sections.
+- Performance: The planner is warmed up right after a level starts, which removes the lag on the first click.
+- Build: Version is 5.0.8.
+
 # 5.0.7
 
 - Fix: Input Buffer now treats spikes, saws and other red hitboxes as deadly when it plans, including round ones.
