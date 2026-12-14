@@ -16160,7 +16160,7 @@ finally {
 
         float radius = gameObject->m_objectRadius;
         if (radius > 0.f) {
-            radius *= std::max(1.f, std::max(std::fabs(gameObject->getScaleX()), std::fabs(gameObject->getScaleY())));
+            radius *= std::max(std::fabs(gameObject->getScaleX()), std::fabs(gameObject->getScaleY()));
             radius = std::min(radius, std::max(boundsHalfW, boundsHalfH));
             return circleHitsRect(centerX, centerY, radius, rect);
         }
@@ -16266,6 +16266,51 @@ finally {
         }
     }
 
+    PlayLayer* g_hazardOwner = nullptr;
+    unsigned g_hazardCount = 0;
+    std::vector<std::pair<float, GameObject*>> g_hazards;
+    constexpr float HAZARD_REACH_X = 600.f;
+
+    void indexHazards(PlayLayer* gameLayer) {
+        if (!gameLayer || !gameLayer->m_objects) {
+            return;
+        }
+        unsigned const count = gameLayer->m_objects->count();
+        if (g_hazardOwner == gameLayer && g_hazardCount == count) {
+            return;
+        }
+        g_hazards.clear();
+        for (auto* gameObject : CCArrayExt<GameObject*>(gameLayer->m_objects)) {
+            if (gameObject && (gameObject->m_objectType == GameObjectType::Hazard || gameObject->m_objectType == GameObjectType::AnimatedHazard)) {
+                g_hazards.emplace_back(gameObject->getPositionX(), gameObject);
+            }
+        }
+        std::sort(g_hazards.begin(), g_hazards.end(), [](auto const& a, auto const& b) { return a.first < b.first; });
+        g_hazardOwner = gameLayer;
+        g_hazardCount = count;
+    }
+
+    bool ghostHitsHazard(PlayerObject* ghost) {
+        CCRect const full = ghost->getObjectRect();
+        CCRect const box = CCRect(full.origin.x + 0.5f, full.origin.y + 0.5f, full.size.width - 1.f, full.size.height - 1.f);
+        float const x = box.getMidX();
+        auto it = std::lower_bound(g_hazards.begin(), g_hazards.end(), x - HAZARD_REACH_X,
+            [](auto const& entry, float value) { return entry.first < value; });
+        for (; it != g_hazards.end() && it->first <= x + HAZARD_REACH_X; ++it) {
+            auto* gameObject = it->second;
+            if (gameObject->m_isDisabled || gameObject->m_isGroupDisabled || gameObject->m_isNoTouch) {
+                continue;
+            }
+            if (!state.harmlessObjects.empty() && state.harmlessObjects.contains(gameObject)) {
+                continue;
+            }
+            if (objectTouchesRect(gameObject, box)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     bool g_simulationTimedOut = false;
     constexpr int SIMULATION_TICK_CAP = 4800;
 
@@ -16327,6 +16372,7 @@ finally {
             }
         }
 
+        indexHazards(gameLayer);
         float deltaTime = state.tickLengthSeconds;
         if (!(deltaTime > 0.001f && deltaTime < 2.0f)) {
             deltaTime = TICK_DURATION;
@@ -16338,7 +16384,10 @@ finally {
 
         bool isBallRun = state.ballSmartEnabled && (player1->m_isBall || (isSecondPlayer && player2->m_isBall));
         int totalTicks = std::min(delayTicks + horizonTicks, SIMULATION_TICK_CAP);
-        double const hardLimitMilliseconds = std::min(state.budgetMilliseconds * 1.6 + 1.0, budgetCeiling() * 1.2);
+        double hardLimitMilliseconds = std::min(state.budgetMilliseconds * 1.6 + 1.0, budgetCeiling() * 1.2);
+        if (isWaveRun && !state.pathPlanning) {
+            hardLimitMilliseconds = std::max(hardLimitMilliseconds, 40.0);
+        }
         bool timedOut = false;
         int survivedTicks = 0;
         int airborneTicks = 0;
@@ -16400,6 +16449,9 @@ finally {
             checkGhost(gameLayer, state.ghostPlayer1, deltaTime);
             if (!state.hasGhostDied && isSecondPlayer) {
                 checkGhost(gameLayer, state.ghostPlayer2, deltaTime);
+            }
+            if (!state.hasGhostDied && (ghostHitsHazard(state.ghostPlayer1) || (isSecondPlayer && ghostHitsHazard(state.ghostPlayer2)))) {
+                state.hasGhostDied = true;
             }
 
             if (state.firstOrbRingObject && state.firstOrbPlayerObject && state.orbCloseSampleTick >= 0) {
@@ -16662,6 +16714,8 @@ finally {
     std::vector<RingObject*> g_orbCache;
 
     void clearOrbCache() {
+        g_hazardOwner = nullptr;
+        g_hazards.clear();
         g_orbCacheOwner = nullptr;
         g_orbCacheCount = 0;
         g_orbCache.clear();
@@ -17458,6 +17512,10 @@ finally {
                 return 0;
             }
         }
+        if (debugBestDelay > 0 && debugBestDelay + debugBestResult > baseDelay + st(4)) {
+            *landingTick = debugBestResult;
+            return debugBestDelay;
+        }
         return 0;
     }
 
@@ -17981,8 +18039,9 @@ finally {
             baseDelay = baseScore();
         }
 
-        if (isCubeStyleWave && isDown && maxDelayTicks > 0 && baseDelay < std::min(horizonTicks, st(48))) {
-            maxDelayTicks = std::max(maxDelayTicks, st(48));
+        if (isCubeStyleWave && isDown && maxDelayTicks > 0 && baseDelay < std::min(horizonTicks, st(96))) {
+            maxDelayTicks = std::max(maxDelayTicks, st(96));
+            state.budgetMilliseconds = std::max(state.budgetMilliseconds, 40.0);
             g_searchWindowTicks = std::max(g_searchWindowTicks, maxDelayTicks);
         }
 

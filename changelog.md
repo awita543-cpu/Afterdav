@@ -1,3 +1,10 @@
+# 5.1.4
+
+- Fix: Input Buffer now detects saws and spikes by itself, so saws are no longer invisible to the prediction.
+- Fix: Input Buffer in wave can delay a deadly click up to 96 ticks and uses the safest delay when none is perfect.
+- Note: Heavy saw sections can lag more while the buffer searches.
+- Build: Version is 5.1.4.
+
 # 5.1.3
 
 - Fix: Input Buffer in wave can delay a click that would die up to 48 ticks, even when the stage delay is lower.

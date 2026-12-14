@@ -1,4 +1,6 @@
-# DAV MOD 5.1.3
+# DAV MOD 5.1.4
+
+5.1.4: Input Buffer checks every saw and spike of the level by itself and can delay a deadly wave click much longer.
 
 5.1.3: Input Buffer in wave can hold a deadly early click longer, so it can clear saws and spikes.
 
