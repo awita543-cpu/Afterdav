@@ -37,6 +37,7 @@ struct Style {
     bool deep = true;
     bool steady = false;
     int prefer = 0;
+    int early = 0;
 };
 
 struct Config {
@@ -175,7 +176,7 @@ struct Controller {
             }
             return 0;
         }
-        int const comfort = comfortFor(horizon, strength, style.wall);
+        int const comfort = std::clamp(comfortFor(horizon, strength, style.wall) + horizon * style.early / 100, 1, std::max(1, horizon - 1));
         if (keep > comfort) {
             armed = false;
             quiet = std::clamp(keep - comfort - 1, 0, quietTicksFor(horizon));

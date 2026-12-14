@@ -8,7 +8,7 @@
   },
   "id": "after.dav",
   "name": "DavMod",
-  "version": "5.0.4",
+  "version": "5.0.6",
   "developer": "DavStudio",
   "description": "a predictive input assist with spam assist, a clean control panel in english and spanish, built in help and optional interface sounds.",
   "tags": [
@@ -893,6 +893,70 @@
       "name": "see orbs",
       "description": "takes orbs into account so it does not click on a deadly one",
       "default": true
+    },
+    "path-arm": {
+      "type": "bool",
+      "name": "portal start",
+      "description": "starts helping right at a portal if you were clicking before it",
+      "default": true
+    },
+    "path-prewarm": {
+      "type": "bool",
+      "name": "preload",
+      "description": "prepares the planner when the level starts to reduce stutter",
+      "default": true
+    },
+    "path-max": {
+      "type": "bool",
+      "name": "max precision",
+      "description": "never skips planning, costs fps",
+      "default": false
+    },
+    "path-keep": {
+      "type": "bool",
+      "name": "never give up",
+      "description": "keeps trying when it cannot find a path",
+      "default": true
+    },
+    "path-early": {
+      "type": "int",
+      "name": "react early %",
+      "description": "higher turns sooner",
+      "default": 0,
+      "min": -20,
+      "max": 30
+    },
+    "path-arm-clicks": {
+      "type": "int",
+      "name": "portal clicks",
+      "description": "clicks needed before a portal",
+      "default": 1,
+      "min": 1,
+      "max": 4
+    },
+    "path-grace": {
+      "type": "int",
+      "name": "portal wait (ms)",
+      "description": "time it keeps helping while you start spamming",
+      "default": 500,
+      "min": 100,
+      "max": 2000
+    },
+    "path-retry": {
+      "type": "int",
+      "name": "retry after (ms)",
+      "description": "pause after giving up",
+      "default": 1000,
+      "min": 100,
+      "max": 2000
+    },
+    "path-turn-gap": {
+      "type": "int",
+      "name": "turn pause",
+      "description": "extra ticks between turns",
+      "default": 0,
+      "min": 0,
+      "max": 6
     },
     "path-wave-sight": {
       "type": "int",

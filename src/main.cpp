@@ -265,6 +265,7 @@ namespace {
     void rearmAssist();
     bool ensureGhosts(PlayLayer* gameLayer);
     int pathAction(PlayLayer* playLayer, PlayerObject* player, SpamMode mode);
+    void pathWarm(PlayLayer* playLayer, PlayerObject* player);
 
     constexpr double LADDER_REFERENCE_WORK = 1408.0;
 
@@ -3351,6 +3352,19 @@ finally {
     constexpr double PATH_PLAN_BUDGET_MIN_MS = 0.75;
     constexpr double PATH_MUTE_SECONDS = 1.0;
     bool g_spamActive = false;
+    bool g_pathArm = true;
+    bool g_pathPrewarm = true;
+    bool g_pathMax = false;
+    bool g_pathKeep = true;
+    int g_pathEarly = 0;
+    int g_pathArmClicks = 1;
+    int g_pathGraceMs = 500;
+    int g_pathRetryMs = 1000;
+    int g_pathTurnGap = 0;
+    int g_pathSeenMode = -1;
+    double g_pathModeSince = -1e9;
+    double g_pathGraceUntil = 0.0;
+    void const* g_pathWarmed = nullptr;
     bool g_spamDown = false;
     bool g_spamSending = false;
     bool g_spamUserHeld = false;
@@ -3417,6 +3431,18 @@ finally {
         g_pathLight = mod->getSettingValue<bool>("path-light");
         g_pathPortals = mod->getSettingValue<bool>("path-portals");
         g_pathOrbs = mod->getSettingValue<bool>("path-orbs");
+        auto const number = [mod](char const* key, int low, int high) {
+            return static_cast<int>(std::clamp<int64_t>(mod->getSettingValue<int64_t>(key), low, high));
+        };
+        g_pathArm = mod->getSettingValue<bool>("path-arm");
+        g_pathPrewarm = mod->getSettingValue<bool>("path-prewarm");
+        g_pathMax = mod->getSettingValue<bool>("path-max");
+        g_pathKeep = mod->getSettingValue<bool>("path-keep");
+        g_pathEarly = number("path-early", -20, 30);
+        g_pathArmClicks = number("path-arm-clicks", 1, 4);
+        g_pathGraceMs = number("path-grace", 100, 2000);
+        g_pathRetryMs = number("path-retry", 100, 2000);
+        g_pathTurnGap = number("path-turn-gap", 0, 6);
         g_pathWaveSight = static_cast<int>(std::clamp<int64_t>(mod->getSettingValue<int64_t>("path-wave-sight"), 50, 200));
         g_pathShipSight = static_cast<int>(std::clamp<int64_t>(mod->getSettingValue<int64_t>("path-ship-sight"), 50, 200));
         g_pathExtraGap = static_cast<int>(std::clamp<int64_t>(mod->getSettingValue<int64_t>("path-extra-gap"), 0, 10));
@@ -3565,7 +3591,7 @@ finally {
         else if (!g_spamCfg.on[mode] && !pathOn) {
             spamStop(playLayer, ", mode off");
         }
-        else if (!g_spamMeter.alive(spamNow(), pathOn ? g_pathCfg.trigger : g_spamCfg.trigger)) {
+        else if (!g_spamMeter.alive(spamNow(), pathOn ? g_pathCfg.trigger : g_spamCfg.trigger) && !(pathOn && spamNow() < g_pathGraceUntil)) {
             spamStop(playLayer, "");
         }
         else {
@@ -3578,8 +3604,14 @@ finally {
             }
             int const action = pathOn ? pathAction(playLayer, player, mode) : spamStepOnce(player, tick);
             if (action == dvpath::ACTION_ABORT) {
-                g_pathMuteUntil = spamNow() + PATH_MUTE_SECONDS;
-                spamStop(playLayer, ", path assist could not plan");
+                if (!g_pathKeep) {
+                    g_pathMuteUntil = spamNow() + g_pathRetryMs / 1000.0;
+                    spamStop(playLayer, ", path assist could not plan");
+                }
+                else {
+                    g_pathCtl.start(g_spamDown);
+                    g_pathCtl.urgent = true;
+                }
             }
             else if (action) {
                 spamSend(playLayer, action > 0);
@@ -3587,7 +3619,49 @@ finally {
         }
     }
 
+    void pathAutoStart(PlayLayer* playLayer, PlayerObject* player) {
+        if (!playLayer || !player || player->m_isDead || state.isSimulating) {
+            return;
+        }
+        spamRefreshSettings();
+        if (!g_pathCfg.enabled) {
+            return;
+        }
+        double const now = spamNow();
+        SpamMode const mode = spamModeOf(player);
+        if (static_cast<int>(mode) != g_pathSeenMode) {
+            g_pathSeenMode = mode;
+            g_pathModeSince = now;
+        }
+        if (!g_pathArm || !pathWanted(mode, playLayer)) {
+            return;
+        }
+        bool const entering = now - g_pathModeSince < 0.3
+            && g_spamMeter.count >= g_pathArmClicks
+            && now - std::max(g_spamMeter.lastPress, g_spamMeter.lastRelease) <= g_pathGraceMs / 1000.0;
+        bool const spamming = g_spamMeter.spamming(g_pathCfg.trigger, 2) && g_spamMeter.alive(now, g_pathCfg.trigger);
+        if (!(entering || spamming) || !ensureGhosts(playLayer)) {
+            return;
+        }
+        g_spamActive = true;
+        g_spamDown = g_spamUserHeld;
+        state.hasAppliedInput = g_spamUserHeld;
+        g_spamCps = spamCpsFor(mode);
+        g_spamSince = now;
+        g_spamClicks = 0;
+        g_spamLastMode = mode;
+        g_pathCtl.start(g_spamDown);
+        g_pathCtl.urgent = true;
+        g_pathAnchorSet = false;
+        g_pathScale = 100;
+        g_pathGraceUntil = now + g_pathGraceMs / 1000.0;
+        resetPending();
+        appendTerminalLog(fmt::format("path assist: auto start ({})", SPAM_MODE_KEYS[mode]));
+    }
+
     void spamReset() {
+        g_pathSeenMode = -1;
+        g_pathGraceUntil = 0.0;
         g_spamActive = false;
         g_spamDown = false;
         g_spamPulse.held = false;
@@ -4120,7 +4194,7 @@ finally {
                 "Hold your spam and the mod clicks for you at a steady, even rate. Stop and you get the button back.\nTrigger cps: how fast you must spam to start it (3 to 50).\nQuick start: takes over after 2 clicks instead of 3.\nGo straight: ship, wave, ufo and swing keep their height.\nMatch speed: copies your own spam speed.\nEach mode tile turns it on or off and sets its cps.",
                 "Draws the whole game at a lower resolution to gain fps, then stretches it to your screen. The panel stays sharp.\nResolution goes from 100% (normal) down to 20%. Use - / + or tap a preset.\nBlurry smooths the stretched image. Pixelated keeps hard square pixels. Mixed blends both looks.\nMSAA 4x smooths jagged edges (Windows only).\nBelow the controls you can see how many pixels the game is really drawing.\nThe three buttons at the bottom switch between the resolution, simple mode and boost pages.\nSIMPLE MODE: the big button turns it on or off. Then pick what to remove: player particles, effect particles (portals, pads, orbs), level particles (decoration), icon trail, fade trail, rings, impacts, spawn effect, or hide the wave trail. Each option works alone or together.\nBetter culling skips drawing particles outside the screen. The wave trail stays visible unless you hide it. ALL BUT WAVE picks everything except the wave, NONE clears every option.\nBOOST: FRAME EXTRAPOLATION skips drawing some frames and shows the last one moved with the camera, RATIO says how many frames share one real frame and AUTO does it only when the game is slow. DYNAMIC RES lowers the resolution by itself under load and raises it back, the resolution of the first page is its maximum and FLOOR its minimum. PARTICLE BUDGET draws only LIMIT particle systems per frame and skips the ones far outside the screen. AUTO LITE hides particles, trails, rings, impacts and spawn effects while the game is slow and brings them back after. The wave trail is never touched.\nUNLOCK FPS (beta, Android and iOS only): removes the frame limit your phone puts on the game. On iOS the limit is your screen refresh rate. The gear opens the limits: 60, 120, 144, 240, 360, no limit or extreme. Extreme forces the highest possible rate and can heat the phone and drain the battery, so it asks you to tap it twice.",
                 "Opens the list of versions so you can update or go back to an older one.",
-                "PATH ASSIST: the mod steers while you spam, in wave, ship, ufo and swing.\nPAGE 1: path assist on/off. Human shake: moves like a person. Look further: plans ahead more. Fast start: 2 clicks. Starts at: cps that activates it. Sees ahead: reaction distance. Shake amount and delay. Wall space. Modes and max cps.\nPAGE 2: Portals: keeps helping after portals. Stay level: avoids drifting up or down. Light mode: more fps. See orbs: avoids deadly orbs. Wave and ship sight: how far it looks. Extra gap: more room from spikes. Level range: allowed drift. Work per frame: more is precise, less gives fps. Tight spots: extra moves in narrow places.\nTap the bottom box to change page.",
+                "PATH ASSIST: the mod steers while you spam, in wave, ship, ufo and swing.\nPAGE 1: path assist on/off. Human shake: moves like a person. Look further: plans ahead more. Fast start: 2 clicks. Starts at: cps that activates it. Sees ahead: reaction distance. Shake amount and delay. Wall space. Modes and max cps.\nPAGE 2: Portals: keeps helping after portals. Stay level: avoids drifting up or down. Light mode: more fps. See orbs: avoids deadly orbs. Wave and ship sight: how far it looks. Extra gap: more room from spikes. Level range: allowed drift. Work per frame: more is precise, less gives fps. Tight spots: extra moves in narrow places.\nPAGE 3: Portal start: helps right at the portal if you were clicking. Preload: less stutter. Max precision: never skips planning. Never give up. React early. Portal clicks and wait. Retry after. Turn pause.\nTap the bottom box to change page.",
             },
             {
                 "Registro en vivo de todo lo que hace AfterDav: cambios de etapa, clics guardados, predicciones y búsqueda de actualizaciones.\nCOPIAR pasa el registro al portapapeles.\nAMPLIAR abre una vista más grande con desplazamiento.\nSAFE MODE evita que los niveles que pases cuenten como completados.\nTERMINAL abre el registro en su propia ventana (solo PC).",
@@ -4130,7 +4204,7 @@ finally {
                 "Mantén tu spam y el mod clickea por ti a un ritmo constante y parejo. Cuando paras, recuperas el botón.\nCps de activación: qué tan rápido debes spamear para que empiece (3 a 50).\nInicio rápido: toma el control tras 2 clics en vez de 3.\nIr recto: ship, wave, ufo y swing mantienen su altura.\nIgualar velocidad: copia tu propia velocidad de spam.\nCada recuadro de modo lo activa o apaga y fija sus cps.",
                 "Dibuja todo el juego a menor resolución para ganar fps y lo estira a tu pantalla. El panel se ve nítido igual.\nLa resolución va de 100% (normal) a 20%. Usa - / + o toca un preset.\nBorroso suaviza la imagen estirada. Pixelado deja píxeles cuadrados duros. Mixto combina ambos looks.\nMSAA 4x suaviza los bordes dentados (solo Windows).\nDebajo de los controles ves cuántos píxeles dibuja realmente el juego.\nLos tres botones de abajo cambian entre las páginas de resolución, modo simple y boost.\nMODO SIMPLE: el botón grande lo activa o apaga. Luego elige qué quitar: partículas del jugador, de efectos (portales, pads, orbes), del nivel (decoración), trail del icono, trail fade, anillos, impactos, efecto de spawn, o inclusive ocultar el trail del wave. Cada opción funciona sola o junto a otras.\nMejor culling evita dibujar partículas fuera de la pantalla. El trail del wave se queda visible salvo que lo ocultes. TODO MENOS WAVE elige todo menos el wave, NINGUNO limpia todas las opciones.\nBOOST: EXTRAPOLACIÓN DE FRAMES omite dibujar algunos frames y muestra el último movido con la cámara, RATIO dice cuántos frames comparten un frame real y AUTO lo hace solo cuando el juego va lento. RES DINÁMICA baja la resolución sola bajo carga y la sube de nuevo, la resolución de la primera página es su máximo y MÍNIMO su piso. LÍMITE DE PARTÍCULAS dibuja solo TOPE sistemas por frame y omite los que están lejos de la pantalla. AUTO LITE oculta partículas, trails, anillos, impactos y efectos de spawn mientras el juego va lento y los devuelve después. El trail del wave nunca se toca.\nDESBLOQUEAR FPS (beta, solo Android e iOS): quita el límite de fps que el celular le pone al juego. En iOS el tope es la frecuencia de tu pantalla. El engranaje abre los límites: 60, 120, 144, 240, 360, sin límite o agresivo. Agresivo fuerza el máximo posible y puede calentar el celular y gastar batería, por eso pide tocarlo dos veces.",
                 "Abre la lista de versiones para actualizar o volver a una anterior.",
-                "PATH ASSIST: el mod dirige mientras spameas, en wave, nave, ufo y swing.\nPÁGINA 1: activar o apagar. Movimiento humano: se mueve como persona. Ver más lejos: anticipa más. Inicio rápido: 2 clics. Se activa a: cps que lo encienden. Anticipación: con cuánto adelanto reacciona. Cuánto y cuándo tiembla. Distancia a paredes. Modos y cps máximos.\nPÁGINA 2: Portales: sigue ayudando tras un portal. Mantener nivel: evita subir o bajar de más. Modo ligero: más fps. Ver orbes: evita orbes mortales. Alcance wave y nave: cuánto mira. Espacio extra: más lejos de pinchos. Margen de nivel: desvío permitido. Cálculo por frame: más precisa, menos da fps. Pasillos estrechos: movimientos extra.\nToca el cuadro de abajo para cambiar de página.",
+                "PATH ASSIST: el mod dirige mientras spameas, en wave, nave, ufo y swing.\nPÁGINA 1: activar o apagar. Movimiento humano: se mueve como persona. Ver más lejos: anticipa más. Inicio rápido: 2 clics. Se activa a: cps que lo encienden. Anticipación: con cuánto adelanto reacciona. Cuánto y cuándo tiembla. Distancia a paredes. Modos y cps máximos.\nPÁGINA 2: Portales: sigue ayudando tras un portal. Mantener nivel: evita subir o bajar de más. Modo ligero: más fps. Ver orbes: evita orbes mortales. Alcance wave y nave: cuánto mira. Espacio extra: más lejos de pinchos. Margen de nivel: desvío permitido. Cálculo por frame: más precisa, menos da fps. Pasillos estrechos: movimientos extra.\nPÁGINA 3: Inicio en portal: ayuda al entrar si venías clickeando. Precargar: menos tirón. Máx. precisión: nunca salta cálculos. No rendirse. Girar antes. Clics y espera de portal. Reintento. Pausa al girar.\nToca el cuadro de abajo para cambiar de página.",
             },
         };
         int const index = std::clamp(tab, 0, 7);
@@ -11311,6 +11385,15 @@ finally {
             {"extra gap", "espacio extra"},
             {"level range", "margen nivel"},
             {"work per frame", "cálculo/frame"},
+            {"portal start", "inicio en portal"},
+            {"preload", "precargar"},
+            {"max precision", "máx. precisión"},
+            {"never give up", "no rendirse"},
+            {"react early", "girar antes"},
+            {"portal clicks", "clics portal"},
+            {"portal wait", "espera portal"},
+            {"retry after", "reintento"},
+            {"turn pause", "pausa al girar"},
             {"tight spots", "pasillos estrechos"},
             {"tap to change", "toca para cambiar"},
             {"helping", "ayudando"},
@@ -11337,14 +11420,18 @@ finally {
         auto* mod = Mod::get();
         bool const masterOn = mod->getSettingValue<bool>("path-enabled");
         bool const human = mod->getSettingValue<bool>("path-human");
-        bool const more = m_pathPage == 1;
+        bool const more = m_pathPage != 0;
+        bool const third = m_pathPage == 2;
         static char const* const mainKeys[PATH_CHIP_COUNT] = { "path-enabled", "path-human", "path-safe", "path-quick-start" };
         static char const* const mainText[PATH_CHIP_COUNT] = { "path assist", "human shake", "look further", "fast start" };
         static char const* const moreKeys[PATH_CHIP_COUNT] = { "path-portals", "path-steady", "path-light", "path-orbs" };
         static char const* const moreText[PATH_CHIP_COUNT] = { "portals", "stay level", "light mode", "see orbs" };
-        auto const* chipKeys = more ? moreKeys : mainKeys;
-        auto const* chipText = more ? moreText : mainText;
-        std::string signature = more ? "b" : "a";
+        static char const* const lastKeys[PATH_CHIP_COUNT] = { "path-arm", "path-prewarm", "path-max", "path-keep" };
+        static char const* const lastText[PATH_CHIP_COUNT] = { "portal start", "preload", "max precision", "never give up" };
+        auto const* chipKeys = third ? lastKeys : (more ? moreKeys : mainKeys);
+        auto const* chipText = third ? lastText : (more ? moreText : mainText);
+        std::string signature = third ? "c" : (more ? "b" : "a");
+        for (char const* key : { "path-early", "path-arm-clicks", "path-grace", "path-retry", "path-turn-gap" }) { signature += fmt::format("|{}", spamIntSetting(key)); }
         signature += mod->getSettingValue<bool>("path-deep") ? '1' : '0';
         for (int index = 0; index < PATH_CHIP_COUNT; ++index) { signature += mod->getSettingValue<bool>(chipKeys[index]) ? '1' : '0'; }
         for (char const* key : { "path-trigger-cps", "path-strength", "path-tremble", "path-jitter", "path-wave-sight", "path-ship-sight", "path-extra-gap", "path-level-band", "path-budget" }) { signature += fmt::format("|{}", spamIntSetting(key)); }
@@ -11394,6 +11481,15 @@ finally {
                 stepValues[index] = fmt::format("{}{}", spamIntSetting(keys[index]), units[index]);
             }
         }
+        if (third) {
+            static char const* const names[PATH_STEP_COUNT] = { "react early", "portal clicks", "portal wait", "retry after", "turn pause" };
+            static char const* const keys[PATH_STEP_COUNT] = { "path-early", "path-arm-clicks", "path-grace", "path-retry", "path-turn-gap" };
+            static char const* const units[PATH_STEP_COUNT] = { "%", "", " ms", " ms", "" };
+            for (int index = 0; index < PATH_STEP_COUNT; ++index) {
+                stepNames[index] = names[index];
+                stepValues[index] = fmt::format("{}{}", spamIntSetting(keys[index]), units[index]);
+            }
+        }
         for (int index = 0; index < PATH_STEP_COUNT; ++index) {
             if (redraw) {
                 drawCurvedRect(m_pathBar, pathStepCellRect(index), 8.f, panelTint(8), color4(accentColor(), 70), 1.f);
@@ -11406,7 +11502,7 @@ finally {
         }
 
         for (int index = 0; index < PATH_MODE_COUNT; ++index) {
-            bool const shown = !more || index == 0;
+            bool const shown = !more || (!third && index == 0);
             for (auto* label : { m_pathTileNames[index], m_pathTileStates[index], m_pathTileValues[index] }) {
                 if (label) { label->setVisible(shown); }
             }
@@ -11464,9 +11560,9 @@ finally {
             }
         }
         std::string const lines[3] = {
-            std::string(more ? tr2("tap this box to go back", "toca este cuadro para volver") : tr2("tap this box for more options", "toca este cuadro para más opciones")),
+            std::string(third ? tr2("tap this box for page 1", "toca este cuadro para la página 1") : (more ? tr2("tap this box for page 3", "toca este cuadro para la página 3") : tr2("tap this box for more options", "toca este cuadro para más opciones"))),
             std::string(tr2("works in wave, ship, ufo and swing copter. not in platformer levels.", "funciona en wave, ship, ufo y swing copter. no en niveles de plataforma.")),
-            std::string(more ? tr2("higher sight and work cost fps.", "más alcance y trabajo cuestan fps.") : tr2("page 1 of 2", "página 1 de 2")),
+            std::string(more ? tr2("higher sight and work cost fps.", "más alcance y trabajo cuestan fps.") : tr2("page 1 of 3", "página 1 de 3")),
         };
         if (m_pathHintLabel) { m_pathHintLabel->setVisible(!more); }
         for (int line = 0; line < 3; ++line) {
@@ -14242,7 +14338,7 @@ finally {
                         return HitTarget::PathTileStep;
                     }
                 }
-                if ((m_pathPage == 0 || index == 0) && pathTileRect(index).containsPoint(point)) {
+                if ((m_pathPage == 0 || (m_pathPage == 1 && index == 0)) && pathTileRect(index).containsPoint(point)) {
                     if (stageSlot) { *stageSlot = index; }
                     return HitTarget::PathTile;
                 }
@@ -14654,7 +14750,7 @@ finally {
         }
 
         if (target == HitTarget::PathPage) {
-            m_pathPage = 1 - m_pathPage;
+            m_pathPage = (m_pathPage + 1) % 3;
             refreshPath();
             return;
         }
@@ -14665,13 +14761,22 @@ finally {
             if (target == HitTarget::PathChip && slot >= 0 && slot < PATH_CHIP_COUNT) {
                 static char const* const chipKeys[PATH_CHIP_COUNT] = { "path-enabled", "path-human", "path-safe", "path-quick-start" };
                 static char const* const moreKeys[PATH_CHIP_COUNT] = { "path-portals", "path-steady", "path-light", "path-orbs" };
-                char const* key = m_pathPage == 1 ? moreKeys[slot] : chipKeys[slot];
+                static char const* const lastKeys[PATH_CHIP_COUNT] = { "path-arm", "path-prewarm", "path-max", "path-keep" };
+                char const* key = m_pathPage == 2 ? lastKeys[slot] : (m_pathPage == 1 ? moreKeys[slot] : chipKeys[slot]);
                 mod->setSettingValue<bool>(key, !mod->getSettingValue<bool>(key));
             }
             else if (target == HitTarget::PathStep && slot >= 0 && slot < PATH_STEP_COUNT * 2) {
                 int const index = slot / 2;
                 bool const plus = (slot % 2) == 1;
-                if (m_pathPage == 1) {
+                if (m_pathPage == 2) {
+                    static char const* const keys[5] = { "path-early", "path-arm-clicks", "path-grace", "path-retry", "path-turn-gap" };
+                    static int const lows[5] = { -20, 1, 100, 100, 0 };
+                    static int const highs[5] = { 30, 4, 2000, 2000, 6 };
+                    static int const steps[5] = { 5, 1, 100, 100, 1 };
+                    int const value = spamIntSetting(keys[index]) + (plus ? steps[index] : -steps[index]);
+                    mod->setSettingValue<int64_t>(keys[index], std::clamp(value, lows[index], highs[index]));
+                }
+                else if (m_pathPage == 1) {
                     static char const* const keys[5] = { "path-wave-sight", "path-ship-sight", "path-extra-gap", "path-level-band", "path-budget" };
                     static int const lows[5] = { 50, 50, 0, 2, 1 };
                     static int const highs[5] = { 200, 200, 10, 40, 8 };
@@ -16331,6 +16436,23 @@ finally {
 
     double clickMs();
 
+    void pathWarm(PlayLayer* playLayer, PlayerObject* player) {
+        if (state.isSimulating || !playLayer || !player || player->m_isDead) {
+            return;
+        }
+        double const savedBudget = state.budgetMilliseconds;
+        state.budgetMilliseconds = std::min(savedBudget, 2.0);
+        state.firstStepScale = 1.f;
+        g_simulationTimedOut = false;
+        searchStartTime = std::chrono::steady_clock::now();
+        SimEnd simulationEnd;
+        state.skipPressHandling = true;
+        simulate(playLayer, player, nullptr, false, 0, false, 8, -1, 8, &simulationEnd);
+        state.skipPressHandling = false;
+        state.budgetMilliseconds = savedBudget;
+        g_simulationTimedOut = false;
+    }
+
     int pathAction(PlayLayer* playLayer, PlayerObject* player, SpamMode mode) {
         if (state.isSimulating || !playLayer || !player || player->m_isDead) {
             return 0;
@@ -16345,7 +16467,7 @@ finally {
         PlayerObject* player2 = isDual ? playLayer->m_player2 : nullptr;
         int const strength = g_pathCfg.strength;
         int const horizon = std::max(6, st(dvpath::horizonFor(kind, mode == SM_SHIP, strength, g_pathCfg.safe)) * g_pathScale / 100 * (mode == SM_WAVE ? g_pathWaveSight : (mode == SM_SHIP ? g_pathShipSight : 100)) / 100);
-        int const minGap = st(dvpath::gapFor(kind, g_pathCfg.cps[mode], tap ? 2 : 1));
+        int const minGap = st(dvpath::gapFor(kind, g_pathCfg.cps[mode], tap ? 2 : 1)) + st(g_pathTurnGap);
         bool const applied = state.hasAppliedInput;
         double const savedBudget = state.budgetMilliseconds;
         unsigned const frame = CCDirector::get()->getTotalFrames();
@@ -16355,7 +16477,8 @@ finally {
         }
         ++g_pathCalls;
         double const frameLimit = g_pathCtl.urgent ? g_pathBudgetMs * 1.5 : g_pathBudgetMs;
-        if (g_pathSpentMs >= frameLimit || (g_pathLight && g_pathAnchorSet && !g_pathCtl.urgent && (g_pathCalls & 1u))) {
+        bool const saving = g_pathLight && !g_pathMax;
+        if (g_pathSpentMs >= frameLimit || (saving && g_pathAnchorSet && !g_pathCtl.urgent && (g_pathCalls & 1u))) {
             g_pathCtl.sync(applied);
             g_pathCtl.idle();
             return 0;
@@ -16373,6 +16496,7 @@ finally {
         double const ahead = (y + (y - g_pathLastY) / elapsed * st(mode == SM_SHIP ? 24 : 8) - g_pathAnchorY) * (player->m_isUpsideDown ? -1.0 : 1.0);
         g_pathLastY = y;
         dvpath::Style style = g_pathCfg.style;
+        style.early = g_pathEarly;
         style.prefer = !style.steady ? 0 : (ahead < -g_pathBand ? 1 : (ahead > g_pathBand ? -1 : 0));
         float margin = style.wall == dvpath::WALL_CLOSE ? 1.f : (style.wall == dvpath::WALL_FAR ? 6.f : 3.f);
         margin += static_cast<float>(g_pathExtraGap);
@@ -17278,6 +17402,9 @@ finally {
         debugBestResult = -1;
         int waveBestDelay = 0;
         int waveBestResult = baseDelay;
+        int waveLateDelay = 0;
+        int waveLateResult = 0;
+        int waveLateReach = baseDelay + st(12);
         int previousDelay = 0;
         for (int candidateDelay : delayLadder(maxDelayTicks)) {
             SimEnd simulationEnd;
@@ -17292,6 +17419,11 @@ finally {
                 break;
             }
             if (hasWave) {
+                if (candidateResult >= st(20) && candidateDelay + candidateResult > waveLateReach + 2) {
+                    waveLateDelay = candidateDelay;
+                    waveLateResult = candidateResult;
+                    waveLateReach = candidateDelay + candidateResult;
+                }
 
                 if (candidateResult >= horizonTicks && candidateResult - baseDelay >= candidateDelay * 2 + 6) {
                     waveBestDelay = candidateDelay;
@@ -17351,6 +17483,10 @@ finally {
         if (hasWave && waveBestDelay > 0) {
             *landingTick = waveBestResult;
             return waveBestDelay;
+        }
+        if (hasWave && waveLateDelay > 0) {
+            *landingTick = waveLateResult;
+            return waveLateDelay;
         }
         return 0;
     }
@@ -17664,7 +17800,7 @@ finally {
         if (hasWave) {
             horizonTicks = fullWaveHorizon(isMini);
             if (baseDelayTicks > 60) {
-                horizonTicks = std::max(horizonTicks, st(std::min(baseDelayTicks + 20, HORIZON_CAP_TICKS)));
+                horizonTicks = std::max(horizonTicks, st(std::min(baseDelayTicks + 60, HORIZON_CAP_TICKS)));
             }
         }
         int maxDelayTicks = st(baseDelayTicks);
@@ -19123,6 +19259,13 @@ class $modify(BufPlayerObject, PlayerObject) {
             ++currentTick;
             if ((state.isEnabled || g_pathCfg.enabled) && !state.ghostPlayer1 && !state.isSimulating) {
                 ensureGhosts(gameLayer);
+            }
+            if (g_pathCfg.enabled && g_pathPrewarm && state.ghostPlayer1 && g_pathWarmed != state.ghostPlayer1 && gameLayer && currentTick > 2) {
+                g_pathWarmed = state.ghostPlayer1;
+                pathWarm(gameLayer, this);
+            }
+            if (!g_spamActive) {
+                pathAutoStart(gameLayer, this);
             }
             if (g_spamActive) {
                 spamTick(gameLayer, this, static_cast<unsigned>(currentTick));

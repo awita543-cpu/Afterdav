@@ -1,3 +1,16 @@
+# 5.0.6
+
+- Fix: Input Buffer in wave now accepts early clicks that need a long delay when they survive longer than clicking right away.
+- Improved: Wave search looks further past long delays.
+- Build: Version is 5.0.6.
+
+# 5.0.5
+
+- Fix: Path Assist now starts when you enter a supported mode through a portal while you were already clicking.
+- Performance: Preload warms up the planner at level start to reduce the stutter on the first click.
+- New: Third options page with portal start, preload, max precision, never give up, react early, portal clicks, portal wait, retry after and turn pause.
+- Build: Version is 5.0.5.
+
 # 5.0.4
 
 - Panel: The Path Assist tab is now translated to Spanish.
