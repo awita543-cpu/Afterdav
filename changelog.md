@@ -1,3 +1,15 @@
+# 5.1.3
+
+- Fix: Input Buffer in wave can delay a click that would die up to 48 ticks, even when the stage delay is lower.
+- Fix: Input Buffer in wave only accepts a delay that really gets past the next saw or spike.
+- Build: Version is 5.1.3.
+
+# 5.1.2
+
+- Fix: Input Buffer and Path Assist now use the full icon hitbox against spikes and saws in wave, ship, ufo and swing.
+- Change: Path Assist returns to the 5.0.9 planner, because 5.1.0 and 5.1.1 clicked less and were less precise.
+- Build: Version is 5.1.2.
+
 # 5.1.1
 
 - Fix: Path Assist now plans routes with many turns or taps in ship, ufo, swing and wave.

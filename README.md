@@ -1,4 +1,8 @@
-# DAV MOD 5.1.1
+# DAV MOD 5.1.3
+
+5.1.3: Input Buffer in wave can hold a deadly early click longer, so it can clear saws and spikes.
+
+5.1.2: Prediction uses the full icon hitbox against spikes and saws in every mode, and Path Assist returns to the 5.0.9 planner.
 
 5.1.1: Path Assist plans full routes in ship, ufo, swing and wave with less lag, and Input Buffer in wave handles spike and saw sections.
 
