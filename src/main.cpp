@@ -4120,7 +4120,7 @@ finally {
                 "Hold your spam and the mod clicks for you at a steady, even rate. Stop and you get the button back.\nTrigger cps: how fast you must spam to start it (3 to 50).\nQuick start: takes over after 2 clicks instead of 3.\nGo straight: ship, wave, ufo and swing keep their height.\nMatch speed: copies your own spam speed.\nEach mode tile turns it on or off and sets its cps.",
                 "Draws the whole game at a lower resolution to gain fps, then stretches it to your screen. The panel stays sharp.\nResolution goes from 100% (normal) down to 20%. Use - / + or tap a preset.\nBlurry smooths the stretched image. Pixelated keeps hard square pixels. Mixed blends both looks.\nMSAA 4x smooths jagged edges (Windows only).\nBelow the controls you can see how many pixels the game is really drawing.\nThe three buttons at the bottom switch between the resolution, simple mode and boost pages.\nSIMPLE MODE: the big button turns it on or off. Then pick what to remove: player particles, effect particles (portals, pads, orbs), level particles (decoration), icon trail, fade trail, rings, impacts, spawn effect, or hide the wave trail. Each option works alone or together.\nBetter culling skips drawing particles outside the screen. The wave trail stays visible unless you hide it. ALL BUT WAVE picks everything except the wave, NONE clears every option.\nBOOST: FRAME EXTRAPOLATION skips drawing some frames and shows the last one moved with the camera, RATIO says how many frames share one real frame and AUTO does it only when the game is slow. DYNAMIC RES lowers the resolution by itself under load and raises it back, the resolution of the first page is its maximum and FLOOR its minimum. PARTICLE BUDGET draws only LIMIT particle systems per frame and skips the ones far outside the screen. AUTO LITE hides particles, trails, rings, impacts and spawn effects while the game is slow and brings them back after. The wave trail is never touched.\nUNLOCK FPS (beta, Android and iOS only): removes the frame limit your phone puts on the game. On iOS the limit is your screen refresh rate. The gear opens the limits: 60, 120, 144, 240, 360, no limit or extreme. Extreme forces the highest possible rate and can heat the phone and drain the battery, so it asks you to tap it twice.",
                 "Opens the list of versions so you can update or go back to an older one.",
-                "Hold your spam and the mod simulates the road ahead and steers through curves and narrow corridors for you. It works in wave, ship, ufo and swing copter, not in platformer levels.\nPath assist: the master switch.\nHuman tremble: adds small random delays and tiny shakes when there is room, so it looks less robotic. Tremble amount and reaction jitter tune it.\nExtra safe: looks 25% further ahead.\nQuick start: takes over after 2 clicks.\nLook ahead (1 to 10): how far it plans.\nWall distance: close turns late, far turns early.\nEach mode has its own switch and its own max cps, from 5 to 150.",
+                "PATH ASSIST: the mod steers while you spam, in wave, ship, ufo and swing.\nPAGE 1: path assist on/off. Human shake: moves like a person. Look further: plans ahead more. Fast start: 2 clicks. Starts at: cps that activates it. Sees ahead: reaction distance. Shake amount and delay. Wall space. Modes and max cps.\nPAGE 2: Portals: keeps helping after portals. Stay level: avoids drifting up or down. Light mode: more fps. See orbs: avoids deadly orbs. Wave and ship sight: how far it looks. Extra gap: more room from spikes. Level range: allowed drift. Work per frame: more is precise, less gives fps. Tight spots: extra moves in narrow places.\nTap the bottom box to change page.",
             },
             {
                 "Registro en vivo de todo lo que hace AfterDav: cambios de etapa, clics guardados, predicciones y búsqueda de actualizaciones.\nCOPIAR pasa el registro al portapapeles.\nAMPLIAR abre una vista más grande con desplazamiento.\nSAFE MODE evita que los niveles que pases cuenten como completados.\nTERMINAL abre el registro en su propia ventana (solo PC).",
@@ -4130,7 +4130,7 @@ finally {
                 "Mantén tu spam y el mod clickea por ti a un ritmo constante y parejo. Cuando paras, recuperas el botón.\nCps de activación: qué tan rápido debes spamear para que empiece (3 a 50).\nInicio rápido: toma el control tras 2 clics en vez de 3.\nIr recto: ship, wave, ufo y swing mantienen su altura.\nIgualar velocidad: copia tu propia velocidad de spam.\nCada recuadro de modo lo activa o apaga y fija sus cps.",
                 "Dibuja todo el juego a menor resolución para ganar fps y lo estira a tu pantalla. El panel se ve nítido igual.\nLa resolución va de 100% (normal) a 20%. Usa - / + o toca un preset.\nBorroso suaviza la imagen estirada. Pixelado deja píxeles cuadrados duros. Mixto combina ambos looks.\nMSAA 4x suaviza los bordes dentados (solo Windows).\nDebajo de los controles ves cuántos píxeles dibuja realmente el juego.\nLos tres botones de abajo cambian entre las páginas de resolución, modo simple y boost.\nMODO SIMPLE: el botón grande lo activa o apaga. Luego elige qué quitar: partículas del jugador, de efectos (portales, pads, orbes), del nivel (decoración), trail del icono, trail fade, anillos, impactos, efecto de spawn, o inclusive ocultar el trail del wave. Cada opción funciona sola o junto a otras.\nMejor culling evita dibujar partículas fuera de la pantalla. El trail del wave se queda visible salvo que lo ocultes. TODO MENOS WAVE elige todo menos el wave, NINGUNO limpia todas las opciones.\nBOOST: EXTRAPOLACIÓN DE FRAMES omite dibujar algunos frames y muestra el último movido con la cámara, RATIO dice cuántos frames comparten un frame real y AUTO lo hace solo cuando el juego va lento. RES DINÁMICA baja la resolución sola bajo carga y la sube de nuevo, la resolución de la primera página es su máximo y MÍNIMO su piso. LÍMITE DE PARTÍCULAS dibuja solo TOPE sistemas por frame y omite los que están lejos de la pantalla. AUTO LITE oculta partículas, trails, anillos, impactos y efectos de spawn mientras el juego va lento y los devuelve después. El trail del wave nunca se toca.\nDESBLOQUEAR FPS (beta, solo Android e iOS): quita el límite de fps que el celular le pone al juego. En iOS el tope es la frecuencia de tu pantalla. El engranaje abre los límites: 60, 120, 144, 240, 360, sin límite o agresivo. Agresivo fuerza el máximo posible y puede calentar el celular y gastar batería, por eso pide tocarlo dos veces.",
                 "Abre la lista de versiones para actualizar o volver a una anterior.",
-                "Mantén tu spam y el mod simula el camino por delante y gira por ti en curvas y pasillos estrechos. Sirve en wave, ship, ufo y swing copter, no en niveles de plataforma.\nAsistente de ruta: el interruptor principal.\nTemblor humano: añade pequeños retrasos y temblores cuando hay espacio, para que se vea menos robótico. Cantidad de temblor y jitter de reacción lo ajustan.\nExtra seguro: mira 25% más lejos.\nInicio rápido: toma el control tras 2 clics.\nMirar adelante (1 a 10): qué tan lejos planea.\nDistancia a paredes: close gira tarde, far gira temprano.\nCada modo tiene su propio interruptor y sus cps máximos, de 5 a 150.",
+                "PATH ASSIST: el mod dirige mientras spameas, en wave, nave, ufo y swing.\nPÁGINA 1: activar o apagar. Movimiento humano: se mueve como persona. Ver más lejos: anticipa más. Inicio rápido: 2 clics. Se activa a: cps que lo encienden. Anticipación: con cuánto adelanto reacciona. Cuánto y cuándo tiembla. Distancia a paredes. Modos y cps máximos.\nPÁGINA 2: Portales: sigue ayudando tras un portal. Mantener nivel: evita subir o bajar de más. Modo ligero: más fps. Ver orbes: evita orbes mortales. Alcance wave y nave: cuánto mira. Espacio extra: más lejos de pinchos. Margen de nivel: desvío permitido. Cálculo por frame: más precisa, menos da fps. Pasillos estrechos: movimientos extra.\nToca el cuadro de abajo para cambiar de página.",
             },
         };
         int const index = std::clamp(tab, 0, 7);
@@ -5138,8 +5138,8 @@ finally {
     constexpr float PATH_INFO_H = 84.f;
     CCRect pathBannerRect() { return CCRect(SPAM_INNER_X, PATH_BANNER_Y, SPAM_INNER_W, PATH_BANNER_H); }
     CCRect pathInfoRect() { return CCRect(SPAM_INNER_X, PATH_INFO_Y, SPAM_INNER_W, PATH_INFO_H); }
-    CCRect pathChipRect(int index) { return spamChipRect(index); }
-    CCRect pathStepCellRect(int index) { return CCRect(SPAM_INNER_X + static_cast<float>(index) * (PATH_COL_W + SPAM_COL_GAP), SPAM_STEP_Y, PATH_COL_W, SPAM_STEP_H); }
+    CCRect pathChipRect(int index) { auto rect = spamChipRect(index); return CCRect(rect.origin.x, rect.origin.y + 6.f, rect.size.width, rect.size.height - 6.f); }
+    CCRect pathStepCellRect(int index) { return CCRect(SPAM_INNER_X + static_cast<float>(index) * (PATH_COL_W + SPAM_COL_GAP), SPAM_STEP_Y - 8.f, PATH_COL_W, SPAM_STEP_H); }
     CCRect pathStepBtnRect(int index, bool plus) {
         auto cell = pathStepCellRect(index);
         return CCRect(plus ? cell.getMaxX() - 34.f : cell.getMinX() + 4.f, cell.getMinY() + 3.f, 30.f, SPAM_STEP_H - 6.f);
@@ -8989,7 +8989,7 @@ finally {
         if (auto* hint = makeLabel("tap a mode to turn it on or off, -10 - + +10 set its max cps", false, 0.56f, faintTextColor())) {
             fitLabelToWidth(hint, SPAM_INNER_W);
             hint->setAnchorPoint(CCPoint(0.f, 0.5f));
-            hint->setPosition(CCPoint(SPAM_INNER_X + 2.f, SPAM_HINT_Y));
+            hint->setPosition(CCPoint(SPAM_INNER_X + 2.f, SPAM_HINT_Y - 6.f));
             m_pathPane->addChild(hint, 2);
             m_pathHintLabel = hint;
         }
@@ -9031,7 +9031,7 @@ finally {
                 m_pathTileNames[index] = name;
             }
             if (auto* stateLabel = makeLabel("off", false, 0.46f, faintTextColor())) {
-                stateLabel->setPosition(CCPoint(tile.getMidX(), tile.getMaxY() - 30.f));
+                stateLabel->setPosition(CCPoint(tile.getMidX(), tile.getMaxY() - 34.f));
                 m_pathPane->addChild(stateLabel, 2);
                 m_pathTileStates[index] = stateLabel;
             }
@@ -11291,6 +11291,45 @@ finally {
         }
     }
 
+    std::string pathText(std::string const& text) {
+        static std::pair<char const*, char const*> const table[] = {
+            {"path assist", "ayuda de ruta"},
+            {"human shake", "mov. humano"},
+            {"look further", "ver más lejos"},
+            {"fast start", "inicio rápido"},
+            {"portals", "portales"},
+            {"stay level", "mantener nivel"},
+            {"light mode", "modo ligero"},
+            {"see orbs", "ver orbes"},
+            {"starts at", "se activa a"},
+            {"sees ahead", "anticipación"},
+            {"shake amount", "temblor"},
+            {"shake delay", "retraso"},
+            {"wall space", "paredes"},
+            {"wave sight", "alcance wave"},
+            {"ship sight", "alcance nave"},
+            {"extra gap", "espacio extra"},
+            {"level range", "margen nivel"},
+            {"work per frame", "cálculo/frame"},
+            {"tight spots", "pasillos estrechos"},
+            {"tap to change", "toca para cambiar"},
+            {"helping", "ayudando"},
+            {"off", "no"},
+            {"on", "sí"},
+            {"close", "cerca"},
+            {"far", "lejos"},
+            {"waiting for your spam", "esperando tu spam"},
+        };
+        if (uiSpanish()) {
+            for (auto const& entry : table) {
+                if (text == entry.first) {
+                    return entry.second;
+                }
+            }
+        }
+        return text;
+    }
+
     void AfterdavOverlay::refreshPath() {
         if (!m_pathBar || !m_pathPane || m_activeTab != 7) {
             return;
@@ -11331,7 +11370,7 @@ finally {
                 drawCurvedRect(m_pathBar, pathChipRect(index), 8.f,
                     on ? color4(tint, 64) : panelTint(8), on ? color4(tint, 215) : panelTint(26), on ? 1.5f : 1.f);
             }
-            spamSetText(m_pathChipLabels[index], fmt::format("{} {}", chipText[index], on ? "on" : "off"), 0.56f, SPAM_COL_W - 14.f);
+            spamSetText(m_pathChipLabels[index], fmt::format("{} {}", pathText(chipText[index]), pathText(on ? "on" : "off")), 0.56f, SPAM_COL_W - 14.f);
             if (m_pathChipLabels[index] && redraw) {
                 m_pathChipLabels[index]->setColor(on ? onSurfaceStrong() : (!more && index == 0 ? warningColor() : softTextColor()));
             }
@@ -11362,8 +11401,8 @@ finally {
                     drawCurvedRect(m_pathBar, pathStepBtnRect(index, which == 1), 6.f, color4(accentColor(), 40), color4(accentColor(), 150), 1.f);
                 }
             }
-            spamSetText(m_pathStepNames[index], stepNames[index], 0.48f, PATH_COL_W - 10.f);
-            spamSetText(m_pathStepValues[index], stepValues[index], 0.52f, PATH_COL_W - 76.f);
+            spamSetText(m_pathStepNames[index], pathText(stepNames[index]), 0.44f, PATH_COL_W - 10.f);
+            spamSetText(m_pathStepValues[index], pathText(stepValues[index]), 0.52f, PATH_COL_W - 76.f);
         }
 
         for (int index = 0; index < PATH_MODE_COUNT; ++index) {
@@ -11385,14 +11424,14 @@ finally {
                 }
             }
             if (m_pathTileNames[index] && redraw) {
-                spamSetText(m_pathTileNames[index], more ? std::string("tight spots") : std::string(SPAM_MODE_KEYS[PATH_MODE_OF[index]]), 0.50f, SPAM_COL_W - 16.f);
+                spamSetText(m_pathTileNames[index], more ? pathText("tight spots") : std::string(SPAM_MODE_KEYS[PATH_MODE_OF[index]]), 0.50f, SPAM_COL_W - 16.f);
                 m_pathTileNames[index]->setColor(on ? onSurfaceStrong() : softTextColor());
             }
             if (m_pathTileStates[index] && redraw) {
                 locSet(m_pathTileStates[index], on ? "helping" : "off");
                 m_pathTileStates[index]->setColor(on ? accentColor() : faintTextColor());
             }
-            spamSetText(m_pathTileValues[index], more ? std::string("tap to change") : fmt::format("{} cps max", spamIntSetting(pathModeSetting("path-cps-", index).c_str())), 0.50f, SPAM_COL_W - 14.f);
+            spamSetText(m_pathTileValues[index], more ? pathText("tap to change") : fmt::format("{} cps max", spamIntSetting(pathModeSetting("path-cps-", index).c_str())), 0.50f, SPAM_COL_W - 14.f);
             if (m_pathTileValues[index] && redraw) {
                 m_pathTileValues[index]->setColor(on ? onSurfaceStrong() : softTextColor());
             }

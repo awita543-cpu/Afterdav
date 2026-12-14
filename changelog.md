@@ -1,3 +1,10 @@
+# 5.0.4
+
+- Panel: The Path Assist tab is now translated to Spanish.
+- Fix: Overlapping text in the Path Assist tab.
+- Help: The ? button now explains every Path Assist option.
+- Build: Version is 5.0.4.
+
 # 5.0.3
 
 - Panel: Every Path Assist option is now in its tab. Tap the info box to switch between the two pages.
