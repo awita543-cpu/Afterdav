@@ -1,3 +1,7 @@
+# 5.1.5
+
+Input Buffer in wave now tries turns right next to spikes, saws and in open sections, plus a two-turn escape.
+
 # 5.1.4
 
 - Fix: Input Buffer now detects saws and spikes by itself, so saws are no longer invisible to the prediction.
