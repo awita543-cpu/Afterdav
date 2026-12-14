@@ -258,6 +258,24 @@ namespace {
     bool g_orbWaitSurvive = false;
     int g_orbWaitResult = -1;
     int g_orbScanFrom = 0;
+
+    struct DeferredSearch {
+        bool active = false;
+        bool isDown = true;
+        bool wave = true;
+        int frontier = 0;
+        int elapsed = 0;
+        int deadline = 0;
+        int horizon = 0;
+        int target = 0;
+        int streak = 0;
+        int chosen = -1;
+    };
+
+    DeferredSearch g_deferred;
+    int g_searchResumeDelay = 0;
+    unsigned g_deferredFrame = 0;
+    double g_deferredSpentMs = 0.0;
     unsigned g_orbSearchFrame = 0;
     double g_orbSearchFrameMs = 0.0;
     constexpr double BUDGET_REFERENCE_FRAME_MS = 1000.0 / 60.0;
@@ -3151,6 +3169,7 @@ finally {
     }
 
     void resetPending() {
+        g_deferred.active = false;
         g_orbWaitDelay = -1;
         g_orbScanFrom = 0;
         state.queuedInputs.clear();
@@ -16168,6 +16187,13 @@ finally {
         return orientedBoxHitsRect(centerX, centerY, halfU, halfV, radians, rect);
     }
 
+    CCRect lethalCore(CCRect const& outer, bool isFlyingMode) {
+        float const fraction = isFlyingMode ? 0.3f : 0.4f;
+        float const halfW = std::max(1.f, outer.size.width * fraction * 0.5f);
+        float const halfH = std::max(1.f, outer.size.height * fraction * 0.5f);
+        return CCRect(outer.getMidX() - halfW, outer.getMidY() - halfH, halfW * 2.f, halfH * 2.f);
+    }
+
     void clearCollisionLog(CCDictionary* log) {
         if (log) {
             log->removeAllObjects();
@@ -16270,8 +16296,8 @@ finally {
         state.harmlessObjects.clear();
         state.speedPortalsDone.clear();
         if (state.hasRealRectangle) {
-            state.realRectanglePlayer1 = player1->getObjectRect();
-            state.realRectanglePlayer2 = isSecondPlayer ? player2->getObjectRect() : state.realRectanglePlayer1;
+            state.realRectanglePlayer1 = lethalCore(player1->getObjectRect(), isFlying(player1));
+            state.realRectanglePlayer2 = isSecondPlayer ? lethalCore(player2->getObjectRect(), isFlying(player2)) : state.realRectanglePlayer1;
         }
         if (state.ghostSwitched) {
             setGhostMode(state.ghostPlayer1, GameObjectType::CubePortal);
@@ -16537,6 +16563,12 @@ finally {
         state.pathPortals = g_pathPortals;
         if (perfProtectionOn() && frameGuard.scale < 1.0) {
             planBudget *= frameGuard.scale;
+        }
+        if (auto* frameDirector = CCDirector::get()) {
+            double const frameInterval = std::max(afterdav::unlock::frameInterval(frameDirector) * 1000.0, BUDGET_REFERENCE_FRAME_MS);
+            if (frameDirector->getDeltaTime() * 1000.0 > frameInterval * 2.0) {
+                planBudget *= 0.5;
+            }
         }
         planBudget = std::max(PATH_PLAN_BUDGET_MIN_MS, planBudget);
         state.budgetMilliseconds = std::min(savedBudget, planBudget);
@@ -17245,6 +17277,7 @@ finally {
         int targetTick = needsFullSearch ? horizonTicks : std::min(horizonTicks, baseDelay + st(12));
         debugBestDelay = 0;
         debugBestResult = -1;
+        g_searchResumeDelay = 0;
         int previousDelay = 0;
         for (int candidateDelay : delayLadder(maxDelayTicks)) {
             SimEnd simulationEnd;
@@ -17254,6 +17287,9 @@ finally {
                 debugBestDelay = candidateDelay;
             }
             if (simulationEnd == SimEnd::StopSearch) {
+                if (g_simulationTimedOut) {
+                    g_searchResumeDelay = candidateDelay;
+                }
                 return 0;
             }
             if (candidateResult >= targetTick) {
@@ -17279,6 +17315,7 @@ finally {
             }
             previousDelay = candidateDelay;
             if (std::chrono::duration<double, std::milli>(clock::now() - startTime).count() > budgetMilliseconds) {
+                g_searchResumeDelay = candidateDelay + 1;
                 if (!isQuiet) {
                     say("prediction budget hit at +{} ticks", candidateDelay);
                     if (debugBestDelay > 0 && debugBestResult > baseDelay + st(4)) {
@@ -17363,6 +17400,7 @@ finally {
     int searchWave(PlayLayer* gameLayer, PlayerObject* player1, PlayerObject* player2, bool isDual, bool isDown, int horizonTicks, int maxDelayTicks, int baseDelay,
         int* landingTick) {
         isMarginUsed = false;
+        g_searchResumeDelay = 0;
         using clock = std::chrono::steady_clock;
         auto startTime = clock::now();
         int targetTick = std::min(horizonTicks, baseDelay + st(12));
@@ -17377,6 +17415,9 @@ finally {
                 debugBestDelay = candidateDelay;
             }
             if (simulationEnd == SimEnd::StopSearch) {
+                if (g_simulationTimedOut) {
+                    g_searchResumeDelay = candidateDelay;
+                }
                 return 0;
             }
             if (candidateResult >= targetTick) {
@@ -17408,6 +17449,7 @@ finally {
             previousDelay = candidateDelay;
             if (std::chrono::duration<double, std::milli>(clock::now() - startTime).count() > state.budgetMilliseconds) {
                 say("prediction budget hit at +{} ticks", candidateDelay);
+                g_searchResumeDelay = candidateDelay + 1;
                 if (debugBestDelay > 0 && debugBestResult > baseDelay + st(4)) {
                     *landingTick = debugBestResult;
                     return debugBestDelay;
@@ -17575,6 +17617,25 @@ finally {
         return -1;
     }
 
+    bool beginDeferredSearch(bool isWave, int horizonTicks, int targetTick, int frontier, int deadline) {
+        if (deadline <= 1 || frontier >= deadline) {
+            return false;
+        }
+        auto& deferred = g_deferred;
+        deferred.active = true;
+        deferred.isDown = true;
+        deferred.wave = isWave;
+        deferred.frontier = std::max(1, frontier);
+        deferred.elapsed = 0;
+        deferred.deadline = deadline;
+        deferred.horizon = horizonTicks;
+        deferred.target = targetTick;
+        deferred.streak = 0;
+        deferred.chosen = -1;
+        say("deferred save: no safe tick up to +{}t yet, press held and checked every tick until +{}t", deferred.frontier - 1, deadline);
+        return true;
+    }
+
     bool interceptImpl(GJBaseGameLayer* baseGameLayer, bool isDown, bool isFirstPlayer) {
         if (inEditor()) {
             state.hasAppliedInput = isDown;
@@ -17656,6 +17717,14 @@ finally {
             resetPending();
             state.hasAppliedInput = isDown;
             return false;
+        }
+
+        if (g_deferred.active) {
+            g_deferred.active = false;
+            if (!isDown) {
+                state.hasAppliedInput = false;
+                return true;
+            }
         }
 
         if (state.orbArmed) {
@@ -17845,6 +17914,9 @@ finally {
             state.budgetMilliseconds *= advantageScale;
         }
         state.budgetMilliseconds = std::min(state.budgetMilliseconds, budgetCeiling());
+        if (isFlyerSearch && isDown && g_advantageTicks > 120 && !state.hasAppliedInput && state.queuedInputs.empty()) {
+            state.budgetMilliseconds = std::min(state.budgetMilliseconds, 10.0);
+        }
         if (maxDelayTicks <= 0 && !orbBufferActive) {
             state.hasAppliedInput = isDown;
             return false;
@@ -17940,6 +18012,16 @@ finally {
                 }, true)
                               : searchDelay(playLayer, player1, player2, isDual, isDown, hasWave, horizonTicks, maxDelayTicks, releaseAfterTicks, baseDelay, &landingTick,
                                     isGroundPress);
+
+        if (g_searchResumeDelay > 0 && isDown && !state.hasAppliedInput && (isCubeStyleWave || isShipInput)
+            && state.queuedInputs.empty() && !state.skipPressHandling) {
+            int const deadlineTick = maxDelayTicks;
+            g_simulationTimedOut = false;
+            if (beginDeferredSearch(isCubeStyleWave, horizonTicks, neededTicks, g_searchResumeDelay, deadlineTick)) {
+                state.ticksSinceInput = 0;
+                return true;
+            }
+        }
 
         if (g_simulationTimedOut && savedTick <= 0) {
             say("prediction time limit hit, click left alone");
@@ -18234,6 +18316,104 @@ finally {
         }
     }
 
+    void finishDeferred(PlayLayer* gameLayer, bool deliver) {
+        bool const wasDown = g_deferred.isDown;
+        g_deferred.active = false;
+        if (deliver && gameLayer && state.hasAppliedInput != wasDown) {
+            sendButton(gameLayer, wasDown);
+        }
+    }
+
+    void deferredStep(PlayLayer* gameLayer, PlayerObject* playerObject) {
+        auto& deferred = g_deferred;
+        ++deferred.elapsed;
+        auto* player1 = gameLayer->m_player1;
+        if (!player1 || player1->m_isDead || playerObject != player1) {
+            return;
+        }
+        bool const modeKept = deferred.wave ? player1->m_isDart : player1->m_isShip;
+        if (!modeKept || !state.hasRealInput) {
+            finishDeferred(gameLayer, state.hasRealInput);
+            return;
+        }
+        if (deferred.elapsed >= deferred.deadline) {
+            say("deferred save: no safe tick found in {}t, click delivered", deferred.elapsed);
+            finishDeferred(gameLayer, true);
+            return;
+        }
+        if (deferred.elapsed < deferred.frontier) {
+            return;
+        }
+        auto* frameDirector = CCDirector::get();
+        unsigned const frame = frameDirector ? static_cast<unsigned>(frameDirector->getTotalFrames()) : 0u;
+        if (frame != g_deferredFrame) {
+            g_deferredFrame = frame;
+            g_deferredSpentMs = 0.0;
+        }
+        if (g_deferredSpentMs >= 2.5) {
+            return;
+        }
+        if (!ensureGhosts(gameLayer)) {
+            finishDeferred(gameLayer, true);
+            return;
+        }
+        bool const isTwoPlayer = gameLayer->m_level && gameLayer->m_level->m_twoPlayerMode;
+        bool const isDual = !isTwoPlayer && gameLayer->m_gameState.m_isDualMode && gameLayer->m_player2;
+        auto* player2 = isDual ? gameLayer->m_player2 : nullptr;
+
+        clickBudget();
+        state.budgetMilliseconds = std::min(std::max(state.budgetMilliseconds, 2.0), 4.0);
+        state.firstStepScale = 1.f;
+        state.hasBaseTouchedDown = false;
+        g_simulationTimedOut = false;
+        searchStartTime = std::chrono::steady_clock::now();
+
+        auto survives = [&](int delay) {
+            SimEnd end;
+            int const result = deferred.wave
+                ? waveScore(gameLayer, player1, player2, isDual, delay, true, deferred.horizon, deferred.target, &end)
+                : shipScore(gameLayer, player1, player2, isDual, delay, true, deferred.horizon, deferred.target, &end);
+            return !g_simulationTimedOut && end != SimEnd::StopSearch && result >= deferred.target;
+        };
+
+        bool const nowSurvives = survives(0);
+        if (g_simulationTimedOut) {
+            g_simulationTimedOut = false;
+            g_deferredSpentMs += clickMs();
+            return;
+        }
+        if (!nowSurvives) {
+            deferred.streak = 0;
+            deferred.chosen = -1;
+            g_deferredSpentMs += clickMs();
+            return;
+        }
+        if (deferred.chosen < 0) {
+            int size = 1;
+            while (size < 8 && deferred.elapsed + size < deferred.deadline && survives(size)) {
+                ++size;
+            }
+            int const margin = size >= 5 ? 2 : (size >= 3 ? 1 : 0);
+            int chosen = margin;
+            int const room = std::min(3, size - 1 - margin - margin);
+            if (room > 0 && randomSaveTickOn()) {
+                static std::mt19937 generator(std::random_device{}());
+                std::uniform_int_distribution<int> pick(0, room);
+                chosen += pick(generator);
+            }
+            deferred.chosen = chosen;
+        }
+        g_simulationTimedOut = false;
+        g_deferredSpentMs += clickMs();
+        if (deferred.streak >= deferred.chosen) {
+            say("deferred save: press +{}t ({:g}f)  [max {}]", deferred.elapsed, deferred.elapsed * TICK_DURATION, deferred.deadline);
+            state.inputShiftTicks = 0;
+            finishDeferred(gameLayer, true);
+            return;
+        }
+        ++deferred.streak;
+    }
+
     void deliverPending(PlayLayer* gameLayer, PlayerObject* playerObject) {
         if (gameLayer->m_isPaused) {
             return;
@@ -18251,6 +18431,11 @@ finally {
             if (state.hasAppliedInput != state.hasRealInput) {
                 sendButton(gameLayer, state.hasRealInput);
             }
+            return;
+        }
+
+        if (g_deferred.active) {
+            deferredStep(gameLayer, playerObject);
             return;
         }
 
@@ -19574,7 +19759,9 @@ class $modify(BufBaseGameLayer, GJBaseGameLayer) {
 
         uint64_t keptTypesMask = (state.smartEnabled || (state.pathPlanning && g_pathOrbs)) ? (COLLIDING_OBJECT_TYPES | INTERACTABLE_OBJECT_TYPES) : COLLIDING_OBJECT_TYPES;
         bool hasRectangle = false;
+        bool hasCore = false;
         CCRect ghostRectangle;
+        CCRect ghostCore;
         auto& objectList = *gameObjects;
         for (int index = 0; index < gameObjectCount; ++index) {
             auto* gameObject = objectList[index];
@@ -19593,11 +19780,11 @@ class $modify(BufBaseGameLayer, GJBaseGameLayer) {
                 }
                 if (state.hasRealRectangle && (typeBitMask & HAZARD_OBJECT_TYPES)) {
                     if (!state.harmlessObjects.empty() && state.harmlessObjects.contains(gameObject)) {
-                        if (!hasRectangle) {
-                            ghostRectangle = playerObject->getObjectRect();
-                            hasRectangle = true;
+                        if (!hasCore) {
+                            ghostCore = lethalCore(playerObject->getObjectRect(), isFlying(playerObject));
+                            hasCore = true;
                         }
-                        if (objectTouchesRect(gameObject, ghostRectangle)) {
+                        if (objectTouchesRect(gameObject, ghostCore)) {
                             continue;
                         }
                     }
@@ -19661,7 +19848,7 @@ class $modify(BufBaseGameLayer, GJBaseGameLayer) {
         }
         GJBaseGameLayer::collisionCheckObjects(playerObject, &relevantObjects, static_cast<int>(relevantObjects.size()), deltaTime);
         if (!state.hasGhostDied && isGhost(playerObject)) {
-            CCRect ghostBox = playerObject->getObjectRect();
+            CCRect ghostBox = lethalCore(playerObject->getObjectRect(), isFlying(playerObject));
             float const reach = playerObject->m_isDart ? 2.f : (isFlying(playerObject) ? 1.f : 0.f);
             if (reach > 0.f) {
                 ghostBox = CCRect(ghostBox.origin.x - reach, ghostBox.origin.y - reach, ghostBox.size.width + reach * 2.f, ghostBox.size.height + reach * 2.f);

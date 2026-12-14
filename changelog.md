@@ -1,3 +1,11 @@
+# 5.0.9
+
+- Fix: Click Assist now sees spikes, saws and every other red hitbox in wave, ship, ufo and swing at any size. Hazards close to the icon were being ignored while the icon overlapped them, so only blue hitboxes were helped.
+- Fix: Stages up to max (380 ticks) no longer die on early clicks in wave and ship. When the search runs out of time before reaching the safe tick, the click is held and checked every tick instead of being let through.
+- Performance: Big delay windows in wave and ship use a smaller first search, so the frame no longer stalls and the screen no longer jumps forward after a click. The help window is the same.
+- Performance: Path Assist halves its planning time on a frame that already ran long, so it does not pile lag on top of lag.
+- Build: Version is 5.0.9.
+
 # 5.0.8
 
 - Fix: Click Assist keeps a small safety gap from spikes and saws in wave, ship, ufo and swing, so it no longer plans paths that graze them.
