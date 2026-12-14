@@ -1,4 +1,6 @@
-# DAV MOD 5.1.0
+# DAV MOD 5.1.1
+
+5.1.1: Path Assist plans full routes in ship, ufo, swing and wave with less lag, and Input Buffer in wave handles spike and saw sections.
 
 5.1.0: Path Assist is more accurate in ship, ufo, swing and wave, holding from the start or a respawn no longer spams, and Input Buffer works better with spikes and saws.
 

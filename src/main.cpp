@@ -16434,7 +16434,7 @@ finally {
             if (survivedTicks >= stopAtTick) {
                 break;
             }
-            if (isFlyingRun && !isUfoRun) {
+            if (isFlyingRun && (!isUfoRun || state.pathPlanning)) {
                 continue;
             }
             if (state.probeFull) {
@@ -16522,7 +16522,8 @@ finally {
         bool const isDual = !twoPlayer && playLayer->m_gameState.m_isDualMode && playLayer->m_player2;
         PlayerObject* player2 = isDual ? playLayer->m_player2 : nullptr;
         int const strength = g_pathCfg.strength;
-        int const horizon = std::max(6, st(dvpath::horizonFor(kind, mode == SM_SHIP, strength, g_pathCfg.safe)) * g_pathScale / 100 * (mode == SM_WAVE ? g_pathWaveSight : (mode == SM_SHIP ? g_pathShipSight : 100)) / 100);
+        int const sight = st(dvpath::horizonFor(kind, mode == SM_SHIP, strength, g_pathCfg.safe)) * (mode == SM_WAVE ? g_pathWaveSight : (mode == SM_SHIP ? g_pathShipSight : 100)) / 100;
+        int const horizon = std::clamp(g_pathCfg.style.human ? sight * g_pathScale / 100 : sight, st(mode == SM_WAVE ? 40 : 66), st(160));
         int const minGap = st(dvpath::gapFor(kind, g_pathCfg.cps[mode], tap ? 2 : 1)) + st(g_pathTurnGap);
         bool const applied = state.hasAppliedInput;
         double const savedBudget = state.budgetMilliseconds;
@@ -16534,7 +16535,22 @@ finally {
         ++g_pathCalls;
         double const frameLimit = g_pathCtl.urgent ? g_pathBudgetMs * 1.5 : g_pathBudgetMs;
         bool const saving = g_pathLight && !g_pathMax && mode == SM_WAVE && g_pathCtl.quiet > 0;
-        if (g_pathSpentMs >= frameLimit || (saving && g_pathAnchorSet && !g_pathCtl.urgent && (g_pathCalls & 1u))) {
+        bool const planned = !g_pathCfg.style.human;
+        unsigned const stamp = static_cast<unsigned>(currentTick);
+        if (planned) {
+            g_pathCtl.advance(g_pathAnchorSet && stamp > g_pathLastTick ? static_cast<int>(stamp - g_pathLastTick) : 1);
+            if (tap && applied) {
+                g_pathLastTick = stamp;
+                return -1;
+            }
+            int const every = g_pathMax ? 2 : 4;
+            if (g_pathSpentMs >= frameLimit || (g_pathCtl.solid && g_pathCtl.age < every)) {
+                g_pathLastTick = stamp;
+                if (!g_pathCtl.due()) return 0;
+                return tap || !applied ? 1 : -1;
+            }
+        }
+        else if (g_pathSpentMs >= frameLimit || (saving && g_pathAnchorSet && !g_pathCtl.urgent && (g_pathCalls & 1u))) {
             g_pathCtl.sync(applied);
             g_pathCtl.idle();
             return 0;
@@ -16622,10 +16638,72 @@ finally {
             return exact < 0 ? -1 : std::max(safe, (safe + exact) / 2);
         };
 
+        float offsetRoom = margin;
+        auto evalPlan = [&](std::vector<int> const& at) -> int {
+            auto const savedReplay = state.simReplay;
+            auto once = [&](float offset) -> int {
+                state.simReplay.clear();
+                bool down = applied;
+                for (int tick : at) {
+                    if (tap) {
+                        state.simReplay.emplace_back(tick, true);
+                        state.simReplay.emplace_back(tick + 1, false);
+                    }
+                    else {
+                        down = !down;
+                        state.simReplay.emplace_back(tick, down);
+                    }
+                }
+                SimEnd simulationEnd;
+                state.startOffset = offset;
+                state.skipPressHandling = true;
+                int const result = simulate(playLayer, player, player2, isDual, 0, applied, horizon, -1, horizon, &simulationEnd);
+                state.skipPressHandling = false;
+                state.startOffset = 0.f;
+                return g_simulationTimedOut ? -1 : std::min(result, horizon);
+            };
+            int result = once(offsetRoom);
+            if (result >= 0 && offsetRoom > 0.f) {
+                int const low = once(-offsetRoom);
+                result = low < 0 ? -1 : std::min(result, low);
+            }
+            state.simReplay = savedReplay;
+            return result;
+        };
+
         int action = 0;
         try {
-            g_pathCtl.sync(applied);
-            action = g_pathCtl.step(eval, kind, horizon, strength, minGap, style);
+            if (planned) {
+                int const gap = std::max(tap ? 2 : 1, minGap);
+                int const limit = g_pathMax ? 40 : 24;
+                std::vector<int> route = g_pathCtl.plan;
+                int score = dvpath::searchPlan(evalPlan, route, horizon, 0, gap, limit);
+                if (score >= 0 && score < horizon && !g_simulationTimedOut) {
+                    offsetRoom = 0.f;
+                    std::vector<int> exact = route;
+                    int const other = dvpath::searchPlan(evalPlan, exact, horizon, 0, gap, limit);
+                    if (other > score) {
+                        score = other;
+                        route = exact;
+                    }
+                }
+                if (score >= 0) {
+                    g_pathCtl.plan = route;
+                    g_pathCtl.solid = score >= horizon;
+                    g_pathCtl.age = 0;
+                }
+                else {
+                    g_pathCtl.solid = false;
+                }
+                if (g_pathCtl.due()) {
+                    action = tap || !applied ? 1 : -1;
+                }
+                g_pathCtl.urgent = !g_pathCtl.solid;
+            }
+            else {
+                g_pathCtl.sync(applied);
+                action = g_pathCtl.step(eval, kind, horizon, strength, minGap, style);
+            }
             if (g_pathCtl.urgent && action) {
                 g_pathAnchorY = y;
             }
@@ -17141,7 +17219,28 @@ finally {
                 return horizonTicks;
             }
         }
-        return candidateResult;
+        if (isQuickScore || g_simulationTimedOut || candidateResult <= delayTicks) {
+            return candidateResult;
+        }
+        auto const savedReplay = state.simReplay;
+        auto chain = [&](std::vector<int> const& turns) -> int {
+            state.simReplay = savedReplay;
+            bool down = isDown;
+            for (int tick : turns) {
+                down = !down;
+                state.simReplay.emplace_back(tick, down);
+            }
+            SimEnd end;
+            int const result = simulateOrbs(gameLayer, player1, player2, isDual, delayTicks, isDown, horizonTicks, -1, targetTick, &end);
+            return end == SimEnd::StopSearch ? -1 : delayTicks + result;
+        };
+        std::vector<int> turns;
+        int const reached = dvpath::searchPlan(chain, turns, delayTicks + targetTick, delayTicks + 1, 1, 14);
+        state.simReplay = savedReplay;
+        if (reached >= delayTicks + targetTick) {
+            return horizonTicks;
+        }
+        return std::max(candidateResult, reached - delayTicks);
     }
 
     int robotScore(PlayLayer* gameLayer, PlayerObject* player1, PlayerObject* player2, bool isDual, int delayTicks, int horizonTicks, int targetTick, SimEnd* simulationEnd) {

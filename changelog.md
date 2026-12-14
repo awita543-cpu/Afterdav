@@ -1,3 +1,12 @@
+# 5.1.1
+
+- Fix: Path Assist now plans routes with many turns or taps in ship, ufo, swing and wave.
+- Fix: Path Assist in ufo no longer treats landing on a block as a safe route.
+- Fix: Input Buffer in wave searches several turns ahead, so it works in spike and saw sections.
+- Performance: Path Assist reuses a safe route and rechecks it every few ticks, which lowers lag while it clicks.
+- Improved: Path Assist starts at 8 cps and ufo and swing are on by default for new installs.
+- Build: Version is 5.1.1.
+
 # 5.1.0
 
 - Fix: Path Assist in ufo and swing now plans when to tap, including waiting and follow up taps.

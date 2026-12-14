@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <vector>
 
 namespace dvpath {
 
@@ -81,7 +82,65 @@ inline int gapFor(Kind kind, int cps, int floorTicks) {
     return std::max(floorTicks, static_cast<int>(std::lround(perSecond / c)));
 }
 
+template <class Eval>
+int searchPlan(Eval&& eval, std::vector<int>& plan, int horizon, int earliest, int gap, int limit) {
+    struct Node {
+        std::vector<int> at;
+        int score;
+        bool used;
+    };
+    static constexpr int backs[] = { 2, 5, 9, 1, 14, 20, 3, 28, 7, 40 };
+    int const first = eval(plan);
+    if (first >= horizon || first < 0) return first;
+    std::vector<Node> nodes{ { plan, first, false } };
+    std::size_t best = 0;
+    int count = 1;
+    if (!plan.empty()) {
+        std::vector<int> const none;
+        int const score = eval(none);
+        ++count;
+        if (score >= 0) {
+            nodes.push_back({ none, score, false });
+            if (score > nodes[best].score) best = nodes.size() - 1;
+        }
+    }
+    while (count < limit && nodes[best].score < horizon) {
+        int pick = -1;
+        for (std::size_t i = 0; i < nodes.size(); ++i) {
+            if (!nodes[i].used && (pick < 0 || nodes[i].score > nodes[pick].score)) pick = static_cast<int>(i);
+        }
+        if (pick < 0) break;
+        nodes[pick].used = true;
+        Node const parent = nodes[pick];
+        for (int back : backs) {
+            int const at = parent.score - back;
+            if (at < earliest) continue;
+            std::vector<int> child;
+            for (int v : parent.at) {
+                if (v <= at - gap) child.push_back(v);
+            }
+            child.push_back(at);
+            bool seen = false;
+            for (auto const& node : nodes) seen = seen || node.at == child;
+            if (seen) continue;
+            int const score = eval(child);
+            if (score < 0) {
+                plan = nodes[best].at;
+                return nodes[best].score;
+            }
+            nodes.push_back({ child, score, false });
+            if (score > nodes[best].score) best = nodes.size() - 1;
+            if (++count >= limit || score >= horizon) break;
+        }
+    }
+    plan = nodes[best].at;
+    return nodes[best].score;
+}
+
 struct Controller {
+    std::vector<int> plan;
+    int age = 1 << 20;
+    bool solid = false;
     bool held = false;
     int dwell = 1 << 20;
     int quiet = 0;
@@ -94,7 +153,26 @@ struct Controller {
     bool urgent = false;
     std::uint32_t seed = 0x9e3779b9u;
 
+    void advance(int elapsed) {
+        std::vector<int> next;
+        for (int v : plan) {
+            if (v - elapsed >= 0) next.push_back(v - elapsed);
+            else if (v >= 0 && next.empty()) next.push_back(0);
+        }
+        plan.swap(next);
+        age += elapsed;
+    }
+
+    bool due() {
+        if (plan.empty() || plan.front() > 0) return false;
+        plan.erase(plan.begin());
+        return true;
+    }
+
     void start(bool pressed) {
+        plan.clear();
+        age = 1 << 20;
+        solid = false;
         held = pressed;
         dwell = 1 << 20;
         quiet = 0;
