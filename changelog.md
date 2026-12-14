@@ -1,3 +1,11 @@
+# 5.0.7
+
+- Fix: Input Buffer now treats spikes, saws and other red hitboxes as deadly when it plans, including round ones.
+- Improved: Path Assist pages 2 and 3 now show a card for every option with its state and a short explanation.
+- Improved: Each Path Assist page has clearer descriptions in the bottom box.
+- Fix: The panel no longer shows the game through its cards, so text is readable.
+- Build: Version is 5.0.7.
+
 # 5.0.6
 
 - Fix: Input Buffer in wave now accepts early clicks that need a long delay when they survive longer than clicking right away.

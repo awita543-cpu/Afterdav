@@ -5026,7 +5026,7 @@ finally {
         glass::Shape shape;
         shape.rect = rect;
         shape.radius = control ? std::max(5.f, minSide * 0.3f) : std::clamp(radius * 0.55f, 8.f, 14.f);
-        shape.floor = floorAmount >= 0.f ? std::clamp(floorAmount, 0.f, 1.f) : (control ? 0.88f : 0.f);
+        shape.floor = floorAmount >= 0.f ? std::clamp(floorAmount, 0.f, 1.f) : (control ? 0.93f : 0.66f);
         ccColor3B const accent = accentColor();
         float const accentMix = 0.28f;
         shape.tint = {
@@ -11502,15 +11502,36 @@ finally {
         }
 
         for (int index = 0; index < PATH_MODE_COUNT; ++index) {
-            bool const shown = !more || (!third && index == 0);
             for (auto* label : { m_pathTileNames[index], m_pathTileStates[index], m_pathTileValues[index] }) {
-                if (label) { label->setVisible(shown); }
+                if (label) { label->setVisible(true); }
             }
             for (int which = 0; which < SPAM_TILE_STEPS; ++which) {
                 if (auto* glyph = m_pathTileGlyphs[index * 4 + which]) { glyph->setVisible(!more); }
             }
-            if (!shown) { continue; }
-            bool const on = mod->getSettingValue<bool>(more ? std::string("path-deep") : pathModeSetting("path-mode-", index));
+            static char const* const cardKeys[2][PATH_MODE_COUNT] = {
+                { "path-deep", "path-steady", "path-light", "path-orbs" },
+                { "path-arm", "path-prewarm", "path-max", "path-keep" },
+            };
+            static char const* const cardNames[2][PATH_MODE_COUNT] = {
+                { "tight spots", "stay level", "light mode", "see orbs" },
+                { "portal start", "preload", "max precision", "never give up" },
+            };
+            std::string const cardHints[2][PATH_MODE_COUNT] = {
+                {
+                    tr2("extra moves in gaps", "más giros en huecos"),
+                    tr2("avoids drifting up/down", "evita subir o bajar"),
+                    tr2("plans less, more fps", "planea menos, más fps"),
+                    tr2("dodges deadly orbs", "esquiva orbs mortales"),
+                },
+                {
+                    tr2("helps at the portal", "ayuda en el portal"),
+                    tr2("less stutter at start", "menos tirón al inicio"),
+                    tr2("never skips planning", "nunca omite planear"),
+                    tr2("keeps trying if stuck", "sigue intentando"),
+                },
+            };
+            int const page = third ? 1 : 0;
+            bool const on = mod->getSettingValue<bool>(more ? std::string(cardKeys[page][index]) : pathModeSetting("path-mode-", index));
             if (redraw) {
                 drawCurvedRect(m_pathBar, pathTileRect(index), 8.f,
                     on ? color4(accentColor(), 38) : panelTint(7), on ? color4(accentColor(), 170) : panelTint(26), on ? 1.5f : 1.f);
@@ -11520,14 +11541,14 @@ finally {
                 }
             }
             if (m_pathTileNames[index] && redraw) {
-                spamSetText(m_pathTileNames[index], more ? pathText("tight spots") : std::string(SPAM_MODE_KEYS[PATH_MODE_OF[index]]), 0.50f, SPAM_COL_W - 16.f);
+                spamSetText(m_pathTileNames[index], more ? pathText(cardNames[page][index]) : std::string(SPAM_MODE_KEYS[PATH_MODE_OF[index]]), 0.50f, SPAM_COL_W - 16.f);
                 m_pathTileNames[index]->setColor(on ? onSurfaceStrong() : softTextColor());
             }
             if (m_pathTileStates[index] && redraw) {
-                locSet(m_pathTileStates[index], on ? "helping" : "off");
+                locSet(m_pathTileStates[index], more ? (on ? "on" : "off") : (on ? "helping" : "off"));
                 m_pathTileStates[index]->setColor(on ? accentColor() : faintTextColor());
             }
-            spamSetText(m_pathTileValues[index], more ? pathText("tap to change") : fmt::format("{} cps max", spamIntSetting(pathModeSetting("path-cps-", index).c_str())), 0.50f, SPAM_COL_W - 14.f);
+            spamSetText(m_pathTileValues[index], more ? cardHints[page][index] : fmt::format("{} cps max", spamIntSetting(pathModeSetting("path-cps-", index).c_str())), 0.50f, SPAM_COL_W - 14.f);
             if (m_pathTileValues[index] && redraw) {
                 m_pathTileValues[index]->setColor(on ? onSurfaceStrong() : softTextColor());
             }
@@ -11561,8 +11582,16 @@ finally {
         }
         std::string const lines[3] = {
             std::string(third ? tr2("tap this box for page 1", "toca este cuadro para la página 1") : (more ? tr2("tap this box for page 3", "toca este cuadro para la página 3") : tr2("tap this box for more options", "toca este cuadro para más opciones"))),
-            std::string(tr2("works in wave, ship, ufo and swing copter. not in platformer levels.", "funciona en wave, ship, ufo y swing copter. no en niveles de plataforma.")),
-            std::string(more ? tr2("higher sight and work cost fps.", "más alcance y trabajo cuestan fps.") : tr2("page 1 of 3", "página 1 de 3")),
+            std::string(third
+                ? tr2("page 3: how it starts at portals, waits, retries after a death and never gives up.", "página 3: cómo arranca en portales, espera, reintenta tras morir y no se rinde.")
+                : (more
+                    ? tr2("page 2: keeps the line steady, avoids orbs and decides how far it looks ahead.", "página 2: mantiene la línea estable, evita orbs y decide cuánto mira adelante.")
+                    : tr2("works in wave, ship, ufo and swing copter. not in platformer levels.", "funciona en wave, ship, ufo y swing copter. no en niveles de plataforma."))),
+            std::string(third
+                ? tr2("portal clicks and wait set how many clicks it arms and how long it waits before helping.", "clics y espera de portal fijan cuántos clics arma y cuánto espera antes de ayudar.")
+                : (more
+                    ? tr2("higher sight and work per frame are more precise but cost fps.", "más alcance y trabajo por frame son más precisos pero cuestan fps.")
+                    : tr2("page 1 of 3: tap a mode to turn it on or off.", "página 1 de 3: toca un modo para activarlo o apagarlo."))),
         };
         if (m_pathHintLabel) { m_pathHintLabel->setVisible(!more); }
         for (int line = 0; line < 3; ++line) {
@@ -19631,6 +19660,21 @@ class $modify(BufBaseGameLayer, GJBaseGameLayer) {
             }
         }
         GJBaseGameLayer::collisionCheckObjects(playerObject, &relevantObjects, static_cast<int>(relevantObjects.size()), deltaTime);
+        if (!state.hasGhostDied && isGhost(playerObject)) {
+            CCRect const ghostBox = playerObject->getObjectRect();
+            for (auto* gameObject : relevantObjects) {
+                if (!hasType(HAZARD_OBJECT_TYPES, gameObject)) {
+                    continue;
+                }
+                if (!state.harmlessObjects.empty() && state.harmlessObjects.contains(gameObject)) {
+                    continue;
+                }
+                if (objectTouchesRect(gameObject, ghostBox)) {
+                    state.hasGhostDied = true;
+                    break;
+                }
+            }
+        }
     }
 
     void handleButton(bool isDown, int buttonId, bool isFirstPlayer) {
