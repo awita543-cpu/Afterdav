@@ -273,6 +273,8 @@ namespace {
         int streak = 0;
         int chosen = -1;
         bool released = false;
+        bool spam = false;
+        int heldTicks = 0;
     };
 
     DeferredSearch g_deferred;
@@ -17812,6 +17814,8 @@ finally {
         deferred.streak = 0;
         deferred.chosen = -1;
         deferred.released = false;
+        deferred.spam = false;
+        deferred.heldTicks = 0;
         say("deferred save: no safe tick up to +{}t yet, press held and checked every tick until +{}t", deferred.frontier - 1, deadline);
         return true;
     }
@@ -17922,11 +17926,14 @@ finally {
         if (g_deferred.active) {
             if (!isDown) {
                 g_deferred.released = true;
-                if (spamBufferTicks <= 0) {
-                    finishDeferred(playLayer, true);
-                }
-                else {
-                    g_deferred.deadline = std::min(g_deferred.deadline, g_deferred.elapsed + st(spamBufferTicks));
+                g_deferred.heldTicks = std::max(g_deferred.elapsed, 1);
+                if (g_deferred.spam || rapidTap) {
+                    if (spamBufferTicks <= 0) {
+                        finishDeferred(playLayer, true);
+                    }
+                    else {
+                        g_deferred.deadline = std::min(g_deferred.deadline, g_deferred.elapsed + st(spamBufferTicks));
+                    }
                 }
                 return true;
             }
@@ -18123,7 +18130,8 @@ finally {
             state.budgetMilliseconds *= advantageScale;
         }
         state.budgetMilliseconds = std::min(state.budgetMilliseconds, budgetCeiling());
-        if (isFlyerSearch && isDown && g_advantageTicks > 120 && !state.hasAppliedInput && state.queuedInputs.empty()) {
+        bool const waveUsesDeferred = hasWave && !hasShip && Mod::get()->getSettingValue<bool>("deferred-save");
+        if (isFlyerSearch && isDown && g_advantageTicks > 120 && !state.hasAppliedInput && state.queuedInputs.empty() && !waveUsesDeferred) {
             state.budgetMilliseconds = std::min(state.budgetMilliseconds, 10.0);
         }
         if (maxDelayTicks <= 0 && !orbBufferActive) {
@@ -18201,6 +18209,17 @@ finally {
 
         std::string tickTagText = midTickFraction > 0.f ? fmt::format(" @{:.2f}", midTickFraction) : std::string();
         if (g_simulationTimedOut) {
+            if (isCubeStyleWave && isDown && deferredOn && state.hasAppliedInput != isDown && state.queuedInputs.empty() && !state.skipPressHandling) {
+                g_simulationTimedOut = false;
+                int const waveTarget = std::min(horizonTicks, st(40));
+                int const waveDeadline = waveSpamCap > 0 ? std::min(deferredDeadline(maxDelayTicks), waveSpamCap) : deferredDeadline(maxDelayTicks);
+                if (beginDeferredSearch(true, horizonTicks, waveTarget, 1, waveDeadline)) {
+                    g_deferred.isDown = isDown;
+                    g_deferred.spam = waveSpamming;
+                    state.ticksSinceInput = 0;
+                    return true;
+                }
+            }
             say("prediction time limit hit, click left alone");
             state.hasAppliedInput = isDown;
             return false;
@@ -18215,6 +18234,7 @@ finally {
             int const waveDeadline = waveSpamCap > 0 ? std::min(deferredDeadline(maxDelayTicks), waveSpamCap) : deferredDeadline(maxDelayTicks);
             if (beginDeferredSearch(true, horizonTicks, waveTarget, 1, waveDeadline)) {
                 g_deferred.isDown = isDown;
+                g_deferred.spam = waveSpamming;
                 state.ticksSinceInput = 0;
                 return true;
             }
@@ -18257,6 +18277,7 @@ finally {
             int const deadlineTick = deferredDeadline(maxDelayTicks);
             g_simulationTimedOut = false;
             if (beginDeferredSearch(isCubeStyleWave, horizonTicks, neededTicks, g_searchResumeDelay, deadlineTick)) {
+                g_deferred.spam = rapidTap;
                 state.ticksSinceInput = 0;
                 return true;
             }
@@ -18561,7 +18582,9 @@ finally {
         if (deliver && gameLayer && state.hasAppliedInput != wasDown) {
             sendButton(gameLayer, wasDown);
             if (g_deferred.released) {
-                queueInput(std::clamp(g_deferred.elapsed, 1, st(8)), false);
+                int const holdCap = g_deferred.wave && !g_deferred.spam ? st(CUSTOM_TICKS_MAX) : st(8);
+                int const held = g_deferred.wave && !g_deferred.spam ? g_deferred.heldTicks : g_deferred.elapsed;
+                queueInput(std::clamp(held, 1, holdCap), false);
             }
         }
     }

@@ -1,4 +1,6 @@
-# DAV MOD 5.3.9
+# DAV MOD 5.4.0
+
+5.4.0: wave taps made early wait for their safe tick up to the full buffer and keep the hold you made, so the buffer answers at high ticks.
 
 5.3.9: while you spam in wave, a click or release waits at most about three quarters of the time between your own clicks.
 

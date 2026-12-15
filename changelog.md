@@ -1,3 +1,11 @@
+# 5.4.0
+
+- Fix: A wave tap that you make early now waits for its safe tick up to the full Input Buffer. Before, the wait ended about 6 ticks after you let go, even when you were not spamming, so the click went out raw and crashed.
+- Fix: A wave click that waited for its safe tick keeps the hold you really made. Before, the release was cut to 8 ticks, so the wave only moved a pixel before letting go.
+- Fix: With deferred save on, the wave click is no longer squeezed to 10 ms when the buffer is above 120 ticks. If the first prediction still runs out of time, the click is held for the deferred save instead of being sent raw.
+- Change: The short spam wait (deferred save while spamming) only applies while you are really spamming.
+- Build: Version is 5.4.0.
+
 # 5.3.9
 
 - Fix: While you spam in wave, a click or release can wait at most about three quarters of the time between your own clicks, so it is always delivered before your next click.
