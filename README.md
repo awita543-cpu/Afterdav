@@ -1,4 +1,8 @@
-# DAV MOD 5.4.1
+# DAV MOD 5.4.3
+
+5.4.3: less lag on slow PCs while the buffer waits, and wave taps are no longer lost when you tap again.
+
+5.4.2: when no wave tick is fully safe, the buffer presses on the best tick instead of the last one.
 
 5.4.1: the deferred save log explains why a wave click was delivered.
 

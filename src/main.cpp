@@ -277,6 +277,8 @@ namespace {
         int heldTicks = 0;
         int skipped = 0;
         bool reported = false;
+        int plan = -1;
+        bool planned = false;
     };
 
     DeferredSearch g_deferred;
@@ -3247,6 +3249,19 @@ finally {
 
     int advantageDisplayTicks();
 
+    double frameLagScale() {
+        auto* cocosDirector = CCDirector::get();
+        if (!cocosDirector) {
+            return 1.0;
+        }
+        double const interval = std::max(afterdav::unlock::frameInterval(cocosDirector) * 1000.0, BUDGET_REFERENCE_FRAME_MS);
+        double const duration = cocosDirector->getDeltaTime() * 1000.0;
+        if (!(duration > interval * 1.5)) {
+            return 1.0;
+        }
+        return std::clamp(interval * 1.5 / duration, 0.35, 1.0);
+    }
+
     double budgetCeiling() {
         auto* cocosDirector = CCDirector::get();
         double frameMilliseconds = cocosDirector ? afterdav::unlock::frameInterval(cocosDirector) * 1000.0 : 16.6;
@@ -3262,6 +3277,7 @@ finally {
         double const stallReach = std::pow(std::clamp(static_cast<double>(g_advantageTicks - SEARCH_SCALE_START_TICKS) / static_cast<double>(afterdav::REFERENCE_DELAY_TICKS - SEARCH_SCALE_START_TICKS), 0.0, 1.0), 0.8);
         ceiling = std::min(ceiling, std::clamp(frameMilliseconds * (0.5 + 2.0 * stallReach), 3.0, 45.0));
         ceiling *= std::max(1.0, state.userBudgetMilliseconds / 6.0);
+        ceiling = std::max(ceiling * frameLagScale(), 2.5);
         if (potatoMode()) {
             ceiling = std::min(ceiling, POTATO_CEILING_MS);
         }
@@ -16441,8 +16457,8 @@ finally {
         bool isBallRun = state.ballSmartEnabled && (player1->m_isBall || (isSecondPlayer && player2->m_isBall));
         int totalTicks = std::min(delayTicks + horizonTicks, SIMULATION_TICK_CAP);
         double hardLimitMilliseconds = std::min(state.budgetMilliseconds * 1.6 + 1.0, budgetCeiling() * 1.2);
-        if (isWaveRun && !state.pathPlanning) {
-            hardLimitMilliseconds = std::max(hardLimitMilliseconds, 40.0);
+        if (isWaveRun && !state.pathPlanning && !g_deferred.active) {
+            hardLimitMilliseconds = std::max(hardLimitMilliseconds, 40.0 * frameLagScale());
         }
         bool timedOut = false;
         int survivedTicks = 0;
@@ -17820,6 +17836,8 @@ finally {
         deferred.heldTicks = 0;
         deferred.skipped = 0;
         deferred.reported = false;
+        deferred.plan = -1;
+        deferred.planned = false;
         say("deferred save: no safe tick up to +{}t yet, press held and checked every tick until +{}t", deferred.frontier - 1, deadline);
         return true;
     }
@@ -17941,8 +17959,13 @@ finally {
                 }
                 return true;
             }
-            say("deferred save: new click, the wait of {}t was dropped", g_deferred.elapsed);
-            g_deferred.active = false;
+            if (g_deferred.released && !g_deferred.spam && !rapidTap) {
+                finishDeferred(playLayer, true);
+            }
+            else {
+                say("deferred save: new click, the wait of {}t was dropped", g_deferred.elapsed);
+                g_deferred.active = false;
+            }
         }
 
         // 5.3.4: rushing no longer hands raw clicks over, the buffer keeps fixing early clicks while you spam.
@@ -18624,7 +18647,8 @@ finally {
             g_deferredFrame = frame;
             g_deferredSpentMs = 0.0;
         }
-        if (g_deferredSpentMs >= 12.0) {
+        double const frameCap = potatoMode() ? std::min(6.0, POTATO_BUDGET_MS) : std::max(3.0, 12.0 * frameLagScale());
+        if (g_deferredSpentMs >= frameCap) {
             ++deferred.skipped;
             return;
         }
@@ -18637,7 +18661,7 @@ finally {
         auto* player2 = isDual ? gameLayer->m_player2 : nullptr;
 
         clickBudget();
-        state.budgetMilliseconds = std::min(std::max(state.budgetMilliseconds, 8.0), 12.0);
+        state.budgetMilliseconds = std::min(std::max(state.budgetMilliseconds, 8.0 * frameLagScale()), frameCap);
         state.firstStepScale = 1.f;
         state.hasBaseTouchedDown = false;
         g_simulationTimedOut = false;
@@ -18679,6 +18703,42 @@ finally {
         if (!nowSurvives) {
             deferred.streak = 0;
             deferred.chosen = -1;
+            if (deferred.wave && !deferred.planned) {
+                deferred.planned = true;
+                auto scoreAt = [&](int delay) {
+                    SimEnd end;
+                    int const result = waveScore(gameLayer, player1, player2, isDual, delay, deferred.isDown, deferred.horizon, deferred.target, &end);
+                    return end == SimEnd::StopSearch ? -1 : result;
+                };
+                int const rawScore = scoreAt(0);
+                int bestScore = rawScore;
+                std::vector<int> bestDelays;
+                int const reach = std::min(deferred.deadline - deferred.elapsed - 1, st(96));
+                for (int delay = 1; delay <= reach && !g_simulationTimedOut; ++delay) {
+                    int const result = scoreAt(delay);
+                    if (g_simulationTimedOut) {
+                        break;
+                    }
+                    if (result > bestScore) {
+                        bestScore = result;
+                        bestDelays.assign(1, delay);
+                    }
+                    else if (result == bestScore && !bestDelays.empty()) {
+                        bestDelays.push_back(delay);
+                    }
+                }
+                g_simulationTimedOut = false;
+                if (!bestDelays.empty()) {
+                    deferred.plan = deferred.elapsed + bestDelays[bestDelays.size() / 2];
+                    say("deferred save: no safe tick, best press +{}t survives {}t instead of {}t", deferred.plan, bestScore, rawScore);
+                }
+                g_deferredSpentMs += clickMs();
+            }
+            if (deferred.plan >= 0 && deferred.elapsed >= deferred.plan) {
+                state.inputShiftTicks = 0;
+                finishDeferred(gameLayer, true);
+                return;
+            }
             SimEnd idleEnd;
             state.skipPressHandling = true;
             int const idle = simulateOrbs(gameLayer, player1, player2, isDual, 0, deferred.isDown, st(4), -1, st(4), &idleEnd);

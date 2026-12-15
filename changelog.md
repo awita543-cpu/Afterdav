@@ -1,3 +1,16 @@
+# 5.4.3
+
+- Performance: When the game is already running slow, the prediction time limit goes down on its own, for every mode. Before it kept asking for up to 12 ms per frame while waiting in wave, which made a slow PC lag even more.
+- Performance: A wave prediction no longer gets 40 ms of its own while a click is waiting for its safe tick. It uses the normal limit, and the limit shrinks when the frame is slow.
+- Performance: Potato mode also limits the time of the waiting check.
+- Fix: A wave tap made while another tap is still waiting no longer erases the first one. The first tap is delivered, then the new one is predicted on its own. Before, one of the two taps never reached the game.
+- Build: Version is 5.4.3.
+
+# 5.4.2
+
+- Fix: In wave, when no tick is fully safe, the buffered click is now pressed on the tick that survives the longest. Before, it waited until the wave was about to die and pressed then, so it always crashed.
+- Build: Version is 5.4.2.
+
 # 5.4.1
 
 - Change: The deferred save log now says why a wave click was delivered: no safe tick found, the wave was about to die, you clicked again, or you died while waiting. It also counts the ticks it had no time to check.
