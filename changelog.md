@@ -1,3 +1,10 @@
+# 5.1.8
+
+- Fix: When a long stage delay cannot be searched at click time, cube, ball, ufo, robot, spider and swing now keep checking tick by tick up to the limit, like wave and ship.
+- Fix: High stage delays no longer make each ground or ufo simulation up to 1248 ticks long, which made the click be left alone.
+- Note: The delay is a maximum. The click is sent on the first safe tick.
+- Build: Version is 5.1.8.
+
 # 5.1.7
 
 - Fix: Input Buffer in wave now checks for a safe moment on every tick while it waits, for presses and releases, instead of trying to predict the whole delay at click time.

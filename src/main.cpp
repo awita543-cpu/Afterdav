@@ -264,6 +264,7 @@ namespace {
         bool active = false;
         bool isDown = true;
         bool wave = true;
+        int mode = 0;
         int frontier = 0;
         int elapsed = 0;
         int deadline = 0;
@@ -17554,6 +17555,7 @@ finally {
         int waveLateResult = 0;
         int waveLateReach = baseDelay + st(12);
         int previousDelay = 0;
+        g_searchResumeDelay = 0;
         for (int candidateDelay : delayLadder(maxDelayTicks)) {
             SimEnd simulationEnd;
             int candidateResult = simulateOrbs(gameLayer, player1, player2, isDual, candidateDelay, isDown, horizonTicks, releaseAfterTicks, hasWave ? horizonTicks : targetTick, &simulationEnd);
@@ -17564,6 +17566,9 @@ finally {
                 debugBestDelay = candidateDelay;
             }
             if (simulationEnd == SimEnd::StopSearch) {
+                if (g_simulationTimedOut) {
+                    g_searchResumeDelay = candidateDelay;
+                }
                 break;
             }
             if (hasWave) {
@@ -17625,6 +17630,7 @@ finally {
             }
             if (hasExceededBudget()) {
                 say("prediction budget hit at +{} ticks", candidateDelay);
+                g_searchResumeDelay = candidateDelay + 1;
                 break;
             }
         }
@@ -17702,6 +17708,7 @@ finally {
         deferred.active = true;
         deferred.isDown = true;
         deferred.wave = isWave;
+        deferred.mode = activeModeIndex();
         deferred.frontier = std::max(1, frontier);
         deferred.elapsed = 0;
         deferred.deadline = deadline;
@@ -17962,15 +17969,14 @@ finally {
         int const modeDelayTicks = modeTicksAt(activeModeIndex());
         int const baseDelayTicks = modeDelayTicks > 0 ? modeDelayTicks : stageDelayTicks;
         bool const orbBufferActive = state.orbBufferEnabled && state.orbBufferTicks > 0 && isDown && !hasWave && !hasShip;
-        constexpr int HORIZON_CAP_TICKS = CUSTOM_TICKS_MAX + 48;
         int const reachTicks = std::max(baseDelayTicks, orbBufferActive ? state.orbBufferTicks : 0);
         int groundHorizon = std::clamp(state.groundHorizonTicks, 48, 960);
         if (!hasFlyer && reachTicks + 48 > groundHorizon) {
-            groundHorizon = std::min(reachTicks + 48, HORIZON_CAP_TICKS);
+            groundHorizon = std::min(reachTicks + 48, std::max(groundHorizon, 240));
         }
         int flyerHorizon = 48;
         if (hasFlyer && !hasShip && !hasWave && reachTicks > 32) {
-            flyerHorizon = std::min(reachTicks + 16, HORIZON_CAP_TICKS);
+            flyerHorizon = std::min(reachTicks + 16, 240);
         }
         int horizonTicks = st(hasFlyer ? flyerHorizon : groundHorizon);
         if (hasWave) {
@@ -18113,7 +18119,7 @@ finally {
                               : searchDelay(playLayer, player1, player2, isDual, isDown, hasWave, horizonTicks, maxDelayTicks, releaseAfterTicks, baseDelay, &landingTick,
                                     isGroundPress);
 
-        if (g_searchResumeDelay > 0 && isDown && !state.hasAppliedInput && (isCubeStyleWave || isShipInput)
+        if (g_searchResumeDelay > 0 && isDown && !state.hasAppliedInput
             && state.queuedInputs.empty() && !state.skipPressHandling) {
             int const deadlineTick = maxDelayTicks;
             g_simulationTimedOut = false;
@@ -18434,7 +18440,7 @@ finally {
         if (!player1 || player1->m_isDead || playerObject != player1) {
             return;
         }
-        bool const modeKept = deferred.wave ? player1->m_isDart : player1->m_isShip;
+        bool const modeKept = activeModeIndex() == deferred.mode;
         if (!modeKept || (state.hasRealInput != deferred.isDown && !deferred.released)) {
             finishDeferred(gameLayer, state.hasRealInput);
             return;
@@ -18473,10 +18479,28 @@ finally {
 
         auto survives = [&](int delay) {
             SimEnd end;
-            int const result = deferred.wave
-                ? waveScore(gameLayer, player1, player2, isDual, delay, deferred.isDown, deferred.horizon, deferred.target, &end)
-                : shipScore(gameLayer, player1, player2, isDual, delay, true, deferred.horizon, deferred.target, &end);
-            return !g_simulationTimedOut && end != SimEnd::StopSearch && result >= deferred.target;
+            int result = 0;
+            int const horizon = deferred.horizon;
+            int const target = deferred.target;
+            if (deferred.wave) {
+                result = waveScore(gameLayer, player1, player2, isDual, delay, deferred.isDown, horizon, target, &end);
+            }
+            else if (player1->m_isShip) {
+                result = shipScore(gameLayer, player1, player2, isDual, delay, true, horizon, target, &end);
+            }
+            else if (player1->m_isRobot) {
+                result = robotScore(gameLayer, player1, player2, isDual, delay, horizon, target, &end);
+            }
+            else if (player1->m_isSpider) {
+                result = spiderScore(gameLayer, player1, player2, isDual, delay, horizon, holdEstimate(), target, &end);
+            }
+            else if (player1->m_isBird || player1->m_isSwing) {
+                result = ufoScore(gameLayer, player1, player2, isDual, delay, horizon, holdEstimate(), target, &end);
+            }
+            else {
+                result = simulateOrbs(gameLayer, player1, player2, isDual, delay, true, horizon, holdEstimate(), target, &end);
+            }
+            return !g_simulationTimedOut && end != SimEnd::StopSearch && result >= target;
         };
 
         bool const nowSurvives = survives(0);
