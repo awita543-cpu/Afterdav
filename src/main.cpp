@@ -18112,6 +18112,17 @@ finally {
         int savedTick = 0;
         int neededTicks = (isGroundPress || isRobotPress || isUfoPress) ? horizonTicks : std::min(horizonTicks, baseDelay + st(12));
 
+        if (isCubeStyleWave) {
+            auto const& meter = g_spamMeter;
+            double const pressGap = meter.count >= 2 ? meter.stamps[meter.count - 1] - meter.stamps[meter.count - 2] : 1e9;
+            bool const fastBurst = isDown ? pressGap < 0.125 : spamNow() - meter.lastPress < 0.07;
+            if (fastBurst || state.rapidInputTicks > 0) {
+                state.hasAppliedInput = isDown;
+                return false;
+            }
+            state.budgetMilliseconds = std::min(state.budgetMilliseconds, 8.0);
+        }
+
         g_frontBiasPick = isCubeStyleWave || isShipInput;
         struct FrontBiasReset {
             ~FrontBiasReset() {

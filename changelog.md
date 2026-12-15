@@ -4,6 +4,8 @@
 - Fix: If no safe tick exists inside the stage window, the click goes through as you pressed it. Wave is never held back for nothing.
 - Fix: The wave search covers the whole stage window with a stepped ladder and then checks every tick before the pick, so long windows no longer stall or skip the safe tick.
 - Fix: A wave press that has to keep waiting is held at most 32 ticks past the part already searched.
+- Fix: Fast clicks and spam bursts in wave go through untouched, so spamming in narrow passages works as before.
+- Fix: The wave search at click time is limited to 8 ms so it cannot hitch the frame.
 - Note: Spam Assist, Path Assist and the other modes are unchanged.
 - Build: Version is 5.2.0.
 
