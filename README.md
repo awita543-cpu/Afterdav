@@ -1,3 +1,7 @@
+# DAV MOD 5.3.4
+
+5.3.4: the buffer now keeps fixing early clicks while you spam. Fast clicks are no longer passed raw, and spam assist clicks go through the same buffer.
+
 # DAV MOD 5.3.3
 
 5.1.5: Full saw hitbox, no long dead clicks in wave and quick taps are kept by the buffer.

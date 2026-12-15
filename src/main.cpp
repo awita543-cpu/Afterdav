@@ -286,6 +286,9 @@ namespace {
 
     void rearmAssist();
     bool ensureGhosts(PlayLayer* gameLayer);
+    bool intercept(GJBaseGameLayer* baseGameLayer, bool isDown, bool isFirstPlayer);
+    void recordRealInput(bool isDown, PlayerObject* player1);
+    void sweepGhostLayer();
     int pathAction(PlayLayer* playLayer, PlayerObject* player, SpamMode mode);
     void pathWarm(PlayLayer* playLayer, PlayerObject* player);
 
@@ -3503,6 +3506,26 @@ finally {
         g_spamSending = false;
     }
 
+    // 5.3.4: the clicks of spam assist go through the same buffer as real clicks, so the early click fix keeps
+    // working while spamming. The pulse keeps its own intended state (g_spamDown), the buffer delivers it later.
+    void spamEmit(GJBaseGameLayer* layer, bool down) {
+        auto* playLayer = PlayLayer::get();
+        if (!state.isEnabled || !playLayer || static_cast<GJBaseGameLayer*>(playLayer) != layer || playLayer->m_isPlatformer
+            || state.isSimulating || !layer->m_player1) {
+            spamSend(layer, down);
+            return;
+        }
+        g_spamDown = down;
+        g_spamClicks += down ? 1 : 0;
+        state.hasRealInput = down;
+        recordRealInput(down, layer->m_player1);
+        bool const held = intercept(layer, down, g_spamUserFirst);
+        sweepGhostLayer();
+        if (!held) {
+            spamSend(layer, down);
+        }
+    }
+
     void spamStop(GJBaseGameLayer* layer, char const* why) {
         if (!g_spamActive) {
             return;
@@ -3510,9 +3533,12 @@ finally {
         g_spamActive = false;
         g_spamStopped = spamNow();
         appendTerminalLog(fmt::format("spam assist: handed back{} after {:.1f}s, {} clicks", why, spamNow() - g_spamSince, g_spamClicks));
-        if (g_spamDown != g_spamUserHeld) {
+        resetPending();
+        if (state.hasAppliedInput != g_spamUserHeld) {
             spamSend(layer, g_spamUserHeld);
         }
+        g_spamDown = g_spamUserHeld;
+        state.hasRealInput = g_spamUserHeld;
         state.hasAppliedInput = g_spamUserHeld;
     }
 
@@ -3595,7 +3621,12 @@ finally {
         int const first_action = spamStepOnce(playLayer->m_player1, tick);
         g_spamHover.held = true;
         g_spamHover.dwell = 0;
-        spamSend(layer, true);
+        if (pathOn) {
+            spamSend(layer, true);
+        }
+        else {
+            spamEmit(layer, true);
+        }
         (void)first_action;
         if (pathOn) {
             appendTerminalLog(fmt::format("path assist: took over ({}, strength {})", SPAM_MODE_KEYS[mode], g_pathCfg.strength));
@@ -3638,7 +3669,12 @@ finally {
                 }
             }
             else if (action) {
-                spamSend(playLayer, action > 0);
+                if (pathOn) {
+                    spamSend(playLayer, action > 0);
+                }
+                else {
+                    spamEmit(playLayer, action > 0);
+                }
             }
         }
     }
@@ -17818,6 +17854,7 @@ finally {
         bool const rapidTap = userRushing || (g_spamMeter.count >= 2 && g_spamMeter.medianGap(2) <= 0.22
             && spamNow() - g_spamMeter.lastPress <= 0.22);
         bool const waveTap = player1->m_isDart || (player2 && player2->m_isDart);
+        (void)waveTap;
 
         if (g_deferred.active) {
             if (!isDown) {
@@ -17833,20 +17870,7 @@ finally {
             g_deferred.active = false;
         }
 
-        if (userRushing && !state.orbArmed && !(waveTap && state.queuedInputs.empty())) {
-            if (!state.queuedInputs.empty()) {
-                for (size_t index = 0; index < state.queuedInputs.size(); ++index) {
-                    state.queuedInputs[index].ticksRemaining = static_cast<int>(index);
-                }
-                if (state.queuedInputs.back().isDown != isDown) {
-                    queueInput(static_cast<int>(state.queuedInputs.size()), isDown);
-                }
-                state.inputShiftTicks = 0;
-                return true;
-            }
-            state.hasAppliedInput = isDown;
-            return false;
-        }
+        // 5.3.4: rushing no longer hands raw clicks over, the buffer keeps fixing early clicks while you spam.
 
         if (state.orbArmed) {
             if (!isDown) {
@@ -17931,24 +17955,9 @@ finally {
         // The 4.4.9 streak of 18 inputs inside 8 ticks was never reached by a real spam.
         int const spamStreakNeeded = SPAM_STREAK_COUNT;
         bool const waveSpamHelp = hasWave && isDown && spamBufferTicks > 0 && state.queuedInputs.empty();
-        if ((hasWave || hasShip || (hasUfo && state.ufoSmartEnabled) || (hasBall && state.ballSmartEnabled) || (hasSwing && state.swingSmartEnabled)) &&
-            state.rapidInputTicks >= spamStreakNeeded && !waveSpamHelp) {
-            if (state.explainEnabled) {
-                say("spam streak: assist skipped ({} fast inputs)", state.rapidInputTicks);
-            }
-            if (!state.queuedInputs.empty()) {
-                for (size_t index = 0; index < state.queuedInputs.size(); ++index) {
-                    state.queuedInputs[index].ticksRemaining = static_cast<int>(index);
-                }
-                if (state.queuedInputs.back().isDown != isDown) {
-                    queueInput(static_cast<int>(state.queuedInputs.size()), isDown);
-                }
-                state.inputShiftTicks = 0;
-                return true;
-            }
-            state.hasAppliedInput = isDown;
-            return false;
-        }
+        // 5.3.4: the spam streak no longer skips the assist, fast clicks are fixed like any other click.
+        (void)spamStreakNeeded;
+        (void)waveSpamHelp;
 
         if (isDown && !hasWave && !hasShip && !state.hasAppliedInput && state.queuedInputs.size() >= 2 && state.queuedInputs.front().isDown &&
             !state.queuedInputs.back().isDown && state.queuedInputs.front().ticksRemaining > st(24)) {
@@ -19674,7 +19683,7 @@ class $modify(BufPlayerObject, PlayerObject) {
             if (g_spamActive) {
                 spamTick(gameLayer, this, static_cast<unsigned>(currentTick));
             }
-            if (state.isEnabled && !g_spamActive) {
+            if (state.isEnabled) {
                 deliverPending(gameLayer, this);
             }
         }
