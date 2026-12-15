@@ -1,3 +1,11 @@
+# 5.1.7
+
+- Fix: Input Buffer in wave now checks for a safe moment on every tick while it waits, for presses and releases, instead of trying to predict the whole delay at click time.
+- Fix: High stage delays in wave no longer make each simulation so long that the click is left alone.
+- Fix: If waiting is about to hit a saw or spike, the buffered input is sent right away.
+- Note: The buffer can use more CPU while it is waiting.
+- Build: Version is 5.1.7.
+
 # 5.1.6
 
 - Performance: Spike and saw checks in the prediction skip far objects early (less CPU in heavy sections).

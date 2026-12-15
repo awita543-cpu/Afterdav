@@ -17975,9 +17975,6 @@ finally {
         int horizonTicks = st(hasFlyer ? flyerHorizon : groundHorizon);
         if (hasWave) {
             horizonTicks = fullWaveHorizon(isMini);
-            if (baseDelayTicks > 60) {
-                horizonTicks = std::max(horizonTicks, st(std::min(baseDelayTicks + 60, HORIZON_CAP_TICKS)));
-            }
         }
         int maxDelayTicks = st(baseDelayTicks);
         g_advantageTicks = std::clamp(std::max(baseDelayTicks, orbBufferActive ? state.orbBufferTicks : 0), 0, CUSTOM_TICKS_MAX);
@@ -18073,6 +18070,15 @@ finally {
         if (baseDelay >= horizonTicks) {
             state.hasAppliedInput = isDown;
             return false;
+        }
+
+        if (isCubeStyleWave && state.hasAppliedInput != isDown && state.queuedInputs.empty() && !state.skipPressHandling) {
+            int const waveTarget = std::min(horizonTicks, std::max(baseDelay + st(12), st(40)));
+            if (beginDeferredSearch(true, horizonTicks, waveTarget, 1, maxDelayTicks)) {
+                g_deferred.isDown = isDown;
+                state.ticksSinceInput = 0;
+                return true;
+            }
         }
 
         bool isGroundPress = isDown && !hasFlyer && !hasAnyRobot && !hasSpider && !hasWave;
@@ -18429,7 +18435,7 @@ finally {
             return;
         }
         bool const modeKept = deferred.wave ? player1->m_isDart : player1->m_isShip;
-        if (!modeKept || (!state.hasRealInput && !deferred.released)) {
+        if (!modeKept || (state.hasRealInput != deferred.isDown && !deferred.released)) {
             finishDeferred(gameLayer, state.hasRealInput);
             return;
         }
@@ -18447,7 +18453,7 @@ finally {
             g_deferredFrame = frame;
             g_deferredSpentMs = 0.0;
         }
-        if (g_deferredSpentMs >= 2.5) {
+        if (g_deferredSpentMs >= 12.0) {
             return;
         }
         if (!ensureGhosts(gameLayer)) {
@@ -18459,7 +18465,7 @@ finally {
         auto* player2 = isDual ? gameLayer->m_player2 : nullptr;
 
         clickBudget();
-        state.budgetMilliseconds = std::min(std::max(state.budgetMilliseconds, 2.0), 4.0);
+        state.budgetMilliseconds = std::min(std::max(state.budgetMilliseconds, 8.0), 12.0);
         state.firstStepScale = 1.f;
         state.hasBaseTouchedDown = false;
         g_simulationTimedOut = false;
@@ -18468,7 +18474,7 @@ finally {
         auto survives = [&](int delay) {
             SimEnd end;
             int const result = deferred.wave
-                ? waveScore(gameLayer, player1, player2, isDual, delay, true, deferred.horizon, deferred.target, &end)
+                ? waveScore(gameLayer, player1, player2, isDual, delay, deferred.isDown, deferred.horizon, deferred.target, &end)
                 : shipScore(gameLayer, player1, player2, isDual, delay, true, deferred.horizon, deferred.target, &end);
             return !g_simulationTimedOut && end != SimEnd::StopSearch && result >= deferred.target;
         };
@@ -18482,7 +18488,15 @@ finally {
         if (!nowSurvives) {
             deferred.streak = 0;
             deferred.chosen = -1;
+            SimEnd idleEnd;
+            state.skipPressHandling = true;
+            int const idle = simulateOrbs(gameLayer, player1, player2, isDual, 0, deferred.isDown, st(4), -1, st(4), &idleEnd);
+            state.skipPressHandling = false;
             g_deferredSpentMs += clickMs();
+            if (!g_simulationTimedOut && idle < st(4)) {
+                finishDeferred(gameLayer, true);
+            }
+            g_simulationTimedOut = false;
             return;
         }
         if (deferred.chosen < 0) {
