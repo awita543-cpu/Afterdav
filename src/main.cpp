@@ -17739,11 +17739,11 @@ finally {
 
     // 5.3.6: wave clicks that arrive while an earlier click still waits in the queue get their own prediction.
     // The ghost replays the waiting inputs and the press or release is delayed until the wave survives.
-    int searchQueuedWave(PlayLayer* gameLayer, PlayerObject* player1, PlayerObject* player2, bool isDual, bool isDown, int earlyTicks, int maxDelayTicks) {
+    int searchQueuedWave(PlayLayer* gameLayer, PlayerObject* player1, PlayerObject* player2, bool isDual, bool isDown, int earlyTicks, int windowTicks) {
         int const afterTicks = state.queuedInputs.back().ticksRemaining;
         int const lowest = afterTicks + earlyTicks;
         int const fallback = std::max(std::max(state.inputShiftTicks - earlyTicks, afterTicks) + earlyTicks, lowest);
-        int const highest = std::max(maxDelayTicks, fallback);
+        int const highest = lowest + std::max(windowTicks, 1);
         bool const isMini = (player1->m_isDart && player1->m_vehicleSize < 1.f) || (player2 && player2->m_isDart && player2->m_vehicleSize < 1.f);
         int const horizonTicks = std::min(std::max(fullWaveHorizon(isMini), highest + st(48)), CUSTOM_TICKS_MAX + 48);
 
@@ -17761,7 +17761,6 @@ finally {
         searchStartTime = std::chrono::steady_clock::now();
         double const limitMilliseconds = std::max(state.budgetMilliseconds, 20.0);
         SimEnd simulationEnd;
-        int bestDelay = fallback;
         int bestResult = waveScore(gameLayer, player1, player2, isDual, fallback, isDown, horizonTicks, horizonTicks, &simulationEnd);
         if (g_simulationTimedOut) {
             g_simulationTimedOut = false;
@@ -17782,16 +17781,13 @@ finally {
             if (g_simulationTimedOut) {
                 break;
             }
-            if (result > bestResult) {
-                bestResult = result;
-                bestDelay = delay;
-                if (result >= horizonTicks) {
-                    break;
-                }
+            if (result >= horizonTicks) {
+                g_simulationTimedOut = false;
+                return delay;
             }
         }
         g_simulationTimedOut = false;
-        return bestDelay;
+        return fallback;
     }
 
     int deferredDeadline(int stageTicks) {
@@ -18041,18 +18037,15 @@ finally {
                     return true;
                 }
             }
-            if (hasWave && !hasShip && !player1->m_isRobot && !player1->m_isSpider && !player1->m_isBird && !player1->m_isSwing) {
-                int const waveQueueDelay = modeTicksAt(activeModeIndex());
-                int const waveQueueMax = st(waveQueueDelay > 0 ? waveQueueDelay : state.ticksWaveMode);
+            if (isDown && hasWave && !hasShip && !player1->m_isRobot && !player1->m_isSpider && !player1->m_isBird && !player1->m_isSwing) {
+                int const waveQueueMax = st(std::max(spamBufferTicks, 12));
                 if (waveQueueMax > 0) {
                     int const waveDelay = searchQueuedWave(playLayer, player1, player2, isDual, isDown, earlyTicks, waveQueueMax);
                     if (waveDelay >= 0) {
                         if (state.explainEnabled) {
                             say("wave {} while queued: own save +{}t", isDown ? "press" : "release", waveDelay);
                         }
-                        if (isDown) {
-                            state.inputShiftTicks = waveDelay;
-                        }
+                        state.inputShiftTicks = waveDelay;
                         queueInput(std::max(waveDelay - earlyTicks, afterTicks), isDown);
                         return true;
                     }
@@ -18062,9 +18055,7 @@ finally {
             return true;
         }
 
-        // 5.3.5: wave spam clicks and releases are predicted like any other wave input instead of going out raw.
-        bool const waveSpamming = false;
-        (void)rapidTap;
+        bool const waveSpamming = hasWave && (rapidTap || state.rapidInputTicks >= spamStreakNeeded);
         if (waveSpamming && !isDown && state.queuedInputs.empty()) {
             state.hasAppliedInput = false;
             return false;
@@ -18207,8 +18198,8 @@ finally {
         }
 
         if (waveSpamming && isDown && state.queuedInputs.empty()) {
-            if (spamBufferTicks > 0 && !state.hasAppliedInput && !state.skipPressHandling && baseDelay < st(12)
-                && beginDeferredSearch(true, horizonTicks, std::min(horizonTicks, st(12)), 1, st(spamBufferTicks))) {
+            if (spamBufferTicks > 0 && !state.hasAppliedInput && !state.skipPressHandling && baseDelay < st(24)
+                && beginDeferredSearch(true, horizonTicks, std::min(horizonTicks, st(24)), 1, st(std::max(spamBufferTicks, 12)))) {
                 g_deferred.chosen = 0;
                 state.ticksSinceInput = 0;
                 return true;

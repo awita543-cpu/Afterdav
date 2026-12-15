@@ -1,3 +1,10 @@
+# 5.3.7
+
+- Fix: Wave clicks and releases are no longer held for a long time while you spam, which made the wave fly up and crash.
+- Fix: Wave spam goes back to the short spam save, and it now looks further ahead and can wait a little longer when a click would crash.
+- Fix: A wave click that arrives while another click is waiting looks for a safe moment within a short window, and is left alone if there is none.
+- Build: Version is 5.3.7.
+
 # 5.3.6
 
 - Fix: In wave, a click or release that arrives while another click is waiting now gets its own prediction, so the Input Buffer works in narrow wave spam.
