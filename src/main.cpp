@@ -4,8 +4,6 @@
 #include "spam/spam.hpp"
 #include "core/afterdav.hpp"
 #include "core/delay_search.hpp"
-#include "core/deferred_rules.hpp"
-#include "core/wave_spam_guard.hpp"
 #include "customization/themes.hpp"
 #include "spam/spam_config.hpp"
 #include "path/path.hpp"
@@ -275,12 +273,9 @@ namespace {
         int streak = 0;
         int chosen = -1;
         bool released = false;
-        int releasedAt = 0;
     };
 
     DeferredSearch g_deferred;
-    // 5.2.2: wave spam guard, see core/wave_spam_guard.hpp
-    afterdav::WaveSpamGuard g_waveGuard;
     void finishDeferred(PlayLayer* gameLayer, bool deliver);
     int g_searchResumeDelay = 0;
     unsigned g_deferredFrame = 0;
@@ -3695,7 +3690,6 @@ finally {
         g_spamDown = false;
         g_spamPulse.held = false;
         g_spamMeter.reset();
-        g_waveGuard.reset();
         g_pathCtl.start(false);
         g_pathAnchorSet = false;
         g_pathScale = 100;
@@ -17492,7 +17486,7 @@ finally {
         debugBestDelay = 0;
         debugBestResult = -1;
         int previousDelay = 0;
-        for (int candidateDelay : makeStridedLadder(maxDelayTicks)) {
+        for (int candidateDelay : delayLadder(maxDelayTicks)) {
             SimEnd simulationEnd;
             int candidateResult = waveScore(gameLayer, player1, player2, isDual, candidateDelay, isDown, horizonTicks, targetTick, &simulationEnd);
             if (candidateResult > debugBestResult) {
@@ -17724,7 +17718,6 @@ finally {
         deferred.streak = 0;
         deferred.chosen = -1;
         deferred.released = false;
-        deferred.releasedAt = 0;
         say("deferred save: no safe tick up to +{}t yet, press held and checked every tick until +{}t", deferred.frontier - 1, deadline);
         return true;
     }
@@ -17815,38 +17808,16 @@ finally {
         double const rushRate = std::max(g_spamCfg.trigger, 10.0);
         bool const userRushing = g_spamMeter.spamming(rushRate, 4) && g_spamMeter.alive(spamNow(), rushRate);
 
-        // 5.2.2: spamming in a wave. The buffer steps aside completely: nothing is held back, delayed or dropped, every
-        // press and release goes to the game exactly as you made it. This runs before anything can queue, hold or swallow
-        // a click, and it only looks at your click timing (and where you spammed on earlier attempts), never at the
-        // level, so a narrow passage cannot make the buffer touch it. See core/wave_spam_guard.hpp.
-        bool const inWaveNow = !hasShip && (player1->m_isDart || (player2 && player2->m_isDart));
-        if (inWaveNow) {
-            double const travel = std::abs(tickTravelX) > 0.01f ? static_cast<double>(std::abs(tickTravelX)) : 1.3;
-            if (g_waveGuard.note(spamNow(), isDown, static_cast<double>(player1->getPositionX()), travel * 144.0, travel * 24.0)) {
-                if (state.explainEnabled && (g_deferred.active || !state.queuedInputs.empty() || state.orbArmed)) {
-                    say("wave spam: buffer steps aside, clicks go through as you made them");
-                }
-                resetPending();
-                state.hasAppliedInput = isDown;
-                return false;
-            }
-        }
-
         if (g_deferred.active) {
             if (userRushing) {
                 finishDeferred(playLayer, true);
             }
             else if (!isDown) {
-                if (!g_deferred.released) {
-                    g_deferred.released = true;
-                    g_deferred.releasedAt = g_deferred.elapsed;
-                }
+                g_deferred.released = true;
                 return true;
             }
             else {
-                // 5.2.2: a new press used to throw the waiting press away, so a tap was lost. The waiting press goes out
-                // first (with the hold you made) and the new press follows it in order.
-                finishDeferred(playLayer, true);
+                g_deferred.active = false;
             }
         }
 
@@ -18131,6 +18102,15 @@ finally {
             return false;
         }
 
+        if (isCubeStyleWave && state.hasAppliedInput != isDown && state.queuedInputs.empty() && !state.skipPressHandling) {
+            int const waveTarget = std::min(horizonTicks, std::max(baseDelay + st(12), st(40)));
+            if (beginDeferredSearch(true, horizonTicks, waveTarget, 1, maxDelayTicks)) {
+                g_deferred.isDown = isDown;
+                state.ticksSinceInput = 0;
+                return true;
+            }
+        }
+
         bool isGroundPress = isDown && !hasFlyer && !hasAnyRobot && !hasSpider && !hasWave;
         if (isGroundPress && state.lateCrashTicks > 0 && baseDelay >= st(state.lateCrashTicks) && state.hasBaseTouchedDown) {
             state.hasAppliedInput = isDown;
@@ -18140,17 +18120,6 @@ finally {
         int landingTick = 0;
         int savedTick = 0;
         int neededTicks = (isGroundPress || isRobotPress || isUfoPress) ? horizonTicks : std::min(horizonTicks, baseDelay + st(12));
-
-        if (isCubeStyleWave) {
-            auto const& meter = g_spamMeter;
-            double const pressGap = meter.count >= 2 ? meter.stamps[meter.count - 1] - meter.stamps[meter.count - 2] : 1e9;
-            bool const fastBurst = isDown ? pressGap < 0.125 : spamNow() - meter.lastPress < 0.07;
-            if (fastBurst || state.rapidInputTicks > 0) {
-                state.hasAppliedInput = isDown;
-                return false;
-            }
-            state.budgetMilliseconds = std::min(state.budgetMilliseconds, 8.0);
-        }
 
         g_frontBiasPick = isCubeStyleWave || isShipInput;
         struct FrontBiasReset {
@@ -18176,7 +18145,7 @@ finally {
 
         if (g_searchResumeDelay > 0 && isDown && !state.hasAppliedInput
             && state.queuedInputs.empty() && !state.skipPressHandling) {
-            int const deadlineTick = isCubeStyleWave ? std::min(maxDelayTicks, g_searchResumeDelay + st(32)) : maxDelayTicks;
+            int const deadlineTick = maxDelayTicks;
             g_simulationTimedOut = false;
             if (beginDeferredSearch(isCubeStyleWave, horizonTicks, neededTicks, g_searchResumeDelay, deadlineTick)) {
                 state.ticksSinceInput = 0;
@@ -18483,7 +18452,7 @@ finally {
         if (deliver && gameLayer && state.hasAppliedInput != wasDown) {
             sendButton(gameLayer, wasDown);
             if (g_deferred.released) {
-                queueInput(afterdav::deferredReleaseHold(g_deferred.releasedAt, st(4)), false);
+                queueInput(st(4), false);
             }
         }
     }
@@ -18532,16 +18501,11 @@ finally {
         g_simulationTimedOut = false;
         searchStartTime = std::chrono::steady_clock::now();
 
-        int const need = deferred.wave
-            ? afterdav::deferredNeedTicks(deferred.target, deferred.elapsed, deferred.horizon, st(40))
-            : deferred.target;
-        int const idleMargin = afterdav::deferredIdleMargin(deferred.wave, st(WAVE_REACTION_TICKS), st(4));
-
         auto survives = [&](int delay) {
             SimEnd end;
             int result = 0;
             int const horizon = deferred.horizon;
-            int const target = need;
+            int const target = deferred.target;
             if (deferred.wave) {
                 result = waveScore(gameLayer, player1, player2, isDual, delay, deferred.isDown, horizon, target, &end);
             }
@@ -18574,11 +18538,10 @@ finally {
             deferred.chosen = -1;
             SimEnd idleEnd;
             state.skipPressHandling = true;
-            int const idle = simulateOrbs(gameLayer, player1, player2, isDual, 0, deferred.isDown, idleMargin, -1, idleMargin, &idleEnd);
+            int const idle = simulateOrbs(gameLayer, player1, player2, isDual, 0, deferred.isDown, st(4), -1, st(4), &idleEnd);
             state.skipPressHandling = false;
             g_deferredSpentMs += clickMs();
-            if (!g_simulationTimedOut && idle < idleMargin) {
-                say("deferred save: waiting more would crash in {}t, press delivered at +{}t  [max {}]", idle, deferred.elapsed, deferred.deadline);
+            if (!g_simulationTimedOut && idle < st(4)) {
                 finishDeferred(gameLayer, true);
             }
             g_simulationTimedOut = false;
@@ -19072,7 +19035,6 @@ class $modify(BufPlayLayer, PlayLayer) {
         state.ticksSinceInput = 999;
         state.rapidInputTicks = 0;
         state.wasAutoReleased = false;
-        g_waveGuard.clearZones();
         forgetPress();
         resetPending();
         simple::resetCache();

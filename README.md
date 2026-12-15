@@ -1,10 +1,4 @@
-# DAV MOD 5.2.2
-
-5.2.2: Input Buffer in wave steps aside while you spam, so narrow wave passages can be spammed again. Nothing is held, delayed or dropped while you tap fast.
-
-5.2.1: Input Buffer in wave keeps looking for the safe tick without asking for more every tick, sends a waiting press with time to react and keeps your release hold.
-
-5.2.0: Input Buffer in wave searches the safe tick when you click again, so an early click is no longer held until the last moment.
+# DAV MOD 5.1.9
 
 5.1.5: Full saw hitbox, no long dead clicks in wave and quick taps are kept by the buffer.
 
