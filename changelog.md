@@ -1,10 +1,12 @@
 # 5.1.6
 
-- Fix: Input Buffer in wave now plans up to 4 turns after the click, so zigzag spike and saw sections are no longer rejected.
-- Fix: Input Buffer in wave no longer needs 12 ticks to react, it accepts a turn as soon as 4 ticks after the click.
-- Fix: Input Buffer in wave no longer delays a click up to 96 ticks on its own, the extra window is 32 ticks.
-- Fix: iOS release no longer ships without after.dav.ios.dylib, the build fails instead of publishing a package without it.
-- Build: Version is 5.1.6.
+- Performance: Spike and saw checks in the prediction skip far objects early (less CPU in heavy sections).
+- Performance: Path Assist runs fewer simulations in dangerous moments.
+- Fix: Path Assist can compare routes in tight spike and saw passages in wave, ship, ufo and swing.
+- Change: Custom stages and orb buffer go up to 1200 ticks (5000 ms), with warnings.
+- New: "stage help" settings: ground look ahead, wave look ahead, ship max delay and max work per click.
+- Size: Sounds are now lossless FLAC and images are recompressed (smaller download).
+- Build: Unused code is removed from the Android binary. Version is 5.1.6.
 
 # 5.1.5
 

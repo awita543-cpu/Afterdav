@@ -1,7 +1,5 @@
 # DAV MOD 5.1.6
 
-5.1.6: Input Buffer in wave follows several turns through spike and saw sections, and the iOS package is never published without its binary.
-
 5.1.5: Full saw hitbox, no long dead clicks in wave and quick taps are kept by the buffer.
 
 5.1.4: Input Buffer checks every saw and spike of the level by itself and can delay a deadly wave click much longer.

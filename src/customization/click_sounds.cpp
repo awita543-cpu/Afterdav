@@ -56,7 +56,10 @@ std::string resolveSoundFile(std::string const& name) {
     if (hit != resolved.end()) {
         return hit->second;
     }
-    std::string const prefixed = std::string(Mod::get()->getID()) + "/" + name;
+    std::string prefixed = std::string(Mod::get()->getID()) + "/" + name;
+    if (prefixed.ends_with(".wav")) {
+        prefixed.replace(prefixed.size() - 4, 4, ".flac");
+    }
     if (geode::cocos::fileExistsInSearchPaths(prefixed.c_str())) {
         std::string path = std::string(CCFileUtils::sharedFileUtils()->fullPathForFilename(prefixed.c_str(), false));
         resolved[name] = path;

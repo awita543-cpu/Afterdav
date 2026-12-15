@@ -24,7 +24,7 @@ set_target_properties(${PROJECT_NAME} PROPERTIES CXX_SCAN_FOR_MODULES OFF)
 if (CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
     target_compile_options(${PROJECT_NAME} PRIVATE /bigobj /Gy /utf-8 /O2 /Oi)
 elseif (CMAKE_CXX_COMPILER_ID MATCHES "Clang")
-    target_compile_options(${PROJECT_NAME} PRIVATE -O3 -fno-math-errno -fomit-frame-pointer)
+    target_compile_options(${PROJECT_NAME} PRIVATE -O3 -fno-math-errno -fomit-frame-pointer -fvisibility-inlines-hidden -ffunction-sections -fdata-sections)
 endif()
 
 if (NOT DEFINED ENV{GEODE_SDK})
@@ -39,6 +39,7 @@ setup_geode_mod(${PROJECT_NAME})
 
 if (ANDROID)
     target_link_libraries(${PROJECT_NAME} EGL)
+    target_link_options(${PROJECT_NAME} PRIVATE -Wl,--gc-sections)
 endif()
 
 if (WIN32)

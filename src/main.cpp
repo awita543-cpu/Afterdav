@@ -150,13 +150,10 @@ namespace {
     constexpr int HOLD_SAMPLE_COUNT = 8;
     constexpr int SPIDER_LAND_TICKS = 12;
     constexpr int SPAM_STREAK_COUNT = 3;
-    constexpr int WAVE_TURN_MARGIN_TICKS[] = { 3, 6, 10, 16 };
+    constexpr int WAVE_TURN_MARGIN_TICKS[] = { 4, 8, 12 };
     constexpr int WAVE_MIN_TURN_TICKS = 6;
     constexpr int WAVE_ESCAPE_TICKS = 16;
-    constexpr int WAVE_FIRST_TURN_TICKS = 4;
-    constexpr int WAVE_TURN_GAP_TICKS = 4;
-    constexpr int WAVE_MAX_TURNS = 4;
-    constexpr int WAVE_EXTENDED_DELAY_TICKS = 32;
+    constexpr int WAVE_REACTION_TICKS = 12;
     constexpr int ROBOT_HOLD_TICKS[] = { 6, 14, 26, 45 };
     constexpr int SPIDER_RETAP_TICKS[] = { 4, 8, 12 };
     constexpr int SPIDER_MIN_RETAP_TICKS = 4;
@@ -235,7 +232,7 @@ namespace {
     constexpr int CUSTOM_TICKS_SAFE = 120;
     constexpr int FLYER_SEARCH_SAFE_TICKS = 40;
     constexpr int SEARCH_SCALE_START_TICKS = 60;
-    constexpr int ORB_BUFFER_MAX = 380;
+    constexpr int ORB_BUFFER_MAX = MAX_DELAY_TICKS;
     int g_searchWindowTicks = 0;
     constexpr int ORB_BUFFER_DEFAULT = 16;
     constexpr int MODE_TICK_COUNT = 8;
@@ -308,7 +305,7 @@ namespace {
             std::vector<SearchAdvantage> built;
             built.reserve(CUSTOM_TICKS_MAX + 1);
             for (int ticks = 0; ticks <= CUSTOM_TICKS_MAX; ++ticks) {
-                double const t = static_cast<double>(ticks) / static_cast<double>(CUSTOM_TICKS_MAX);
+                double const t = std::min(1.0, static_cast<double>(ticks) / static_cast<double>(afterdav::REFERENCE_DELAY_TICKS));
                 SearchAdvantage entry;
                 double const curve = 1.0 + 11.0 * std::pow(t, 1.8);
                 double const needed = 1.1 * ladderWork(ticks) / LADDER_REFERENCE_WORK;
@@ -333,11 +330,11 @@ namespace {
         bool const es = Mod::get()->getSettingValue<std::string>("ui-language") == "es";
         std::string message = es ? fmt::format(
             "retrasos de mas de {0} ticks pueden dar lag o funcionar peor que {0}.\n"
-            "tu juego puede trabarse o la etapa puede portarse raro.",
+            "mas de 380 ticks (hasta 1200 = 5000 ms) puede congelar el juego.",
             CUSTOM_TICKS_SAFE
         ) : fmt::format(
             "delays over {0} ticks may lag or work worse than {0}.\n"
-            "your game might stutter or the stage might act weird.",
+            "over 380 ticks (up to 1200 = 5000 ms) can freeze the game.",
             CUSTOM_TICKS_SAFE
         );
         FLAlertLayer::create(es ? "advertencia" : "warning", message.c_str(), es ? "entendido" : "ok i understand")->show();
@@ -770,7 +767,7 @@ namespace {
             return state.ticksWaveMode;
         }
         if (mode == 1) {
-            return std::clamp(state.shipMaxDelayTicks, 0, 16);
+            return std::clamp(state.shipMaxDelayTicks, 0, 120);
         }
         return state.ticksAllModes;
     }
@@ -3190,8 +3187,8 @@ finally {
         state.budgetMilliseconds = 6.0;
         state.automaticBudget = false;
         state.practiceModeOnly = false;
-        state.groundHorizonTicks = 130;
-        state.waveHorizonTicks = 65;
+        state.groundHorizonTicks = static_cast<int>(std::clamp<int64_t>(Mod::get()->getSettingValue<int64_t>("stage-look-ground"), 48, 960));
+        state.waveHorizonTicks = static_cast<int>(std::clamp<int64_t>(Mod::get()->getSettingValue<int64_t>("stage-look-wave"), 20, 640));
         state.assumeOrbHits = true;
         state.orbClickEnabled = true;
         state.tryBothOrbCandidates = true;
@@ -3224,7 +3221,7 @@ finally {
         state.explainEnabled = false;
         state.lowLatencyMode = false;
         state.predictMovingObjects = false;
-        state.shipMaxDelayTicks = 4;
+        state.shipMaxDelayTicks = static_cast<int>(std::clamp<int64_t>(Mod::get()->getSettingValue<int64_t>("stage-ship-delay"), 0, 120));
         state.shipSpamGapTicks = 6;
         state.clickBetweenFramesSync = true;
         state.robotAutoReleaseEnabled = false;
@@ -3233,7 +3230,7 @@ finally {
         state.waveMarginEnabled = true;
         state.orbWindowTicks = 6;
         state.performanceMode = false;
-        state.userBudgetMilliseconds = 6.0;
+        state.userBudgetMilliseconds = static_cast<double>(static_cast<int>(std::clamp<int64_t>(Mod::get()->getSettingValue<int64_t>("stage-cpu-ms"), 2, 24)));
         state.wasAutoReleased = false;
         state.consoleEnabled = false;
         state.showPathEnabled = false;
@@ -3253,8 +3250,9 @@ finally {
         if (g_advantageTicks > SEARCH_SCALE_START_TICKS) {
             ceiling = std::min(ceiling, std::max(frameMilliseconds * advantage.frameCap, advantage.floorCapMs));
         }
-        double const stallReach = std::pow(std::clamp(static_cast<double>(g_advantageTicks - SEARCH_SCALE_START_TICKS) / static_cast<double>(CUSTOM_TICKS_MAX - SEARCH_SCALE_START_TICKS), 0.0, 1.0), 0.8);
+        double const stallReach = std::pow(std::clamp(static_cast<double>(g_advantageTicks - SEARCH_SCALE_START_TICKS) / static_cast<double>(afterdav::REFERENCE_DELAY_TICKS - SEARCH_SCALE_START_TICKS), 0.0, 1.0), 0.8);
         ceiling = std::min(ceiling, std::clamp(frameMilliseconds * (0.5 + 2.0 * stallReach), 3.0, 45.0));
+        ceiling *= std::max(1.0, state.userBudgetMilliseconds / 6.0);
         if (potatoMode()) {
             ceiling = std::min(ceiling, POTATO_CEILING_MS);
         }
@@ -3279,7 +3277,7 @@ finally {
             double guardScale = frameGuard.scale;
             int const window = advantageDisplayTicks();
             if (window > SEARCH_SCALE_START_TICKS) {
-                double const reach = std::clamp(static_cast<double>(window - SEARCH_SCALE_START_TICKS) / static_cast<double>(CUSTOM_TICKS_MAX - SEARCH_SCALE_START_TICKS), 0.0, 1.0);
+                double const reach = std::clamp(static_cast<double>(window - SEARCH_SCALE_START_TICKS) / static_cast<double>(afterdav::REFERENCE_DELAY_TICKS - SEARCH_SCALE_START_TICKS), 0.0, 1.0);
                 guardScale = std::max(guardScale, 0.45 + 0.5 * reach);
             }
             budgetMilliseconds = std::max(budgetMilliseconds * guardScale, GUARD_MIN_BUDGET_MS);
@@ -8821,7 +8819,7 @@ finally {
             }
             if (auto* tickInput = TextInput::create(TICK_VALUE_W - 6.f, "ticks")) {
                 tickInput->setFilter("0123456789");
-                tickInput->setMaxCharCount(3);
+                tickInput->setMaxCharCount(4);
                 tickInput->setPosition(CCPoint(valueRect.getMidX(), valueRect.getMidY()));
                 tickInput->setVisible(false);
                 tickInput->setCallback([this, row](std::string const& text) {
@@ -13040,7 +13038,7 @@ finally {
                 "When minimized (<70%): shows FPS, resolution, temperature\n\n"
                 "Click sounds: 81 choices (40 PC + 40 Touch + Random)\n"
                 "Spam CPS: 2-200 per mode\n"
-                "Wave assist: scales 0-380 ticks\n\n"
+                "Wave assist: scales 0-1200 ticks\n\n"
                 "14 Boost modules: No Glow, Ground, Middleground, Death FX,\n"
                 "Shake, Menu Particles, Background, No Particles, No Trails,\n"
                 "Shine, Orb Rings, Spider Dash, Wave Trail, Progress Bar",
@@ -13056,7 +13054,7 @@ finally {
                 "Al minimizar (<70%): muestra FPS, resolución, temperatura\n\n"
                 "Sonidos de clic: 81 opciones (40 PC + 40 Touch + Aleatorio)\n"
                 "Spam CPS: 2-200 por modo\n"
-                "Asistencia wave: escala 0-380 ticks\n\n"
+                "Asistencia wave: escala 0-1200 ticks\n\n"
                 "14 módulos Boost: Sin Brillo, Suelo, Intermedio, Muerte FX,\n"
                 "Temblor, Partículas Menú, Fondo, Sin Partículas, Sin Estelas,\n"
                 "Destellos, Anillos, Rastro Araña, Estela Onda, Barra Progreso"
@@ -15300,11 +15298,11 @@ finally {
         int value = 0;
         int applied = 0;
         if (jsonInt(text, "groundHorizonTicks", value)) {
-            state.groundHorizonTicks = std::clamp(value, 48, 240);
+            state.groundHorizonTicks = std::clamp(value, 48, 960);
             ++applied;
         }
         if (jsonInt(text, "waveHorizonTicks", value)) {
-            state.waveHorizonTicks = std::clamp(value, 20, 160);
+            state.waveHorizonTicks = std::clamp(value, 20, 640);
             ++applied;
         }
         if (jsonInt(text, "spamGapTicks", value)) {
@@ -15320,7 +15318,7 @@ finally {
             ++applied;
         }
         if (jsonInt(text, "shipMaxDelayTicks", value)) {
-            state.shipMaxDelayTicks = std::clamp(value, 0, 16);
+            state.shipMaxDelayTicks = std::clamp(value, 0, 120);
             ++applied;
         }
         if (jsonInt(text, "shipSpamGapTicks", value)) {
@@ -16273,7 +16271,12 @@ finally {
 
     PlayLayer* g_hazardOwner = nullptr;
     unsigned g_hazardCount = 0;
-    std::vector<std::pair<float, GameObject*>> g_hazards;
+    struct GhostHazard {
+        float x;
+        float reach;
+        GameObject* object;
+    };
+    std::vector<GhostHazard> g_hazards;
     constexpr float HAZARD_REACH_X = 600.f;
 
     void indexHazards(PlayLayer* gameLayer) {
@@ -16287,10 +16290,13 @@ finally {
         g_hazards.clear();
         for (auto* gameObject : CCArrayExt<GameObject*>(gameLayer->m_objects)) {
             if (gameObject && (gameObject->m_objectType == GameObjectType::Hazard || gameObject->m_objectType == GameObjectType::AnimatedHazard)) {
-                g_hazards.emplace_back(gameObject->getPositionX(), gameObject);
+                CCRect const& bounds = gameObject->getObjectRect();
+                float const scale = std::max(std::fabs(gameObject->getScaleX()), std::fabs(gameObject->getScaleY()));
+                float const reach = 90.f + 2.f * std::max(bounds.size.width, bounds.size.height) + 2.f * std::max(0.f, gameObject->m_objectRadius) * scale;
+                g_hazards.push_back({ gameObject->getPositionX(), reach, gameObject });
             }
         }
-        std::sort(g_hazards.begin(), g_hazards.end(), [](auto const& a, auto const& b) { return a.first < b.first; });
+        std::sort(g_hazards.begin(), g_hazards.end(), [](auto const& a, auto const& b) { return a.x < b.x; });
         g_hazardOwner = gameLayer;
         g_hazardCount = count;
     }
@@ -16300,9 +16306,12 @@ finally {
         CCRect const box = CCRect(full.origin.x + 0.5f, full.origin.y + 0.5f, full.size.width - 1.f, full.size.height - 1.f);
         float const x = box.getMidX();
         auto it = std::lower_bound(g_hazards.begin(), g_hazards.end(), x - HAZARD_REACH_X,
-            [](auto const& entry, float value) { return entry.first < value; });
-        for (; it != g_hazards.end() && it->first <= x + HAZARD_REACH_X; ++it) {
-            auto* gameObject = it->second;
+            [](GhostHazard const& entry, float value) { return entry.x < value; });
+        for (; it != g_hazards.end() && it->x <= x + HAZARD_REACH_X; ++it) {
+            auto* gameObject = it->object;
+            if (std::fabs(gameObject->getPositionX() - x) > it->reach) {
+                continue;
+            }
             if (gameObject->m_isDisabled || gameObject->m_isGroupDisabled || gameObject->m_isNoTouch) {
                 continue;
             }
@@ -16647,12 +16656,20 @@ finally {
         auto eval = [&](dvpath::Plan plan) -> int {
             int const high = run(plan, margin);
             if (high < 0) return -1;
+            int const tight = horizon / 4;
+            auto const widen = [tight](int ticks) { return ticks <= tight ? ticks : tight + (ticks - tight) / 4; };
+            int exact = -1;
+            if (high < tight) {
+                exact = run(plan, 0.f);
+                if (exact < 0) return -1;
+                if (exact >= high) return widen(exact);
+            }
             int const low = run(plan, -margin);
             if (low < 0) return -1;
             int const safe = std::min(high, low);
-            if (safe >= horizon / 4) return safe;
-            int const exact = run(plan, 0.f);
-            return exact < 0 ? -1 : std::max(safe, std::min(exact, horizon / 4));
+            if (safe >= tight) return safe;
+            if (exact < 0) exact = run(plan, 0.f);
+            return exact < 0 ? -1 : std::max(safe, widen(exact));
         };
 
         int action = 0;
@@ -16693,7 +16710,7 @@ finally {
     }
 
     int fullWaveHorizon(bool isMini) {
-        int waveHorizonTicks = std::clamp(state.waveHorizonTicks, 20, 160);
+        int waveHorizonTicks = std::clamp(state.waveHorizonTicks, 20, 640);
         return st(isMini ? std::max(20, waveHorizonTicks - 15) : waveHorizonTicks);
     }
 
@@ -17154,81 +17171,29 @@ finally {
         return foundTick;
     }
 
-    struct WaveReplayGuard {
-        std::vector<std::pair<int, bool>> saved;
-        WaveReplayGuard() : saved(state.simReplay) {}
-        ~WaveReplayGuard() {
-            state.simReplay = saved;
-        }
-    };
-
     int waveScore(PlayLayer* gameLayer, PlayerObject* player1, PlayerObject* player2, bool isDual, int delayTicks, bool isDown, int horizonTicks, int targetTick,
         SimEnd* simulationEnd) {
         int candidateResult = simulateOrbs(gameLayer, player1, player2, isDual, delayTicks, isDown, horizonTicks, -1, targetTick, simulationEnd);
         if (candidateResult >= targetTick || *simulationEnd == SimEnd::StopSearch) {
             return candidateResult;
         }
-        if (candidateResult < st(WAVE_FIRST_TURN_TICKS) + 1) {
-            return candidateResult;
-        }
-
-        WaveReplayGuard replayGuard;
-        std::vector<int> turns;
-        int currentResult = candidateResult;
-        int bestResult = candidateResult;
-        int const firstTurnTicks = st(WAVE_FIRST_TURN_TICKS);
-        int const gapTicks = st(WAVE_TURN_GAP_TICKS);
-
-        for (int depth = 0; depth < WAVE_MAX_TURNS; ++depth) {
-            int const earliestTurn = turns.empty() ? firstTurnTicks : turns.back() + gapTicks;
-            int roundBestResult = -1;
-            int roundBestTurn = -1;
-            int lastTriedTurn = -1;
-            for (int marginTicks : WAVE_TURN_MARGIN_TICKS) {
-                int const turnTick = currentResult - st(marginTicks);
-                if (turnTick < earliestTurn) {
-                    break;
-                }
-                if (turnTick == lastTriedTurn) {
-                    continue;
-                }
-                lastTriedTurn = turnTick;
-                int const runLengthTicks = std::min(horizonTicks, turnTick + st(WAVE_ESCAPE_TICKS));
-
-                state.simReplay.clear();
-                bool toggleDown = !isDown;
-                for (int earlierTurn : turns) {
-                    state.simReplay.emplace_back(delayTicks + earlierTurn, toggleDown);
-                    toggleDown = !toggleDown;
-                }
-                state.simReplay.emplace_back(delayTicks + turnTick, toggleDown);
-
-                SimEnd turnEndReason;
-                int const turnedTicks = simulateOrbs(gameLayer, player1, player2, isDual, delayTicks, isDown, runLengthTicks, -1, runLengthTicks, &turnEndReason);
-                if (turnEndReason == SimEnd::StopSearch) {
-                    *simulationEnd = SimEnd::StopSearch;
-                    return std::min(bestResult, targetTick - 1);
-                }
-                if (turnedTicks >= runLengthTicks) {
-                    if (state.captureKillerObject && state.baseEscapeTicks < 0) {
-                        state.baseEscapeTicks = turns.empty() ? turnTick : turns.front();
-                        state.baseCrashTicks = candidateResult;
-                    }
-                    return horizonTicks;
-                }
-                if (turnedTicks > roundBestResult) {
-                    roundBestResult = turnedTicks;
-                    roundBestTurn = turnTick;
-                }
-            }
-            if (roundBestTurn < 0 || roundBestResult <= currentResult + st(2)) {
+        for (int marginTicks : WAVE_TURN_MARGIN_TICKS) {
+            int turnTick = candidateResult - st(marginTicks);
+            if (turnTick < st(WAVE_REACTION_TICKS)) {
                 break;
             }
-            turns.push_back(roundBestTurn);
-            currentResult = roundBestResult;
-            bestResult = std::max(bestResult, roundBestResult);
+            int runLengthTicks = std::min(horizonTicks, turnTick + st(WAVE_ESCAPE_TICKS));
+            SimEnd turnEndReason;
+            int turnedTicks = simulateOrbs(gameLayer, player1, player2, isDual, delayTicks, isDown, runLengthTicks, turnTick, runLengthTicks, &turnEndReason);
+            if (turnedTicks >= runLengthTicks) {
+                if (state.captureKillerObject && state.baseEscapeTicks < 0) {
+                    state.baseEscapeTicks = turnTick;
+                    state.baseCrashTicks = candidateResult;
+                }
+                return horizonTicks;
+            }
         }
-        return std::min(bestResult, targetTick - 1);
+        return candidateResult;
     }
 
     int robotScore(PlayLayer* gameLayer, PlayerObject* player1, PlayerObject* player2, bool isDual, int delayTicks, int horizonTicks, int targetTick, SimEnd* simulationEnd) {
@@ -17687,7 +17652,7 @@ finally {
         int const lowest = afterTicks + earlyTicks;
         int const fallback = std::max(std::max(state.inputShiftTicks - earlyTicks, afterTicks) + earlyTicks, lowest);
         int const highest = std::max(maxDelayTicks, fallback);
-        int horizonTicks = st(std::clamp(state.groundHorizonTicks, 48, 240));
+        int horizonTicks = st(std::clamp(state.groundHorizonTicks, 48, 960));
         horizonTicks = std::min(std::max(horizonTicks, highest + st(48)), CUSTOM_TICKS_MAX + 48);
 
         state.simReplay.clear();
@@ -17993,13 +17958,13 @@ finally {
         }
 
         bool hasFlyer = isFlying(player1) || (player2 && isFlying(player2));
-        int const stageDelayTicks = hasWave ? state.ticksWaveMode : (hasShip ? std::clamp(state.shipMaxDelayTicks, 0, 16) : state.ticksAllModes);
+        int const stageDelayTicks = hasWave ? state.ticksWaveMode : (hasShip ? std::clamp(state.shipMaxDelayTicks, 0, 120) : state.ticksAllModes);
         int const modeDelayTicks = modeTicksAt(activeModeIndex());
         int const baseDelayTicks = modeDelayTicks > 0 ? modeDelayTicks : stageDelayTicks;
         bool const orbBufferActive = state.orbBufferEnabled && state.orbBufferTicks > 0 && isDown && !hasWave && !hasShip;
         constexpr int HORIZON_CAP_TICKS = CUSTOM_TICKS_MAX + 48;
         int const reachTicks = std::max(baseDelayTicks, orbBufferActive ? state.orbBufferTicks : 0);
-        int groundHorizon = std::clamp(state.groundHorizonTicks, 48, 240);
+        int groundHorizon = std::clamp(state.groundHorizonTicks, 48, 960);
         if (!hasFlyer && reachTicks + 48 > groundHorizon) {
             groundHorizon = std::min(reachTicks + 48, HORIZON_CAP_TICKS);
         }
@@ -18093,8 +18058,8 @@ finally {
             baseDelay = baseScore();
         }
 
-        if (isCubeStyleWave && isDown && maxDelayTicks > 0 && baseDelay < std::min(horizonTicks, st(WAVE_EXTENDED_DELAY_TICKS))) {
-            maxDelayTicks = std::max(maxDelayTicks, st(WAVE_EXTENDED_DELAY_TICKS));
+        if (isCubeStyleWave && isDown && maxDelayTicks > 0 && baseDelay < std::min(horizonTicks, st(96))) {
+            maxDelayTicks = std::max(maxDelayTicks, st(96));
             state.budgetMilliseconds = std::max(state.budgetMilliseconds, 40.0);
             g_searchWindowTicks = std::max(g_searchWindowTicks, maxDelayTicks);
         }
