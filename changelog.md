@@ -1,3 +1,10 @@
+# 5.3.2
+
+- Fix: In wave, a click now goes through instantly unless clicking right away would crash almost at once. This includes the first clicks of a spam.
+- Fix: In wave, releases are always instant.
+- Change: Turning "deferred save" off now sends every wave click directly.
+- Build: Version is 5.3.2.
+
 # 5.3.1
 
 - Fix: Spamming in the wave no longer holds your clicks for the whole stage delay, which made the wave fly up and crash.

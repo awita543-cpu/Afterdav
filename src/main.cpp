@@ -17980,7 +17980,7 @@ finally {
         }
 
         bool const waveSpamming = hasWave && (rapidTap || state.rapidInputTicks >= spamStreakNeeded);
-        if (waveSpamming && !isDown && state.queuedInputs.empty()) {
+        if (hasWave && !isDown && state.queuedInputs.empty()) {
             state.hasAppliedInput = false;
             return false;
         }
@@ -18121,24 +18121,16 @@ finally {
             return false;
         }
 
-        if (waveSpamming && isDown && state.queuedInputs.empty()) {
-            if (spamBufferTicks > 0 && !state.hasAppliedInput && !state.skipPressHandling && baseDelay < st(12)
-                && beginDeferredSearch(true, horizonTicks, std::min(horizonTicks, st(12)), 1, st(spamBufferTicks))) {
+        if (hasWave && isDown && state.queuedInputs.empty()) {
+            int const waitTicks = waveSpamming ? st(spamBufferTicks) : (deferredOn ? deferredDeadline(maxDelayTicks) : 0);
+            if (waitTicks > 0 && !state.hasAppliedInput && !state.skipPressHandling && baseDelay < st(12)
+                && beginDeferredSearch(true, horizonTicks, std::min(horizonTicks, st(12)), 1, waitTicks)) {
                 g_deferred.chosen = 0;
                 state.ticksSinceInput = 0;
                 return true;
             }
             state.hasAppliedInput = true;
             return false;
-        }
-
-        if (isCubeStyleWave && deferredOn && state.hasAppliedInput != isDown && state.queuedInputs.empty() && !state.skipPressHandling) {
-            int const waveTarget = std::min(horizonTicks, std::max(baseDelay + st(12), st(40)));
-            if (beginDeferredSearch(true, horizonTicks, waveTarget, 1, deferredDeadline(maxDelayTicks))) {
-                g_deferred.isDown = isDown;
-                state.ticksSinceInput = 0;
-                return true;
-            }
         }
 
         bool isGroundPress = isDown && !hasFlyer && !hasAnyRobot && !hasSpider && !hasWave;
