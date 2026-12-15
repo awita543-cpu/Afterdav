@@ -1,3 +1,9 @@
+# 5.3.8
+
+- Fix: The Input Buffer helps in wave while you spam, for presses and releases, in narrow places too. It no longer sends spam clicks through unchecked.
+- Change: While you spam in wave, a click or release can wait at most the spam window (at least 12 ticks), so it never holds the wave for long.
+- Build: Version is 5.3.8.
+
 # 5.3.7
 
 - Fix: Wave clicks and releases are no longer held for a long time while you spam, which made the wave fly up and crash.

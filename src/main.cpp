@@ -18037,7 +18037,7 @@ finally {
                     return true;
                 }
             }
-            if (isDown && hasWave && !hasShip && !player1->m_isRobot && !player1->m_isSpider && !player1->m_isBird && !player1->m_isSwing) {
+            if (hasWave && !hasShip && !player1->m_isRobot && !player1->m_isSpider && !player1->m_isBird && !player1->m_isSwing) {
                 int const waveQueueMax = st(std::max(spamBufferTicks, 12));
                 if (waveQueueMax > 0) {
                     int const waveDelay = searchQueuedWave(playLayer, player1, player2, isDual, isDown, earlyTicks, waveQueueMax);
@@ -18045,7 +18045,9 @@ finally {
                         if (state.explainEnabled) {
                             say("wave {} while queued: own save +{}t", isDown ? "press" : "release", waveDelay);
                         }
-                        state.inputShiftTicks = waveDelay;
+                        if (isDown) {
+                            state.inputShiftTicks = waveDelay;
+                        }
                         queueInput(std::max(waveDelay - earlyTicks, afterTicks), isDown);
                         return true;
                     }
@@ -18056,10 +18058,7 @@ finally {
         }
 
         bool const waveSpamming = hasWave && (rapidTap || state.rapidInputTicks >= spamStreakNeeded);
-        if (waveSpamming && !isDown && state.queuedInputs.empty()) {
-            state.hasAppliedInput = false;
-            return false;
-        }
+        int const waveSpamCap = waveSpamming ? st(std::max(spamBufferTicks, 12)) : 0;
 
         if (!isPlayer1Wave) {
             bool hasRobot = player1->m_isRobot;
@@ -18185,6 +18184,10 @@ finally {
             state.budgetMilliseconds = std::max(state.budgetMilliseconds, 40.0);
             g_searchWindowTicks = std::max(g_searchWindowTicks, maxDelayTicks);
         }
+        if (waveSpamCap > 0) {
+            maxDelayTicks = std::min(maxDelayTicks, waveSpamCap);
+            g_searchWindowTicks = std::min(g_searchWindowTicks, waveSpamCap);
+        }
 
         std::string tickTagText = midTickFraction > 0.f ? fmt::format(" @{:.2f}", midTickFraction) : std::string();
         if (g_simulationTimedOut) {
@@ -18197,20 +18200,10 @@ finally {
             return false;
         }
 
-        if (waveSpamming && isDown && state.queuedInputs.empty()) {
-            if (spamBufferTicks > 0 && !state.hasAppliedInput && !state.skipPressHandling && baseDelay < st(24)
-                && beginDeferredSearch(true, horizonTicks, std::min(horizonTicks, st(24)), 1, st(std::max(spamBufferTicks, 12)))) {
-                g_deferred.chosen = 0;
-                state.ticksSinceInput = 0;
-                return true;
-            }
-            state.hasAppliedInput = true;
-            return false;
-        }
-
         if (isCubeStyleWave && deferredOn && state.hasAppliedInput != isDown && state.queuedInputs.empty() && !state.skipPressHandling) {
             int const waveTarget = std::min(horizonTicks, std::max(baseDelay + st(12), st(40)));
-            if (beginDeferredSearch(true, horizonTicks, waveTarget, 1, deferredDeadline(maxDelayTicks))) {
+            int const waveDeadline = waveSpamCap > 0 ? std::min(deferredDeadline(maxDelayTicks), waveSpamCap) : deferredDeadline(maxDelayTicks);
+            if (beginDeferredSearch(true, horizonTicks, waveTarget, 1, waveDeadline)) {
                 g_deferred.isDown = isDown;
                 state.ticksSinceInput = 0;
                 return true;

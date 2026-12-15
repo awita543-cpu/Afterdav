@@ -1,6 +1,8 @@
-# DAV MOD 5.3.7
+# DAV MOD 5.3.8
 
-5.3.7: wave spam no longer holds clicks for long, the spam save looks further ahead and waits a little longer when a click would crash.
+5.3.8: the buffer helps in wave while you spam, presses and releases, with a short wait window so the wave never gets held for long.
+
+5.3.7: wave spam no longer holds clicks for long.
 
 5.3.6: wave clicks and releases that arrive while another click is waiting are now predicted on their own, so the tick saver works in narrow wave spam.
 
