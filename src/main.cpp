@@ -4,6 +4,7 @@
 #include "spam/spam.hpp"
 #include "core/afterdav.hpp"
 #include "core/delay_search.hpp"
+#include "core/deferred_rules.hpp"
 #include "customization/themes.hpp"
 #include "spam/spam_config.hpp"
 #include "path/path.hpp"
@@ -273,6 +274,7 @@ namespace {
         int streak = 0;
         int chosen = -1;
         bool released = false;
+        int releasedAt = 0;
     };
 
     DeferredSearch g_deferred;
@@ -17718,6 +17720,7 @@ finally {
         deferred.streak = 0;
         deferred.chosen = -1;
         deferred.released = false;
+        deferred.releasedAt = 0;
         say("deferred save: no safe tick up to +{}t yet, press held and checked every tick until +{}t", deferred.frontier - 1, deadline);
         return true;
     }
@@ -17813,7 +17816,10 @@ finally {
                 finishDeferred(playLayer, true);
             }
             else if (!isDown) {
-                g_deferred.released = true;
+                if (!g_deferred.released) {
+                    g_deferred.released = true;
+                    g_deferred.releasedAt = g_deferred.elapsed;
+                }
                 return true;
             }
             else {
@@ -18454,7 +18460,7 @@ finally {
         if (deliver && gameLayer && state.hasAppliedInput != wasDown) {
             sendButton(gameLayer, wasDown);
             if (g_deferred.released) {
-                queueInput(st(4), false);
+                queueInput(afterdav::deferredReleaseHold(g_deferred.releasedAt, st(4)), false);
             }
         }
     }
@@ -18503,11 +18509,16 @@ finally {
         g_simulationTimedOut = false;
         searchStartTime = std::chrono::steady_clock::now();
 
+        int const need = deferred.wave
+            ? afterdav::deferredNeedTicks(deferred.target, deferred.elapsed, deferred.horizon, st(40))
+            : deferred.target;
+        int const idleMargin = afterdav::deferredIdleMargin(deferred.wave, st(WAVE_REACTION_TICKS), st(4));
+
         auto survives = [&](int delay) {
             SimEnd end;
             int result = 0;
             int const horizon = deferred.horizon;
-            int const target = deferred.target;
+            int const target = need;
             if (deferred.wave) {
                 result = waveScore(gameLayer, player1, player2, isDual, delay, deferred.isDown, horizon, target, &end);
             }
@@ -18540,10 +18551,11 @@ finally {
             deferred.chosen = -1;
             SimEnd idleEnd;
             state.skipPressHandling = true;
-            int const idle = simulateOrbs(gameLayer, player1, player2, isDual, 0, deferred.isDown, st(4), -1, st(4), &idleEnd);
+            int const idle = simulateOrbs(gameLayer, player1, player2, isDual, 0, deferred.isDown, idleMargin, -1, idleMargin, &idleEnd);
             state.skipPressHandling = false;
             g_deferredSpentMs += clickMs();
-            if (!g_simulationTimedOut && idle < st(4)) {
+            if (!g_simulationTimedOut && idle < idleMargin) {
+                say("deferred save: waiting more would crash in {}t, press delivered at +{}t  [max {}]", idle, deferred.elapsed, deferred.deadline);
                 finishDeferred(gameLayer, true);
             }
             g_simulationTimedOut = false;

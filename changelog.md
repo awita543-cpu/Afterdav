@@ -1,3 +1,13 @@
+# 5.2.1
+
+- Fix: Input Buffer in wave no longer lets a held press run out of safe ticks. The safe tick check asked for more survival time on every tick waited, until no tick could pass. It now keeps the same crash spot as the click, so a safe tick that exists is found.
+- Fix: A wave press that has to wait is sent with time to react (12 ticks) before the wave would crash, instead of 4 ticks, which was too late to turn.
+- Fix: If you let go while the press was still waiting, the release keeps the hold you made instead of a fixed 4 ticks.
+- Fix: The log now says why a waiting press was sent.
+- Fix: Publishing a release that already exists as a draft or prerelease no longer fails with HTTP 422.
+- Note: Stage delays, the help time, Spam Assist, Path Assist and the other modes are unchanged.
+- Build: Version is 5.2.1.
+
 # 5.2.0
 
 - Fix: Input Buffer in wave works again. An early click is searched at the moment you click and delivered on the first safe tick, instead of being held until the wave was about to crash.

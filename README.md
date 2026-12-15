@@ -1,4 +1,6 @@
-# DAV MOD 5.2.0
+# DAV MOD 5.2.1
+
+5.2.1: Input Buffer in wave keeps looking for the safe tick without asking for more every tick, sends a waiting press with time to react and keeps your release hold.
 
 5.2.0: Input Buffer in wave searches the safe tick when you click again, so an early click is no longer held until the last moment.
 
