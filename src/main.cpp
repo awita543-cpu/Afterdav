@@ -17701,6 +17701,11 @@ finally {
         return -1;
     }
 
+    int deferredDeadline(int stageTicks) {
+        int const custom = static_cast<int>(std::clamp<int64_t>(Mod::get()->getSettingValue<int64_t>("deferred-save-ticks"), 0, CUSTOM_TICKS_MAX));
+        return custom > 0 ? st(custom) : stageTicks;
+    }
+
     bool beginDeferredSearch(bool isWave, int horizonTicks, int targetTick, int frontier, int deadline) {
         if (deadline <= 1 || frontier >= deadline) {
             return false;
@@ -17808,36 +17813,27 @@ finally {
         double const rushRate = std::max(g_spamCfg.trigger, 10.0);
         bool const userRushing = g_spamMeter.spamming(rushRate, 4) && g_spamMeter.alive(spamNow(), rushRate);
 
-        // 5.3.0: spam in the wave. The wave used to need 18 fast inputs closer than 8 ticks, which a real spam never
-        // reaches, so every tap started its own held search and the held presses never moved the wave. The streak is
-        // now Afterflow's: SPAM_STREAK_COUNT inputs, each closer than spamGapTicks to the one before. A release that
-        // arrives while a press is held is counted here too (it returns before the normal counter), and a streak hands
-        // the held press to the game and lets the input through untouched.
-        bool const waveHeld = g_deferred.active && g_deferred.wave;
-        bool waveSpamStreak = false;
-        if (waveHeld) {
-            bool const closeToLast = state.ticksSinceInput < st(std::clamp(state.spamGapTicks, 4, 40));
-            if (!isDown) {
-                state.rapidInputTicks = closeToLast ? state.rapidInputTicks + 1 : 0;
-                state.ticksSinceInput = 0;
-            }
-            waveSpamStreak = closeToLast && (isDown ? state.rapidInputTicks + 1 : state.rapidInputTicks) >= SPAM_STREAK_COUNT;
-        }
+        bool const deferredOn = Mod::get()->getSettingValue<bool>("deferred-save");
+        int const spamBufferTicks = deferredOn ? static_cast<int>(std::clamp<int64_t>(Mod::get()->getSettingValue<int64_t>("deferred-save-spam-ticks"), 0, 60)) : 0;
+        bool const rapidTap = userRushing || (g_spamMeter.count >= 2 && g_spamMeter.medianGap(2) <= 0.22
+            && spamNow() - g_spamMeter.lastPress <= 0.22);
+        bool const waveTap = player1->m_isDart || (player2 && player2->m_isDart);
 
         if (g_deferred.active) {
-            if (userRushing || waveSpamStreak) {
-                finishDeferred(playLayer, true);
-            }
-            else if (!isDown) {
+            if (!isDown) {
                 g_deferred.released = true;
+                if (spamBufferTicks <= 0) {
+                    finishDeferred(playLayer, true);
+                }
+                else {
+                    g_deferred.deadline = std::min(g_deferred.deadline, g_deferred.elapsed + st(spamBufferTicks));
+                }
                 return true;
             }
-            else {
-                g_deferred.active = false;
-            }
+            g_deferred.active = false;
         }
 
-        if (userRushing && !state.orbArmed) {
+        if (userRushing && !state.orbArmed && !(waveTap && state.queuedInputs.empty())) {
             if (!state.queuedInputs.empty()) {
                 for (size_t index = 0; index < state.queuedInputs.size(); ++index) {
                     state.queuedInputs[index].ticksRemaining = static_cast<int>(index);
@@ -17934,8 +17930,9 @@ finally {
         // 5.3.0: the wave uses the same streak as every other mode (3 fast inputs, 16 ticks apart), like Afterflow.
         // The 4.4.9 streak of 18 inputs inside 8 ticks was never reached by a real spam.
         int const spamStreakNeeded = SPAM_STREAK_COUNT;
+        bool const waveSpamHelp = hasWave && isDown && spamBufferTicks > 0 && state.queuedInputs.empty();
         if ((hasWave || hasShip || (hasUfo && state.ufoSmartEnabled) || (hasBall && state.ballSmartEnabled) || (hasSwing && state.swingSmartEnabled)) &&
-            state.rapidInputTicks >= spamStreakNeeded) {
+            state.rapidInputTicks >= spamStreakNeeded && !waveSpamHelp) {
             if (state.explainEnabled) {
                 say("spam streak: assist skipped ({} fast inputs)", state.rapidInputTicks);
             }
@@ -17980,6 +17977,12 @@ finally {
             }
             queueInput(std::max(state.inputShiftTicks - earlyTicks, afterTicks), isDown);
             return true;
+        }
+
+        bool const waveSpamming = hasWave && (rapidTap || state.rapidInputTicks >= spamStreakNeeded);
+        if (waveSpamming && !isDown && state.queuedInputs.empty()) {
+            state.hasAppliedInput = false;
+            return false;
         }
 
         if (!isPlayer1Wave) {
@@ -18118,9 +18121,20 @@ finally {
             return false;
         }
 
-        if (isCubeStyleWave && state.hasAppliedInput != isDown && state.queuedInputs.empty() && !state.skipPressHandling) {
+        if (waveSpamming && isDown && state.queuedInputs.empty()) {
+            if (spamBufferTicks > 0 && !state.hasAppliedInput && !state.skipPressHandling && baseDelay < st(12)
+                && beginDeferredSearch(true, horizonTicks, std::min(horizonTicks, st(12)), 1, st(spamBufferTicks))) {
+                g_deferred.chosen = 0;
+                state.ticksSinceInput = 0;
+                return true;
+            }
+            state.hasAppliedInput = true;
+            return false;
+        }
+
+        if (isCubeStyleWave && deferredOn && state.hasAppliedInput != isDown && state.queuedInputs.empty() && !state.skipPressHandling) {
             int const waveTarget = std::min(horizonTicks, std::max(baseDelay + st(12), st(40)));
-            if (beginDeferredSearch(true, horizonTicks, waveTarget, 1, maxDelayTicks)) {
+            if (beginDeferredSearch(true, horizonTicks, waveTarget, 1, deferredDeadline(maxDelayTicks))) {
                 g_deferred.isDown = isDown;
                 state.ticksSinceInput = 0;
                 return true;
@@ -18159,9 +18173,9 @@ finally {
                               : searchDelay(playLayer, player1, player2, isDual, isDown, hasWave, horizonTicks, maxDelayTicks, releaseAfterTicks, baseDelay, &landingTick,
                                     isGroundPress);
 
-        if (g_searchResumeDelay > 0 && isDown && !state.hasAppliedInput
+        if (deferredOn && g_searchResumeDelay > 0 && isDown && !state.hasAppliedInput
             && state.queuedInputs.empty() && !state.skipPressHandling) {
-            int const deadlineTick = maxDelayTicks;
+            int const deadlineTick = deferredDeadline(maxDelayTicks);
             g_simulationTimedOut = false;
             if (beginDeferredSearch(isCubeStyleWave, horizonTicks, neededTicks, g_searchResumeDelay, deadlineTick)) {
                 state.ticksSinceInput = 0;
@@ -18468,7 +18482,7 @@ finally {
         if (deliver && gameLayer && state.hasAppliedInput != wasDown) {
             sendButton(gameLayer, wasDown);
             if (g_deferred.released) {
-                queueInput(st(4), false);
+                queueInput(std::clamp(g_deferred.elapsed, 1, st(8)), false);
             }
         }
     }

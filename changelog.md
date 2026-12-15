@@ -1,3 +1,13 @@
+# 5.3.1
+
+- Fix: Spamming in the wave no longer holds your clicks for the whole stage delay, which made the wave fly up and crash.
+- Fix: Releases go through instantly while you spam in the wave.
+- Fix: A click you already released no longer waits for the full delay.
+- New: "deferred save" setting to turn the held click search on or off.
+- New: "deferred save (max ticks)" setting. 0 uses the ticks of your stage.
+- New: "deferred save while spamming (ticks)" setting. The buffer helps your spam by waiting only this long when an early click would crash.
+- Build: Version is 5.3.1.
+
 # 5.3.0
 
 - Fix: Spamming in the wave works again. The Input Buffer in wave used to need 18 fast inputs, each closer than 8 ticks, before it stepped aside. A real spam never reaches that, so every tap started its own held search and the held presses never moved the wave. The wave now uses the same rule as every other mode: three fast inputs, each closer than the spam gap (16 ticks), and the buffer hands the click straight to the game.

@@ -8,7 +8,7 @@
   },
   "id": "after.dav",
   "name": "DavMod",
-  "version": "5.3.0",
+  "version": "5.3.1",
   "developer": "DavStudio",
   "description": "a predictive input assist with spam assist, a clean control panel in english and spanish, built in help and optional interface sounds.",
   "tags": [
@@ -600,6 +600,28 @@
       "name": "random save tick",
       "description": "when a jump can be saved on several ticks in a row, pick one of them at random instead of always the first one, so you are not always glued to the wall",
       "default": true
+    },
+    "deferred-save": {
+      "type": "bool",
+      "name": "deferred save",
+      "description": "holds a click and checks every tick for a safe moment. turn it off if clicks feel late while you play or spam",
+      "default": true
+    },
+    "deferred-save-ticks": {
+      "type": "int",
+      "name": "deferred save (max ticks)",
+      "description": "the longest a normal click can wait. 0 uses the ticks of your stage",
+      "default": 0,
+      "min": 0,
+      "max": 480
+    },
+    "deferred-save-spam-ticks": {
+      "type": "int",
+      "name": "deferred save while spamming (ticks)",
+      "description": "the longest a wave click can wait while you spam, only if clicking right away would crash. 0 sends every spam click instantly",
+      "default": 6,
+      "min": 0,
+      "max": 60
     },
     "spam-enabled": {
       "type": "bool",
