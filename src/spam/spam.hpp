@@ -143,6 +143,16 @@ struct Hover {
         return want != held && dwell >= minDwell ? flip(want) : 0;
     }
 
+    int center(double y, double up, double lookahead, int minDwell) {
+        double const vy = velocity(y);
+        double const band = std::max(0.35, std::abs(vy) * minDwell * 0.5);
+        double const error = (target - (y + vy * lookahead)) * up;
+        bool want = held;
+        if (error > band) want = true;
+        else if (error < -band) want = false;
+        return want != held && dwell >= minDwell ? flip(want) : 0;
+    }
+
     int tap(double y, double up, double lookahead, int minGap) {
         double const vy = velocity(y);
         if (held) return flip(false);

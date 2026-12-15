@@ -1,3 +1,11 @@
+# 5.1.9
+
+- Fix: Fast spamming no longer gets stuck in the stage buffer. When you spam at 10 clicks per second or more, your clicks go through as you press them, in every mode, even with Spam Assist and Path Assist off and with low or high stage delays.
+- Fix: A click that was waiting for a safe tick is delivered when you start spamming, instead of being dropped.
+- Fix: Spam Assist in wave now holds its level. It no longer drifts upward while it keeps the wave straight.
+- Note: Tick Assist, Path Assist and the stage delays are unchanged for normal clicks.
+- Build: Version is 5.1.9.
+
 # 5.1.8
 
 - Fix: When a long stage delay cannot be searched at click time, cube, ball, ufo, robot, spider and swing now keep checking tick by tick up to the limit, like wave and ship.

@@ -276,6 +276,7 @@ namespace {
     };
 
     DeferredSearch g_deferred;
+    void finishDeferred(PlayLayer* gameLayer, bool deliver);
     int g_searchResumeDelay = 0;
     unsigned g_deferredFrame = 0;
     double g_deferredSpentMs = 0.0;
@@ -3546,7 +3547,7 @@ finally {
             int const gap = std::max(2, static_cast<int>(std::lround(period)));
             switch (mode) {
                 case SM_SHIP: return g_spamHover.hold(y, up, 10.0, half);
-                case SM_WAVE: return g_spamHover.hold(y, up, 1.0, half);
+                case SM_WAVE: return g_spamHover.center(y, up, 1.0, half);
                 case SM_UFO: return g_spamHover.tap(y, up, 12.0, gap);
                 default: return g_spamHover.swing(y, player->m_isUpsideDown, 1.5, std::max(2, gap / 2));
             }
@@ -17804,12 +17805,35 @@ finally {
             return false;
         }
 
+        double const rushRate = std::max(g_spamCfg.trigger, 10.0);
+        bool const userRushing = g_spamMeter.spamming(rushRate, 4) && g_spamMeter.alive(spamNow(), rushRate);
+
         if (g_deferred.active) {
-            if (!isDown) {
+            if (userRushing) {
+                finishDeferred(playLayer, true);
+            }
+            else if (!isDown) {
                 g_deferred.released = true;
                 return true;
             }
-            g_deferred.active = false;
+            else {
+                g_deferred.active = false;
+            }
+        }
+
+        if (userRushing && !state.orbArmed) {
+            if (!state.queuedInputs.empty()) {
+                for (size_t index = 0; index < state.queuedInputs.size(); ++index) {
+                    state.queuedInputs[index].ticksRemaining = static_cast<int>(index);
+                }
+                if (state.queuedInputs.back().isDown != isDown) {
+                    queueInput(static_cast<int>(state.queuedInputs.size()), isDown);
+                }
+                state.inputShiftTicks = 0;
+                return true;
+            }
+            state.hasAppliedInput = isDown;
+            return false;
         }
 
         if (state.orbArmed) {
