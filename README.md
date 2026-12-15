@@ -1,4 +1,4 @@
-# DAV MOD 5.1.9
+# DAV MOD 5.3.0
 
 5.1.5: Full saw hitbox, no long dead clicks in wave and quick taps are kept by the buffer.
 

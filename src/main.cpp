@@ -17808,8 +17808,24 @@ finally {
         double const rushRate = std::max(g_spamCfg.trigger, 10.0);
         bool const userRushing = g_spamMeter.spamming(rushRate, 4) && g_spamMeter.alive(spamNow(), rushRate);
 
+        // 5.3.0: spam in the wave. The wave used to need 18 fast inputs closer than 8 ticks, which a real spam never
+        // reaches, so every tap started its own held search and the held presses never moved the wave. The streak is
+        // now Afterflow's: SPAM_STREAK_COUNT inputs, each closer than spamGapTicks to the one before. A release that
+        // arrives while a press is held is counted here too (it returns before the normal counter), and a streak hands
+        // the held press to the game and lets the input through untouched.
+        bool const waveHeld = g_deferred.active && g_deferred.wave;
+        bool waveSpamStreak = false;
+        if (waveHeld) {
+            bool const closeToLast = state.ticksSinceInput < st(std::clamp(state.spamGapTicks, 4, 40));
+            if (!isDown) {
+                state.rapidInputTicks = closeToLast ? state.rapidInputTicks + 1 : 0;
+                state.ticksSinceInput = 0;
+            }
+            waveSpamStreak = closeToLast && (isDown ? state.rapidInputTicks + 1 : state.rapidInputTicks) >= SPAM_STREAK_COUNT;
+        }
+
         if (g_deferred.active) {
-            if (userRushing) {
+            if (userRushing || waveSpamStreak) {
                 finishDeferred(playLayer, true);
             }
             else if (!isDown) {
@@ -17904,7 +17920,7 @@ finally {
             }
         }
 
-        int spamGapTicks = st(hasShip && !hasWave ? std::clamp(state.shipSpamGapTicks, 2, 40) : (hasWave ? std::min(std::clamp(state.spamGapTicks, 4, 40), 8) : std::clamp(state.spamGapTicks, 4, 40)));
+        int spamGapTicks = st(hasShip && !hasWave ? std::clamp(state.shipSpamGapTicks, 2, 40) : std::clamp(state.spamGapTicks, 4, 40));
         if (state.ticksSinceInput < spamGapTicks) {
             ++state.rapidInputTicks;
         }
@@ -17915,9 +17931,9 @@ finally {
         bool hasUfo = player1->m_isBird || (player2 && player2->m_isBird);
         bool hasBall = player1->m_isBall || (player2 && player2->m_isBall);
         bool hasSwing = player1->m_isSwing || (player2 && player2->m_isSwing);
-        // 4.4.9: in the wave every press and every release counts as an input, so two normal quick taps in an open
-        // wave already reached the streak and switched the assist off. The wave now needs a much longer streak.
-        int const spamStreakNeeded = (hasWave && !hasShip) ? SPAM_STREAK_COUNT * 6 : SPAM_STREAK_COUNT;
+        // 5.3.0: the wave uses the same streak as every other mode (3 fast inputs, 16 ticks apart), like Afterflow.
+        // The 4.4.9 streak of 18 inputs inside 8 ticks was never reached by a real spam.
+        int const spamStreakNeeded = SPAM_STREAK_COUNT;
         if ((hasWave || hasShip || (hasUfo && state.ufoSmartEnabled) || (hasBall && state.ballSmartEnabled) || (hasSwing && state.swingSmartEnabled)) &&
             state.rapidInputTicks >= spamStreakNeeded) {
             if (state.explainEnabled) {

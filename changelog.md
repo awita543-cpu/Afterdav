@@ -1,3 +1,11 @@
+# 5.3.0
+
+- Fix: Spamming in the wave works again. The Input Buffer in wave used to need 18 fast inputs, each closer than 8 ticks, before it stepped aside. A real spam never reaches that, so every tap started its own held search and the held presses never moved the wave. The wave now uses the same rule as every other mode: three fast inputs, each closer than the spam gap (16 ticks), and the buffer hands the click straight to the game.
+- Fix: A press that was being held while you spam is delivered the moment the spam is recognised, instead of being dropped.
+- Change: The maximum of custom stages and the buffer goes back to 480 ticks (2000 ms).
+- Note: Only the Input Buffer in wave changed. Spam Assist, Path Assist and the other modes are unchanged.
+- Build: Version is 5.3.0.
+
 # 5.1.9
 
 - Fix: Fast spamming no longer gets stuck in the stage buffer. When you spam at 10 clicks per second or more, your clicks go through as you press them, in every mode, even with Spam Assist and Path Assist off and with low or high stage delays.
