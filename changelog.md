@@ -1,3 +1,8 @@
+# 5.4.1
+
+- Change: The deferred save log now says why a wave click was delivered: no safe tick found, the wave was about to die, you clicked again, or you died while waiting. It also counts the ticks it had no time to check.
+- Build: Version is 5.4.1.
+
 # 5.4.0
 
 - Fix: A wave tap that you make early now waits for its safe tick up to the full Input Buffer. Before, the wait ended about 6 ticks after you let go, even when you were not spamming, so the click went out raw and crashed.

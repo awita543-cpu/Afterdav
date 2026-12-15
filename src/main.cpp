@@ -275,6 +275,8 @@ namespace {
         bool released = false;
         bool spam = false;
         int heldTicks = 0;
+        int skipped = 0;
+        bool reported = false;
     };
 
     DeferredSearch g_deferred;
@@ -17816,6 +17818,8 @@ finally {
         deferred.released = false;
         deferred.spam = false;
         deferred.heldTicks = 0;
+        deferred.skipped = 0;
+        deferred.reported = false;
         say("deferred save: no safe tick up to +{}t yet, press held and checked every tick until +{}t", deferred.frontier - 1, deadline);
         return true;
     }
@@ -17937,6 +17941,7 @@ finally {
                 }
                 return true;
             }
+            say("deferred save: new click, the wait of {}t was dropped", g_deferred.elapsed);
             g_deferred.active = false;
         }
 
@@ -18594,6 +18599,10 @@ finally {
         ++deferred.elapsed;
         auto* player1 = gameLayer->m_player1;
         if (!player1 || player1->m_isDead || playerObject != player1) {
+            if (player1 && player1->m_isDead && playerObject == player1 && !deferred.reported) {
+                deferred.reported = true;
+                say("deferred save: died while waiting at +{}t, {}t not checked", deferred.elapsed, deferred.skipped);
+            }
             return;
         }
         bool const modeKept = activeModeIndex() == deferred.mode;
@@ -18602,7 +18611,7 @@ finally {
             return;
         }
         if (deferred.elapsed >= deferred.deadline) {
-            say("deferred save: no safe tick found in {}t, click delivered", deferred.elapsed);
+            say("deferred save: no safe tick found in {}t ({}t not checked), click delivered", deferred.elapsed, deferred.skipped);
             finishDeferred(gameLayer, true);
             return;
         }
@@ -18616,6 +18625,7 @@ finally {
             g_deferredSpentMs = 0.0;
         }
         if (g_deferredSpentMs >= 12.0) {
+            ++deferred.skipped;
             return;
         }
         if (!ensureGhosts(gameLayer)) {
@@ -18663,6 +18673,7 @@ finally {
         if (g_simulationTimedOut) {
             g_simulationTimedOut = false;
             g_deferredSpentMs += clickMs();
+            ++deferred.skipped;
             return;
         }
         if (!nowSurvives) {
@@ -18674,6 +18685,7 @@ finally {
             state.skipPressHandling = false;
             g_deferredSpentMs += clickMs();
             if (!g_simulationTimedOut && idle < st(4)) {
+                say("deferred save: no safe tick, dies in {}t, click delivered at +{}t ({}t not checked)", idle, deferred.elapsed, deferred.skipped);
                 finishDeferred(gameLayer, true);
             }
             g_simulationTimedOut = false;

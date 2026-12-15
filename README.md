@@ -1,4 +1,6 @@
-# DAV MOD 5.4.0
+# DAV MOD 5.4.1
+
+5.4.1: the deferred save log explains why a wave click was delivered.
 
 5.4.0: wave taps made early wait for their safe tick up to the full buffer and keep the hold you made, so the buffer answers at high ticks.
 
