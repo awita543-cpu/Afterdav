@@ -337,11 +337,11 @@ namespace {
         bool const es = Mod::get()->getSettingValue<std::string>("ui-language") == "es";
         std::string message = es ? fmt::format(
             "retrasos de mas de {0} ticks pueden dar lag o funcionar peor que {0}.\n"
-            "mas de 380 ticks (hasta 1200 = 5000 ms) puede congelar el juego.",
+            "mas de 380 ticks (hasta 480 = 2000 ms) puede congelar el juego.",
             CUSTOM_TICKS_SAFE
         ) : fmt::format(
             "delays over {0} ticks may lag or work worse than {0}.\n"
-            "over 380 ticks (up to 1200 = 5000 ms) can freeze the game.",
+            "over 380 ticks (up to 480 = 2000 ms) can freeze the game.",
             CUSTOM_TICKS_SAFE
         );
         FLAlertLayer::create(es ? "advertencia" : "warning", message.c_str(), es ? "entendido" : "ok i understand")->show();

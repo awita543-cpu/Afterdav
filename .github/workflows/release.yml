@@ -372,13 +372,7 @@ jobs:
             echo "- storage: 300 mb available space"
           } > notes.md
           cat notes.md
-          # A release that already exists can be a draft or a prerelease (the tag push or a manual draft made it).
-          # GitHub refuses --latest on those (HTTP 422), so it is published as a normal release first.
-          case "$tag" in
-            *-alpha|*-beta) release_flags="--draft=false --prerelease=true" ;;
-            *) release_flags="--draft=false --prerelease=false --latest" ;;
-          esac
-          gh release edit "$tag" --title "DavMod V$tag" --notes-file notes.md $release_flags
+          gh release edit "$tag" --title "DavMod V$tag" --notes-file notes.md --draft=false --prerelease=false --latest
           gh release view "$tag"
 
   merge-2091:
@@ -521,13 +515,7 @@ jobs:
             echo "- storage: 300 mb available space"
           } > notes.md
           cat notes.md
-          # A release that already exists can be a draft or a prerelease (the tag push or a manual draft made it).
-          # GitHub refuses --latest on those (HTTP 422), so it is published as a normal release first.
-          case "$tag" in
-            *-alpha|*-beta) release_flags="--draft=false --prerelease=true" ;;
-            *) release_flags="--draft=false --prerelease=false --latest" ;;
-          esac
-          gh release edit "$tag" --title "DavMod V$tag" --notes-file notes.md $release_flags
+          gh release edit "$tag" --title "DavMod V$tag" --notes-file notes.md --draft=false --prerelease=false --latest
           gh release view "$tag"
   merge-2081-fast:
     name: Merge the GD 2.2081 Windows and Android packages
@@ -669,13 +657,7 @@ jobs:
             echo "- storage: 300 mb available space"
           } > notes.md
           cat notes.md
-          # A release that already exists can be a draft or a prerelease (the tag push or a manual draft made it).
-          # GitHub refuses --latest on those (HTTP 422), so it is published as a normal release first.
-          case "$tag" in
-            *-alpha|*-beta) release_flags="--draft=false --prerelease=true" ;;
-            *) release_flags="--draft=false --prerelease=false --latest" ;;
-          esac
-          gh release edit "$tag" --title "DavMod V$tag" --notes-file notes.md $release_flags
+          gh release edit "$tag" --title "DavMod V$tag" --notes-file notes.md --draft=false --prerelease=false --latest
           gh release view "$tag"
 
   merge-2081:
@@ -818,11 +800,5 @@ jobs:
             echo "- storage: 300 mb available space"
           } > notes.md
           cat notes.md
-          # A release that already exists can be a draft or a prerelease (the tag push or a manual draft made it).
-          # GitHub refuses --latest on those (HTTP 422), so it is published as a normal release first.
-          case "$tag" in
-            *-alpha|*-beta) release_flags="--draft=false --prerelease=true" ;;
-            *) release_flags="--draft=false --prerelease=false --latest" ;;
-          esac
-          gh release edit "$tag" --title "DavMod V$tag" --notes-file notes.md $release_flags
+          gh release edit "$tag" --title "DavMod V$tag" --notes-file notes.md --draft=false --prerelease=false --latest
           gh release view "$tag"
