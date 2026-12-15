@@ -1,3 +1,9 @@
+# 5.3.3
+
+- Fix: The Input Buffer works in wave again, for presses and releases. 5.3.2 limited it too much.
+- Note: While you spam in wave, the short "deferred save while spamming (ticks)" limit still applies.
+- Build: Version is 5.3.3.
+
 # 5.3.2
 
 - Fix: In wave, a click now goes through instantly unless clicking right away would crash almost at once. This includes the first clicks of a spam.
