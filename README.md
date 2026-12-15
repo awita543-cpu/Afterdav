@@ -1,3 +1,7 @@
+# DAV MOD 5.3.6
+
+5.3.6: wave clicks and releases that arrive while another click is waiting are now predicted on their own, so the tick saver works in narrow wave spam.
+
 # DAV MOD 5.3.5
 
 5.3.5: wave spam clicks are no longer sent early, they are checked by the buffer like every other click.

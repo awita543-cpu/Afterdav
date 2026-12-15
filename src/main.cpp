@@ -17737,6 +17737,63 @@ finally {
         return -1;
     }
 
+    // 5.3.6: wave clicks that arrive while an earlier click still waits in the queue get their own prediction.
+    // The ghost replays the waiting inputs and the press or release is delayed until the wave survives.
+    int searchQueuedWave(PlayLayer* gameLayer, PlayerObject* player1, PlayerObject* player2, bool isDual, bool isDown, int earlyTicks, int maxDelayTicks) {
+        int const afterTicks = state.queuedInputs.back().ticksRemaining;
+        int const lowest = afterTicks + earlyTicks;
+        int const fallback = std::max(std::max(state.inputShiftTicks - earlyTicks, afterTicks) + earlyTicks, lowest);
+        int const highest = std::max(maxDelayTicks, fallback);
+        bool const isMini = (player1->m_isDart && player1->m_vehicleSize < 1.f) || (player2 && player2->m_isDart && player2->m_vehicleSize < 1.f);
+        int const horizonTicks = std::min(std::max(fullWaveHorizon(isMini), highest + st(48)), CUSTOM_TICKS_MAX + 48);
+
+        state.simReplay.clear();
+        for (auto const& queued : state.queuedInputs) {
+            state.simReplay.emplace_back(queued.ticksRemaining + earlyTicks, queued.isDown);
+        }
+        struct ReplayReset {
+            ~ReplayReset() {
+                state.simReplay.clear();
+            }
+        } replayResetState;
+
+        g_simulationTimedOut = false;
+        searchStartTime = std::chrono::steady_clock::now();
+        double const limitMilliseconds = std::max(state.budgetMilliseconds, 20.0);
+        SimEnd simulationEnd;
+        int bestDelay = fallback;
+        int bestResult = waveScore(gameLayer, player1, player2, isDual, fallback, isDown, horizonTicks, horizonTicks, &simulationEnd);
+        if (g_simulationTimedOut) {
+            g_simulationTimedOut = false;
+            return -1;
+        }
+        if (bestResult >= horizonTicks) {
+            return fallback;
+        }
+        for (int delay = lowest; delay <= highest; ++delay) {
+            if (delay == fallback) {
+                continue;
+            }
+            if (std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - searchStartTime).count() > limitMilliseconds) {
+                break;
+            }
+            SimEnd candidateEnd;
+            int const result = waveScore(gameLayer, player1, player2, isDual, delay, isDown, horizonTicks, horizonTicks, &candidateEnd);
+            if (g_simulationTimedOut) {
+                break;
+            }
+            if (result > bestResult) {
+                bestResult = result;
+                bestDelay = delay;
+                if (result >= horizonTicks) {
+                    break;
+                }
+            }
+        }
+        g_simulationTimedOut = false;
+        return bestDelay;
+    }
+
     int deferredDeadline(int stageTicks) {
         int const custom = static_cast<int>(std::clamp<int64_t>(Mod::get()->getSettingValue<int64_t>("deferred-save-ticks"), 0, CUSTOM_TICKS_MAX));
         return custom > 0 ? st(custom) : stageTicks;
@@ -17982,6 +18039,23 @@ finally {
                     state.inputShiftTicks = queuedDelay;
                     queueInput(queuedTicks, isDown);
                     return true;
+                }
+            }
+            if (hasWave && !hasShip && !player1->m_isRobot && !player1->m_isSpider && !player1->m_isBird && !player1->m_isSwing) {
+                int const waveQueueDelay = modeTicksAt(activeModeIndex());
+                int const waveQueueMax = st(waveQueueDelay > 0 ? waveQueueDelay : state.ticksWaveMode);
+                if (waveQueueMax > 0) {
+                    int const waveDelay = searchQueuedWave(playLayer, player1, player2, isDual, isDown, earlyTicks, waveQueueMax);
+                    if (waveDelay >= 0) {
+                        if (state.explainEnabled) {
+                            say("wave {} while queued: own save +{}t", isDown ? "press" : "release", waveDelay);
+                        }
+                        if (isDown) {
+                            state.inputShiftTicks = waveDelay;
+                        }
+                        queueInput(std::max(waveDelay - earlyTicks, afterTicks), isDown);
+                        return true;
+                    }
                 }
             }
             queueInput(std::max(state.inputShiftTicks - earlyTicks, afterTicks), isDown);
