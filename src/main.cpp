@@ -17486,7 +17486,7 @@ finally {
         debugBestDelay = 0;
         debugBestResult = -1;
         int previousDelay = 0;
-        for (int candidateDelay : delayLadder(maxDelayTicks)) {
+        for (int candidateDelay : makeStridedLadder(maxDelayTicks)) {
             SimEnd simulationEnd;
             int candidateResult = waveScore(gameLayer, player1, player2, isDual, candidateDelay, isDown, horizonTicks, targetTick, &simulationEnd);
             if (candidateResult > debugBestResult) {
@@ -18102,15 +18102,6 @@ finally {
             return false;
         }
 
-        if (isCubeStyleWave && state.hasAppliedInput != isDown && state.queuedInputs.empty() && !state.skipPressHandling) {
-            int const waveTarget = std::min(horizonTicks, std::max(baseDelay + st(12), st(40)));
-            if (beginDeferredSearch(true, horizonTicks, waveTarget, 1, maxDelayTicks)) {
-                g_deferred.isDown = isDown;
-                state.ticksSinceInput = 0;
-                return true;
-            }
-        }
-
         bool isGroundPress = isDown && !hasFlyer && !hasAnyRobot && !hasSpider && !hasWave;
         if (isGroundPress && state.lateCrashTicks > 0 && baseDelay >= st(state.lateCrashTicks) && state.hasBaseTouchedDown) {
             state.hasAppliedInput = isDown;
@@ -18145,7 +18136,7 @@ finally {
 
         if (g_searchResumeDelay > 0 && isDown && !state.hasAppliedInput
             && state.queuedInputs.empty() && !state.skipPressHandling) {
-            int const deadlineTick = maxDelayTicks;
+            int const deadlineTick = isCubeStyleWave ? std::min(maxDelayTicks, g_searchResumeDelay + st(32)) : maxDelayTicks;
             g_simulationTimedOut = false;
             if (beginDeferredSearch(isCubeStyleWave, horizonTicks, neededTicks, g_searchResumeDelay, deadlineTick)) {
                 state.ticksSinceInput = 0;

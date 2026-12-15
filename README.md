@@ -1,4 +1,6 @@
-# DAV MOD 5.1.9
+# DAV MOD 5.2.0
+
+5.2.0: Input Buffer in wave searches the safe tick when you click again, so an early click is no longer held until the last moment.
 
 5.1.5: Full saw hitbox, no long dead clicks in wave and quick taps are kept by the buffer.
 

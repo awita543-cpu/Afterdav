@@ -1,3 +1,12 @@
+# 5.2.0
+
+- Fix: Input Buffer in wave works again. An early click is searched at the moment you click and delivered on the first safe tick, instead of being held until the wave was about to crash.
+- Fix: If no safe tick exists inside the stage window, the click goes through as you pressed it. Wave is never held back for nothing.
+- Fix: The wave search covers the whole stage window with a stepped ladder and then checks every tick before the pick, so long windows no longer stall or skip the safe tick.
+- Fix: A wave press that has to keep waiting is held at most 32 ticks past the part already searched.
+- Note: Spam Assist, Path Assist and the other modes are unchanged.
+- Build: Version is 5.2.0.
+
 # 5.1.9
 
 - Fix: Fast spamming no longer gets stuck in the stage buffer. When you spam at 10 clicks per second or more, your clicks go through as you press them, in every mode, even with Spam Assist and Path Assist off and with low or high stage delays.
