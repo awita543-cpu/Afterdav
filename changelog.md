@@ -1,3 +1,12 @@
+# 5.2.2
+
+- Fix: Spamming in a narrow wave passage works again. The Input Buffer in wave no longer holds, delays or drops your clicks while you tap fast. In a tight passage every constant hold looked deadly to the prediction, so it kept shifting your taps and the wave ran straight up or down.
+- Fix: The wave buffer decides from your click timing only (three inputs inside 0.45 s, or two presses closer than 0.3 s), so the shape of the level cannot fool it. It stays off for 1 second after the last fast click, which also covers the release that ends the hold before the spam.
+- Fix: Where you spammed in earlier attempts is remembered for the level, and the buffer also stays off in that part (with a short lead in) on the next attempts.
+- Fix: A press that was waiting for a safe tick is no longer thrown away when you press again. It is sent first, with your hold, and the new press follows.
+- Note: A lone early click in wave is still helped by the buffer as in 5.2.1. Stage delays, Spam Assist, Path Assist and the other modes are unchanged.
+- Build: Version is 5.2.2.
+
 # 5.2.1
 
 - Fix: Input Buffer in wave no longer lets a held press run out of safe ticks. The safe tick check asked for more survival time on every tick waited, until no tick could pass. It now keeps the same crash spot as the click, so a safe tick that exists is found.

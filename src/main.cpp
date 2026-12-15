@@ -5,6 +5,7 @@
 #include "core/afterdav.hpp"
 #include "core/delay_search.hpp"
 #include "core/deferred_rules.hpp"
+#include "core/wave_spam_guard.hpp"
 #include "customization/themes.hpp"
 #include "spam/spam_config.hpp"
 #include "path/path.hpp"
@@ -278,6 +279,8 @@ namespace {
     };
 
     DeferredSearch g_deferred;
+    // 5.2.2: wave spam guard, see core/wave_spam_guard.hpp
+    afterdav::WaveSpamGuard g_waveGuard;
     void finishDeferred(PlayLayer* gameLayer, bool deliver);
     int g_searchResumeDelay = 0;
     unsigned g_deferredFrame = 0;
@@ -3692,6 +3695,7 @@ finally {
         g_spamDown = false;
         g_spamPulse.held = false;
         g_spamMeter.reset();
+        g_waveGuard.reset();
         g_pathCtl.start(false);
         g_pathAnchorSet = false;
         g_pathScale = 100;
@@ -17811,6 +17815,23 @@ finally {
         double const rushRate = std::max(g_spamCfg.trigger, 10.0);
         bool const userRushing = g_spamMeter.spamming(rushRate, 4) && g_spamMeter.alive(spamNow(), rushRate);
 
+        // 5.2.2: spamming in a wave. The buffer steps aside completely: nothing is held back, delayed or dropped, every
+        // press and release goes to the game exactly as you made it. This runs before anything can queue, hold or swallow
+        // a click, and it only looks at your click timing (and where you spammed on earlier attempts), never at the
+        // level, so a narrow passage cannot make the buffer touch it. See core/wave_spam_guard.hpp.
+        bool const inWaveNow = !hasShip && (player1->m_isDart || (player2 && player2->m_isDart));
+        if (inWaveNow) {
+            double const travel = std::abs(tickTravelX) > 0.01f ? static_cast<double>(std::abs(tickTravelX)) : 1.3;
+            if (g_waveGuard.note(spamNow(), isDown, static_cast<double>(player1->getPositionX()), travel * 144.0, travel * 24.0)) {
+                if (state.explainEnabled && (g_deferred.active || !state.queuedInputs.empty() || state.orbArmed)) {
+                    say("wave spam: buffer steps aside, clicks go through as you made them");
+                }
+                resetPending();
+                state.hasAppliedInput = isDown;
+                return false;
+            }
+        }
+
         if (g_deferred.active) {
             if (userRushing) {
                 finishDeferred(playLayer, true);
@@ -17823,7 +17844,9 @@ finally {
                 return true;
             }
             else {
-                g_deferred.active = false;
+                // 5.2.2: a new press used to throw the waiting press away, so a tap was lost. The waiting press goes out
+                // first (with the hold you made) and the new press follows it in order.
+                finishDeferred(playLayer, true);
             }
         }
 
@@ -19049,6 +19072,7 @@ class $modify(BufPlayLayer, PlayLayer) {
         state.ticksSinceInput = 999;
         state.rapidInputTicks = 0;
         state.wasAutoReleased = false;
+        g_waveGuard.clearZones();
         forgetPress();
         resetPending();
         simple::resetCache();
