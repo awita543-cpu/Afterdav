@@ -1,3 +1,19 @@
+# 5.3.6
+
+- Fix: In wave, a click or release that arrives while another click is waiting now gets its own prediction, so the Input Buffer works in narrow wave spam.
+- Build: Version is 5.3.6.
+
+# 5.3.5
+
+- Fix: Wave spam clicks and releases are checked by the Input Buffer like every other wave input.
+- Build: Version is 5.3.5.
+
+# 5.3.4
+
+- Fix: The Input Buffer keeps fixing early clicks while you spam. Fast clicks are no longer passed through raw.
+- Fix: Spam Assist clicks go through the Input Buffer.
+- Build: Version is 5.3.4.
+
 # 5.3.3
 
 - Fix: The Input Buffer works in wave again, for presses and releases. 5.3.2 limited it too much.
