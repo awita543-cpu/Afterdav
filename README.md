@@ -1,3 +1,7 @@
+# DAV MOD 5.3.5
+
+5.3.5: wave spam clicks are no longer sent early, they are checked by the buffer like every other click.
+
 # DAV MOD 5.3.4
 
 5.3.4: the buffer now keeps fixing early clicks while you spam. Fast clicks are no longer passed raw, and spam assist clicks go through the same buffer.

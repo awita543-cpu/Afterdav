@@ -17988,7 +17988,9 @@ finally {
             return true;
         }
 
-        bool const waveSpamming = hasWave && (rapidTap || state.rapidInputTicks >= spamStreakNeeded);
+        // 5.3.5: wave spam clicks and releases are predicted like any other wave input instead of going out raw.
+        bool const waveSpamming = false;
+        (void)rapidTap;
         if (waveSpamming && !isDown && state.queuedInputs.empty()) {
             state.hasAppliedInput = false;
             return false;
