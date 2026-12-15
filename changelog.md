@@ -1,3 +1,8 @@
+# 5.3.9
+
+- Fix: While you spam in wave, a click or release can wait at most about three quarters of the time between your own clicks, so it is always delivered before your next click.
+- Build: Version is 5.3.9.
+
 # 5.3.8
 
 - Fix: The Input Buffer helps in wave while you spam, for presses and releases, in narrow places too. It no longer sends spam clicks through unchecked.

@@ -17908,6 +17908,16 @@ finally {
             && spamNow() - g_spamMeter.lastPress <= 0.22);
         bool const waveTap = player1->m_isDart || (player2 && player2->m_isDart);
         (void)waveTap;
+        int spamWindowBase = 16;
+        if (g_spamMeter.count >= 2) {
+            double const gapSeconds = g_spamMeter.medianGap(4);
+            if (gapSeconds > 0.0) {
+                spamWindowBase = static_cast<int>(gapSeconds * 240.0 * 0.75);
+            }
+        }
+        spamWindowBase = std::clamp(spamWindowBase, 6, 40);
+        spamWindowBase = std::min(spamWindowBase, std::max(spamBufferTicks, 12));
+        int const spamWindowTicks = st(spamWindowBase);
 
         if (g_deferred.active) {
             if (!isDown) {
@@ -18038,7 +18048,7 @@ finally {
                 }
             }
             if (hasWave && !hasShip && !player1->m_isRobot && !player1->m_isSpider && !player1->m_isBird && !player1->m_isSwing) {
-                int const waveQueueMax = st(std::max(spamBufferTicks, 12));
+                int const waveQueueMax = spamWindowTicks;
                 if (waveQueueMax > 0) {
                     int const waveDelay = searchQueuedWave(playLayer, player1, player2, isDual, isDown, earlyTicks, waveQueueMax);
                     if (waveDelay >= 0) {
@@ -18058,7 +18068,7 @@ finally {
         }
 
         bool const waveSpamming = hasWave && (rapidTap || state.rapidInputTicks >= spamStreakNeeded);
-        int const waveSpamCap = waveSpamming ? st(std::max(spamBufferTicks, 12)) : 0;
+        int const waveSpamCap = waveSpamming ? spamWindowTicks : 0;
 
         if (!isPlayer1Wave) {
             bool hasRobot = player1->m_isRobot;

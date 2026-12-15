@@ -1,6 +1,8 @@
-# DAV MOD 5.3.8
+# DAV MOD 5.3.9
 
-5.3.8: the buffer helps in wave while you spam, presses and releases, with a short wait window so the wave never gets held for long.
+5.3.9: while you spam in wave, a click or release waits at most about three quarters of the time between your own clicks.
+
+5.3.8: the buffer helps in wave while you spam, presses and releases.
 
 5.3.7: wave spam no longer holds clicks for long.
 
