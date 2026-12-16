@@ -1,3 +1,11 @@
+# 5.5.1
+
+- Change: The Versions window was redesigned: a timeline list, a highlighted installed version and a softer download button on it.
+- New: The Versions window now has open and close animations, rows that slide in on each page and an animated loading indicator. Potato mode turns them off.
+- Performance: Extra compiler and linker optimizations for every module. Input buffer, orb buffer, path assist and spam assist code, timing and help were not changed.
+- Size: Sounds and images were compressed again without any loss, so the project is lighter.
+- Build: Version is 5.5.1.
+
 # 5.4.5
 
 - Change: Support contact is now DavStudio on Discord.

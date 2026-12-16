@@ -20,6 +20,9 @@ namespace {
 constexpr char const* KEY_BUDGET = "turbo-budget";
 constexpr char const* KEY_LIMIT = "turbo-budget-limit";
 constexpr char const* KEY_LITE = "turbo-lite";
+constexpr char const* KEY_LITE_ENTER = "turbo-lite-enter";
+constexpr char const* KEY_LITE_EXIT = "turbo-lite-exit";
+constexpr char const* KEY_PRESSURE = "turbo-pressure-percent";
 constexpr char const* KEY_NOGLOW = "turbo-noglow";
 constexpr char const* KEY_NOGROUND = "turbo-noground";
 constexpr char const* KEY_NOMIDDLEGROUND = "turbo-nomiddleground";
@@ -73,6 +76,9 @@ struct State {
     bool budget = false;
     int limit = 16;
     bool lite = false;
+    unsigned liteEnter = LITE_ENTER_FRAMES;
+    unsigned liteExit = LITE_EXIT_FRAMES;
+    double pressureOn = PRESSURE_ON;
 
     bool noGlow = false;
     bool noGround = false;
@@ -122,6 +128,15 @@ void refreshConfig(bool force) {
         ? std::clamp(static_cast<int>(mod->getSettingValue<int64_t>(KEY_LIMIT)), BUDGET_MIN, BUDGET_MAX)
         : 16;
     g.lite = mod->hasSetting(KEY_LITE) ? mod->getSettingValue<bool>(KEY_LITE) : false;
+    g.liteEnter = mod->hasSetting(KEY_LITE_ENTER)
+        ? static_cast<unsigned>(std::clamp(static_cast<int>(mod->getSettingValue<int64_t>(KEY_LITE_ENTER)), 10, 300))
+        : LITE_ENTER_FRAMES;
+    g.liteExit = mod->hasSetting(KEY_LITE_EXIT)
+        ? static_cast<unsigned>(std::clamp(static_cast<int>(mod->getSettingValue<int64_t>(KEY_LITE_EXIT)), 60, 3000))
+        : LITE_EXIT_FRAMES;
+    g.pressureOn = mod->hasSetting(KEY_PRESSURE)
+        ? std::clamp(static_cast<int>(mod->getSettingValue<int64_t>(KEY_PRESSURE)), 105, 200) / 100.0
+        : PRESSURE_ON;
     g.noGlow = mod->hasSetting(KEY_NOGLOW) ? mod->getSettingValue<bool>(KEY_NOGLOW) : false;
     g.noGround = mod->hasSetting(KEY_NOGROUND) ? mod->getSettingValue<bool>(KEY_NOGROUND) : false;
     g.noMiddleground = mod->hasSetting(KEY_NOMIDDLEGROUND) ? mod->getSettingValue<bool>(KEY_NOMIDDLEGROUND) : false;
@@ -159,7 +174,7 @@ void judge(double value, bool seen, bool& pressure) {
         return;
     }
     double const limit = target();
-    if (!pressure && value > limit * PRESSURE_ON) {
+    if (!pressure && value > limit * g.pressureOn) {
         pressure = true;
     }
     else if (pressure && value < limit * PRESSURE_OFF) {
@@ -253,7 +268,7 @@ void beginFrame() {
     }
     if (!g.liteActive) {
         g.hot = g.pressAll ? g.hot + 1 : 0;
-        if (g.hot >= LITE_ENTER_FRAMES) {
+        if (g.hot >= g.liteEnter) {
             g.liteActive = true;
             g.hot = 0;
             g.cool = 0;
@@ -262,7 +277,7 @@ void beginFrame() {
     }
     else {
         g.cool = !g.pressAll ? g.cool + 1 : 0;
-        if (g.cool >= LITE_EXIT_FRAMES) {
+        if (g.cool >= g.liteExit) {
             leaveLite();
         }
     }

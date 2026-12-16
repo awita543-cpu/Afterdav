@@ -8,9 +8,9 @@
   },
   "id": "after.dav",
   "name": "DavMod",
-  "version": "5.4.5",
+  "version": "5.5.1",
   "developer": "DavStudio",
-  "description": "a predictive input assist with spam assist, a clean control panel in english and spanish, built in help and optional interface sounds.",
+  "description": "a predictive input assist with spam assist, path assist, a clean control panel in english and spanish, built in help, optional interface sounds and extra fps modules.",
   "tags": [
     "gameplay",
     "utility",
@@ -1490,6 +1490,54 @@
       "name": "auto lite",
       "description": "when the game stays below its frame rate limit for a moment, hides particles, trails, rings, impacts and spawn effects by itself, and brings them back when the game is smooth again. the wave trail is never touched",
       "default": false
+    },
+    "turbo-lite-enter": {
+      "type": "int",
+      "name": "auto lite start delay",
+      "description": "how many slow frames in a row before auto lite turns on. lower reacts faster",
+      "default": 40,
+      "min": 10,
+      "max": 300,
+      "control": {
+        "slider": true,
+        "arrows": true,
+        "input": true,
+        "arrow-step": 5,
+        "big-arrows": true,
+        "big-arrow-step": 20
+      }
+    },
+    "turbo-lite-exit": {
+      "type": "int",
+      "name": "auto lite recovery delay",
+      "description": "how many smooth frames in a row before auto lite turns off",
+      "default": 600,
+      "min": 60,
+      "max": 3000,
+      "control": {
+        "slider": true,
+        "arrows": true,
+        "input": true,
+        "arrow-step": 30,
+        "big-arrows": true,
+        "big-arrow-step": 300
+      }
+    },
+    "turbo-pressure-percent": {
+      "type": "int",
+      "name": "slow frame threshold",
+      "description": "how far over the frame rate limit a frame must be, in percent, to count as slow. default 115",
+      "default": 115,
+      "min": 105,
+      "max": 200,
+      "control": {
+        "slider": true,
+        "arrows": true,
+        "input": true,
+        "arrow-step": 5,
+        "big-arrows": true,
+        "big-arrow-step": 20
+      }
     },
     "turbo-thin": {
       "type": "bool",

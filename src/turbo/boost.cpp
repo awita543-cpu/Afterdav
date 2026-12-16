@@ -9,13 +9,16 @@
 using namespace geode::prelude;
 
 namespace {
-    constexpr int COUNT = 14;
+    constexpr int COUNT = 22;
     char const* const KEYS[COUNT] = {
         "boost-no-particles", "boost-no-trails", "boost-no-background",
         "boost-no-glow", "boost-no-ground", "boost-no-middleground",
         "boost-no-death", "boost-no-shake", "boost-no-menu-particles",
         "boost-no-shine", "boost-no-rings", "boost-no-dash",
         "boost-no-wave-trail", "boost-no-progress",
+        "boost-no-player-circles", "boost-no-scale-circle", "boost-no-bump",
+        "boost-no-spawn", "boost-no-complete", "boost-no-dart-streak",
+        "boost-no-fade-streak", "boost-no-spider-run",
     };
     bool g_loaded = false;
     bool g_on[COUNT] = {};
@@ -36,6 +39,10 @@ namespace afterdav::boost {
 bool on(int index) {
     load();
     return index >= 0 && index < COUNT && g_on[index];
+}
+
+bool inLevel(int index) {
+    return on(index) && PlayLayer::get() != nullptr;
 }
 
 int activeCount() {

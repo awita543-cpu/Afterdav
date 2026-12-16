@@ -141,6 +141,9 @@ namespace {
         bool m_loading = false;
         bool m_spanish = false;
         std::string m_installed;
+        CCNode* m_loader = nullptr;
+        bool m_animate = true;
+        bool m_closing = false;
 
         char const* text(char const* english, char const* spanish) const {
             return m_spanish ? spanish : english;
@@ -164,11 +167,65 @@ namespace {
             fitLabel(m_message, 15.f, 340.f);
             m_message->setVisible(true);
             m_retry->setVisible(retry);
+            pop(m_message, m_message->getScale());
         }
 
         void hideMessage() {
             m_message->setVisible(false);
             m_retry->setVisible(false);
+        }
+
+        void pop(CCNode* node, float scale) {
+            node->stopAllActions();
+            node->setScale(scale);
+            if (!m_animate) {
+                return;
+            }
+            node->setScale(scale * 0.8f);
+            node->runAction(CCEaseBackOut::create(CCScaleTo::create(0.22f, scale)));
+        }
+
+        void slideIn(CCNode* node, int order, float direction) {
+            if (!m_animate) {
+                return;
+            }
+            CCPoint const target = node->getPosition();
+            node->setPosition({ target.x + 34.f * direction, target.y });
+            node->setVisible(false);
+            node->runAction(CCSequence::create(
+                CCDelayTime::create(0.045f * static_cast<float>(order) + 0.01f),
+                CCShow::create(),
+                CCEaseExponentialOut::create(CCMoveTo::create(0.32f, target)),
+                nullptr
+            ));
+        }
+
+        void buildLoader(CCPoint const& at) {
+            m_loader = CCNode::create();
+            m_loader->setPosition(at);
+            for (int index = 0; index < 3; ++index) {
+                auto dot = makeDraw();
+                roundRect(dot, CCRect(-5.f, -5.f, 10.f, 10.f), 5.f, rgba(m_accent, 240), rgba(0, 0, 0, 0), 0.f);
+                dot->setPosition({ 18.f * static_cast<float>(index - 1), 0.f });
+                if (m_animate) {
+                    dot->setScale(0.45f);
+                    dot->runAction(CCSequence::create(
+                        CCDelayTime::create(0.14f * static_cast<float>(index)),
+                        CallFuncExt::create([dot] {
+                            dot->runAction(CCRepeatForever::create(CCSequence::create(
+                                CCEaseSineInOut::create(CCScaleTo::create(0.3f, 1.f)),
+                                CCEaseSineInOut::create(CCScaleTo::create(0.3f, 0.45f)),
+                                CCDelayTime::create(0.14f),
+                                nullptr
+                            )));
+                        }),
+                        nullptr
+                    ));
+                }
+                m_loader->addChild(dot);
+            }
+            m_loader->setVisible(false);
+            m_mainLayer->addChild(m_loader, 3);
         }
 
         CCMenuItemSpriteExtra* pill(char const* caption, float width, float height, int style, float lineHeight, cocos2d::SEL_MenuHandler handler) {
@@ -186,7 +243,9 @@ namespace {
                 return false;
             }
             m_spanish = spanish;
+            m_noElasticity = true;
             m_accent = accent;
+            m_animate = !Mod::get()->getSettingValue<bool>("potato-mode");
             m_installed = cleanTag(Mod::get()->getVersion().toVString());
             auto const size = CCDirector::get()->getWinSize();
             CCPoint const center(size.width / 2.f, size.height / 2.f);
@@ -230,6 +289,8 @@ namespace {
             m_rows = CCNode::create();
             m_mainLayer->addChild(m_rows);
 
+            buildLoader({ center.x, center.y - 22.f });
+
             m_buttonMenu = CCMenu::create();
             m_buttonMenu->setPosition({ 0.f, 0.f });
             m_mainLayer->addChild(m_buttonMenu, 4);
@@ -261,6 +322,12 @@ namespace {
 
             this->setKeypadEnabled(true);
             this->setTouchEnabled(true);
+            if (m_animate) {
+                this->setOpacity(0);
+                this->runAction(CCFadeTo::create(0.22f, 150));
+                m_mainLayer->setScale(0.86f);
+                m_mainLayer->runAction(CCEaseBackOut::create(CCScaleTo::create(0.3f, 1.f)));
+            }
             load();
             return true;
         }
@@ -278,6 +345,7 @@ namespace {
             m_next->setVisible(false);
             setStatus("");
             showMessage(text("Loading...", "Cargando..."), false, false);
+            m_loader->setVisible(true);
             Ref<VersionsLayer> self = this;
             async::spawn(
                 web::WebRequest()
@@ -310,6 +378,7 @@ namespace {
                             return;
                         }
                         self->m_loading = false;
+                        self->m_loader->setVisible(false);
                         self->m_releases = found;
                         if (!found.empty()) {
                             self->hideMessage();
@@ -336,7 +405,7 @@ namespace {
             );
         }
 
-        void showPage() {
+        void showPage(float direction = 1.f) {
             m_rows->removeAllChildren();
             m_rowMenu->removeAllChildren();
             auto const size = CCDirector::get()->getWinSize();
@@ -345,25 +414,37 @@ namespace {
             int const total = static_cast<int>(m_releases.size());
             int const pages = std::max(1, (total + PER_PAGE - 1) / PER_PAGE);
             int const first = m_page * PER_PAGE;
+            int const last = std::min(total, first + PER_PAGE);
             float const left = cx - ROW_W * 0.5f;
-            for (int index = first; index < std::min(total, first + PER_PAGE); ++index) {
-                float const y = cy + 72.f - static_cast<float>(index - first) * ROW_PITCH;
+            for (int index = first; index < last; ++index) {
+                int const order = index - first;
+                float const y = cy + 72.f - static_cast<float>(order) * ROW_PITCH;
                 auto const& release = m_releases[index];
                 bool const installed = cleanTag(release.tag) == m_installed;
+                auto row = CCNode::create();
+                m_rows->addChild(row);
 
                 auto card = makeDraw();
-                roundRect(card, CCRect(left, y - ROW_H * 0.5f, ROW_W, ROW_H), 12.f, rgba(255, 255, 255, installed ? 20 : 12), rgba(installed ? ccColor3B(m_accent) : ccColor3B(255, 255, 255), installed ? 120 : 44), 1.f);
-                roundRect(card, CCRect(left + 2.f, y, ROW_W - 4.f, ROW_H * 0.5f - 2.f), 10.f, rgba(255, 255, 255, 8), rgba(0, 0, 0, 0), 0.f);
-                m_rows->addChild(card);
+                if (installed) {
+                    roundRect(card, CCRect(left, y - ROW_H * 0.5f, ROW_W, ROW_H), 11.f, rgba(m_accent, 46), rgba(m_accent, 190), 1.f);
+                }
+                else {
+                    roundRect(card, CCRect(left, y - ROW_H * 0.5f, ROW_W, ROW_H), 11.f, rgba(255, 255, 255, 14), rgba(255, 255, 255, 34), 0.6f);
+                }
+                if (index + 1 < last) {
+                    roundRect(card, CCRect(left + 13.f, y - ROW_PITCH + 5.f, 2.f, ROW_PITCH - 10.f), 1.f, rgba(255, 255, 255, 48), rgba(0, 0, 0, 0), 0.f);
+                }
+                roundRect(card, CCRect(left + 10.f, y - 4.f, 8.f, 8.f), 4.f, installed || index == 0 ? rgba(m_accent, 255) : rgba(150, 154, 172, 255), rgba(0, 0, 0, 0), 0.f);
+                row->addChild(card);
 
                 auto name = CCLabelBMFont::create(release.tag.c_str(), bodyFont());
                 name->setColor(ccColor3B(244, 245, 250));
                 name->setAnchorPoint({ 0.f, 0.5f });
-                fitLabel(name, 14.f, 118.f);
-                name->setPosition({ left + 16.f, y });
-                m_rows->addChild(name);
+                fitLabel(name, 14.f, 108.f);
+                name->setPosition({ left + 28.f, y });
+                row->addChild(name);
 
-                float badgeX = left + 16.f + name->getScaledContentSize().width + 10.f;
+                float badgeX = left + 28.f + name->getScaledContentSize().width + 10.f;
                 auto addBadge = [&](char const* caption, ccColor3B color) {
                     auto label = CCLabelBMFont::create(caption, bodyFont());
                     label->setColor(color);
@@ -371,16 +452,16 @@ namespace {
                     float const width = label->getScaledContentSize().width + 12.f;
                     auto badge = makeDraw();
                     roundRect(badge, CCRect(badgeX, y - 7.f, width, 14.f), 7.f, rgba(color, 38), rgba(color, 150), 1.f);
-                    m_rows->addChild(badge);
+                    row->addChild(badge);
                     label->setPosition({ badgeX + width * 0.5f, y });
-                    m_rows->addChild(label);
+                    row->addChild(label);
                     badgeX += width + 5.f;
                 };
                 if (index == 0) {
                     addBadge(text("LATEST", "ÚLTIMA"), ccColor3B(120, 235, 160));
                 }
                 if (installed) {
-                    addBadge(text("INSTALLED", "INSTALADA"), m_accent);
+                    addBadge(text("INSTALLED", "INSTALADA"), ccColor3B(255, 255, 255));
                 }
 
                 auto info = pill("?", 28.f, 26.f, 0, 13.f, menu_selector(VersionsLayer::onInfo));
@@ -388,10 +469,14 @@ namespace {
                 info->setPosition({ left + ROW_W - 14.f - 90.f - 8.f - 14.f, y });
                 m_rowMenu->addChild(info);
 
-                auto download = pill(text("Download", "Descargar"), 90.f, 26.f, 2, 11.f, menu_selector(VersionsLayer::onDownload));
+                auto download = pill(text("Download", "Descargar"), 90.f, 26.f, installed ? 1 : 2, 11.f, menu_selector(VersionsLayer::onDownload));
                 download->setTag(index);
                 download->setPosition({ left + ROW_W - 8.f - 45.f, y });
                 m_rowMenu->addChild(download);
+
+                slideIn(row, order, direction);
+                slideIn(info, order, direction);
+                slideIn(download, order, direction);
             }
             m_previous->setVisible(m_page > 0);
             m_next->setVisible(m_page + 1 < pages);
@@ -460,7 +545,7 @@ namespace {
         void onPrevious(CCObject*) {
             if (m_page > 0) {
                 --m_page;
-                showPage();
+                showPage(-1.f);
             }
         }
 
@@ -472,8 +557,26 @@ namespace {
         }
 
         void onClose(CCObject*) {
+            if (m_closing) {
+                return;
+            }
+            m_closing = true;
             this->setKeypadEnabled(false);
-            this->removeFromParentAndCleanup(true);
+            if (!m_animate) {
+                this->removeFromParentAndCleanup(true);
+                return;
+            }
+            m_buttonMenu->setEnabled(false);
+            m_rowMenu->setEnabled(false);
+            this->runAction(CCFadeTo::create(0.16f, 0));
+            m_mainLayer->stopAllActions();
+            m_mainLayer->runAction(CCSequence::create(
+                CCEaseBackIn::create(CCScaleTo::create(0.18f, 0.6f)),
+                CallFuncExt::create([this] {
+                    this->removeFromParentAndCleanup(true);
+                }),
+                nullptr
+            ));
         }
 
         void keyBackClicked() override {

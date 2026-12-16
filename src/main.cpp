@@ -210,18 +210,19 @@ namespace {
         int ticksAllModes;
         int ticksWaveMode;
         bool isCustom;
+        int orbTicks;
     };
 
     constexpr Stage STAGE_TABLE[] = {
-        { true, 2, 2, false },
-        { true, 4, 4, false },
-        { true, 8, 8, false },
-        { true, 16, 8, false },
-        { true, 24, 12, false },
-        { true, 32, 16, false },
-        { true, 40, 20, false },
-        { true, 80, 40, false },
-        { false, 0, 0, false },
+        { true, 2, 2, false, 2 },
+        { true, 4, 4, false, 4 },
+        { true, 8, 8, false, 8 },
+        { true, 16, 8, false, 16 },
+        { true, 24, 12, false, 24 },
+        { true, 32, 16, false, 32 },
+        { true, 40, 20, false, 40 },
+        { true, 80, 40, false, 80 },
+        { false, 0, 0, false, -1 },
     };
     constexpr int STAGE_TABLE_SIZE = sizeof(STAGE_TABLE) / sizeof(STAGE_TABLE[0]);
 
@@ -253,8 +254,6 @@ namespace {
     }
 
     int g_advantageTicks = 0;
-    // 4.4.7: remembers the delay the orb buffer is waiting for, so the next tick only has to re-check that one
-    // delay instead of searching all of them again (that search was the lag when clicking an orb).
     int g_orbWaitDelay = -1;
     bool g_orbWaitSurvive = false;
     int g_orbWaitResult = -1;
@@ -548,7 +547,6 @@ namespace {
         std::deque<QueuedInput> queuedInputs;
         bool orbArmed = false;
         bool orbArmedInside = false;
-        // 4.5.5: ring the orb buffer already pressed on, so a quick second click on the same orb is not buffered again.
         void* lastPressedRing = nullptr;
         int lastPressedRingTicks = 0;
         int armedOrbTicks = 0;
@@ -629,13 +627,9 @@ namespace {
         float tickStartPositionX = 0.f;
         float tickDeltaX = 0.f;
         float tickDeltaDt = 0.f;
-        // 4.5.0: speed the last measured tickDeltaX was travelled at, and the speed the tick in progress started with,
-        // so a speed portal does not leave the mid tick click fraction measured against the old speed.
         float tickDeltaSpeed = 0.f;
         float tickStartSpeed = 0.f;
-        // 4.5.0: set when a ghost crossed a speed portal during the current click's search.
         bool sawSpeedChange = false;
-        // 4.5.0: inputs still waiting in the queue, replayed by the ghost so a second click is searched on its own.
         std::vector<std::pair<int, bool>> simReplay;
         bool dashAutoReleaseEnabled = false;
         bool autoDashEnabled = false;
@@ -1853,13 +1847,13 @@ finally {
                 ? fmt::format(
                     "AfterDav usa los atajos de Geode, asi que ambos controles se pueden cambiar.\n\n"
                     "{}  abrir el panel de control\n{}  cambiar de etapa\n\n"
-                    "Puedes configurarlos en los ajustes del mod de Geode o en su ventana de atajos.",
+                    "Puedes configurarlos en los ajustes del panel de AfterDav.",
                     panelKey(),
                     stageKey())
                 : fmt::format(
                     "AfterDav uses Geode keybinds, so both controls can be changed.\n\n"
                     "{}  open control deck\n{}  cycle stage\n\n"
-                    "You can set these in Geode's mod settings or keybind popup.",
+                    "You can set these in the AfterDav panel settings.",
                     panelKey(),
                     stageKey());
         }
@@ -1867,12 +1861,12 @@ finally {
             es ? "Controles de AfterDav" : "AfterDav controls",
             contentText,
             es ? "Esta bien asi" : "Defaults are fine",
-            es ? "Abrir ajustes" : "Open settings",
+            es ? "Abrir panel" : "Open panel",
             [](FLAlertLayer*, bool openSettingsOnStart) {
                 finishKeybindIntro();
                 if (openSettingsOnStart) {
                     Loader::get()->queueInMainThread([] {
-                        openSettingsPopup(Mod::get());
+                        toggleAfterdavPanel();
                     });
                 }
             }
@@ -3298,6 +3292,16 @@ finally {
         }
     }
 
+    int stageOrbTicks(int index) {
+        if (index >= 0 && index < STAGE_TABLE_SIZE) {
+            return STAGE_TABLE[index].orbTicks;
+        }
+        if (auto* custom = customStageFor(index)) {
+            return std::clamp(custom->ticksAll, 0, CUSTOM_TICKS_SAFE);
+        }
+        return -1;
+    }
+
     void loadOrbBuffer() {
         state.orbBufferEnabled = Mod::get()->getSavedValue<bool>("orb-buffer-on", false);
         state.orbBufferTicks = std::clamp(Mod::get()->getSavedValue<int>("orb-buffer-ticks", ORB_BUFFER_DEFAULT), 0, ORB_BUFFER_MAX);
@@ -4102,7 +4106,7 @@ finally {
         return Mod::get()->getSettingValue<std::string>("ui-language") == "es";
     }
 
-    
+
     std::string tr2(char const* en, char const* es) {
         return uiSpanish() ? std::string(es) : std::string(en);
     }
@@ -5291,16 +5295,16 @@ finally {
     constexpr int BOOST_SPAN[BOOST_TILE_COUNT] = { 2, 1, 1, 2, 1, 1, 2, 1, 1, 2, 2, 3, 1 };
     constexpr bool BOOST_INFO[BOOST_TILE_COUNT] = { false, false, false, false, false, true, false, false, true, false, true, false, false };
     constexpr int BOOST_LIMITS[6] = { 4, 8, 16, 32, 64, 128 };
-    constexpr int EXTRA_ROW_COUNT = 22;
+    constexpr int EXTRA_ROW_COUNT = 30;
     constexpr int EXTRA_VISIBLE = 5;
     constexpr float EXTRA_TOP_Y = 272.f;
     constexpr float EXTRA_PITCH = 47.f;
     int g_extraScroll = 0;
     constexpr int EXTRA_TILE_COUNT = EXTRA_ROW_COUNT * 2;
     constexpr float EXTRA_ROW_H = 42.f;
-    constexpr int EXTRA_MIN[EXTRA_ROW_COUNT] = { extra::THIN_MIN, extra::FREEZE_MIN, extra::CLEAN_MIN, fps::DYNAMIC_FLOOR_MIN, turbo::BUDGET_MIN, 0, phone::COOL_MIN, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
-    constexpr int EXTRA_MAX[EXTRA_ROW_COUNT] = { extra::THIN_MAX, extra::FREEZE_MAX, extra::CLEAN_MAX, fps::DYNAMIC_FLOOR_MAX, turbo::BUDGET_MAX, 0, phone::COOL_MAX, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
-    constexpr int EXTRA_STEP[EXTRA_ROW_COUNT] = { extra::THIN_STEP, extra::FREEZE_STEP, extra::CLEAN_STEP, fps::DYNAMIC_FLOOR_STEP, 2, 1, phone::COOL_STEP, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 };
+    constexpr int EXTRA_MIN[EXTRA_ROW_COUNT] = { extra::THIN_MIN, extra::FREEZE_MIN, extra::CLEAN_MIN, fps::DYNAMIC_FLOOR_MIN, turbo::BUDGET_MIN, 0, phone::COOL_MIN, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+    constexpr int EXTRA_MAX[EXTRA_ROW_COUNT] = { extra::THIN_MAX, extra::FREEZE_MAX, extra::CLEAN_MAX, fps::DYNAMIC_FLOOR_MAX, turbo::BUDGET_MAX, 0, phone::COOL_MAX, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+    constexpr int EXTRA_STEP[EXTRA_ROW_COUNT] = { extra::THIN_STEP, extra::FREEZE_STEP, extra::CLEAN_STEP, fps::DYNAMIC_FLOOR_STEP, 2, 1, phone::COOL_STEP, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 };
     constexpr float EXTRA_TRACK_PAD = 12.f;
 
     CCRect extraTileRect(int index) {
@@ -9526,12 +9530,10 @@ finally {
         constexpr float PC_PAD = 10.f;
         bool const pcCard = pcLayoutOn();
         if (pcCard) {
-            // PC interface: use almost the whole window so it reads as a desktop app, not a phone card.
             constexpr float PC_SCREEN_FILL = 0.97f;
             float const availWidth = safeArea.size.width * PC_SCREEN_FILL - (PC_MARGIN + PC_PAD) * 2.f;
             float const availHeight = safeArea.size.height * PC_SCREEN_FILL - (PC_MARGIN + PC_PAD) * 2.f;
             float const maxFit = std::min(availWidth / DECK_WIDTH, availHeight / DECK_VIEW_HEIGHT);
-            // panel scale 100% = about 83% of the window, 120% (the maximum) = the whole window
             m_deckScale = std::max(maxFit * (getUIPanelScale() / PANEL_SCALE_MAX), 0.15f);
             m_deckScale = std::min(m_deckScale, maxFit);
         }
@@ -11885,11 +11887,18 @@ finally {
         bool const es = uiSpanish();
         bool on[EXTRA_ROW_COUNT];
         int value[EXTRA_ROW_COUNT];
-        std::string signature = fmt::format("{}|{}|{}", es, m_extraRow, g_extraScroll);
+        std::string signature;
+        signature.reserve(static_cast<size_t>(EXTRA_ROW_COUNT) * 6 + 16);
+        auto const put = [&signature](int number) {
+            signature.append(reinterpret_cast<char const*>(&number), sizeof(number));
+        };
+        put(es ? 1 : 0);
+        put(m_extraRow);
+        put(g_extraScroll);
         for (int row = 0; row < EXTRA_ROW_COUNT; ++row) {
             on[row] = extraRowOn(row);
             value[row] = extraRowValue(row);
-            signature += fmt::format("|{}:{}", on[row], value[row]);
+            put(on[row] ? value[row] * 2 + 1 : value[row] * 2);
         }
         if (signature != m_extraSignature) {
             m_extraSignature = signature;
@@ -11960,6 +11969,22 @@ finally {
         names[19] = std::string(es ? "sin rastro de araña: " : "no spider dash: ") + onOff(on[19]);
         names[20] = std::string(es ? "sin estela de onda: " : "no wave trail: ") + onOff(on[20]);
         names[21] = std::string(es ? "sin barra de progreso: " : "no progress bar: ") + onOff(on[21]);
+        names[22] = std::string(es ? "sin círculos del jugador: " : "no player circles: ") + onOff(on[22]);
+        names[23] = std::string(es ? "sin círculo de escala: " : "no scale circle: ") + onOff(on[23]);
+        names[24] = std::string(es ? "sin rebote de pads: " : "no bump effect: ") + onOff(on[24]);
+        names[25] = std::string(es ? "sin efecto de aparición: " : "no spawn effect: ") + onOff(on[25]);
+        names[26] = std::string(es ? "sin efecto de victoria: " : "no complete effect: ") + onOff(on[26]);
+        names[27] = std::string(es ? "sin estela dardo: " : "no dart streak: ") + onOff(on[27]);
+        names[28] = std::string(es ? "sin estela de desvanecer: " : "no fade streak: ") + onOff(on[28]);
+        names[29] = std::string(es ? "sin carrera de araña: " : "no spider run: ") + onOff(on[29]);
+        values[22] = es ? "menos círculos al cambiar" : "fewer circles on switches";
+        values[23] = es ? "sin onda de escala" : "no scale pulse";
+        values[24] = es ? "sin chispas al rebotar" : "no sparks on bumps";
+        values[25] = es ? "sin animación al aparecer" : "no spawn animation";
+        values[26] = es ? "sin animación al ganar" : "no win animation";
+        values[27] = es ? "menos dibujo en la onda" : "less wave drawing";
+        values[28] = es ? "menos estelas al soltar" : "fewer streaks on release";
+        values[29] = es ? "menos animación de araña" : "less spider animation";
         values[17] = es ? "menos efectos al dibujar" : "fewer effects to draw";
         values[18] = es ? "sin pulsos en orbes" : "no pulses on orbs";
         values[19] = es ? "menos dibujo de la araña" : "less spider drawing";
@@ -15079,10 +15104,7 @@ finally {
         }
 
         if (target == HitTarget::FloatLook) {
-            Loader::get()->queueInMainThread([] {
-                toggleAfterdavPanel();
-                openSettingsPopup(Mod::get());
-            });
+            buildPrefsLayer(1);
             return;
         }
 
@@ -16845,8 +16867,6 @@ finally {
         return playerObject && playerObject->m_touchingRings && playerObject->m_touchingRings->count() > 0;
     }
 
-    // 4.5.5: true when every orb the icon touches is the one the buffer already pressed on. A second click there
-    // used to be buffered again and fired a second press (double click) on the orb that was already used.
     bool touchesOnlyUsedRing(PlayerObject* playerObject) {
         if (!state.lastPressedRing || state.lastPressedRingTicks <= 0 || !isTouchingOrb(playerObject)) {
             return false;
@@ -16900,8 +16920,6 @@ finally {
             pressNow = false;
         }
         else if (touching && ensureGhosts(gameLayer)) {
-            // 4.4.5: the help scales with the buffer value. Low value = short, cheap search. At 380 it checks
-            // about 6x more delays, looks further ahead and gets a much bigger time budget on every tick.
             double const strength = std::clamp(static_cast<double>(state.orbBufferTicks) / static_cast<double>(ORB_BUFFER_MAX), 0.0, 1.0);
             int const horizonTicks = st(180 + static_cast<int>(std::lround(90.0 * strength)));
             int const releaseAfterTicks = holdEstimate();
@@ -16909,8 +16927,6 @@ finally {
             SimEnd simulationEnd;
             g_advantageTicks = std::clamp(state.orbBufferTicks, 0, CUSTOM_TICKS_MAX);
             clickBudget();
-            // 4.5.5: the extra budget is smaller (was up to 4x) and a dash orb gets no extra at all. The search runs on
-            // every tick the icon touches the orb, so a big budget there was a frame drop that made dash orbs lag.
             bool touchingDash = false;
             for (auto* touchPlayer : { player1, player2 }) {
                 if (touchPlayer && touchPlayer->m_touchingRings) {
@@ -16926,16 +16942,12 @@ finally {
             state.orbClickEnabled = false;
             g_simulationTimedOut = false;
             searchStartTime = std::chrono::steady_clock::now();
-            // 4.4.5: look for the first delay (now, +1t, +2t...) where the click uses the orb AND survives.
-            // If pressing now survives, press. If a later tick survives, keep waiting. If none does, press on
-            // the tick that gets furthest (or now when waiting makes no difference).
             int bestDelay = 0;
             int bestResult = -1;
             int surviveDelay = -1;
             bool verifiedWait = false;
             bool searchTimedOut = false;
             if (g_orbWaitDelay > 0) {
-                // One tick ago the best delay was g_orbWaitDelay, so now it must be one less. Check only that.
                 int const target = g_orbWaitDelay - 1;
                 int const result = simulate(gameLayer, player1, player2, isDual, target, true, horizonTicks, releaseAfterTicks, horizonTicks, &simulationEnd);
                 if (!g_simulationTimedOut && state.pressOrbRingObject && (g_orbWaitSurvive ? result >= horizonTicks : result == g_orbWaitResult)) {
@@ -17007,13 +17019,9 @@ finally {
                 break;
             }
         }
-        // 4.4.8: the prediction above assumed the click is held for holdEstimate() ticks, but when you had already
-        // let go the release used to be sent only 2 ticks later. The orb animation played but the click was cut
-        // too short for the orb to do its effect. The release now comes after the same hold the prediction used.
         int const releaseDelayTicks = std::max(2, holdEstimate());
         resetPending();
         if (state.hasAppliedInput) {
-            // The orb only reacts to a fresh press, so release first if the button was still down.
             sendButton(gameLayer, false);
         }
         sendButton(gameLayer, true);
@@ -17620,10 +17628,6 @@ finally {
         state.queuedInputs.push_back({ tickCount, isDown });
     }
 
-    // 4.5.0: a click that arrives while an earlier click is still waiting in the queue used to just copy that
-    // click's delay and never got a prediction of its own (the second click of a fast double tap had no help).
-    // The ghost now replays the waiting inputs and looks for the best delay for the new press. Returns the delay
-    // in prediction ticks, or -1 to keep the old behaviour.
     int searchQueuedPress(PlayLayer* gameLayer, PlayerObject* player1, PlayerObject* player2, bool isDual, int earlyTicks, int maxDelayTicks) {
         int const afterTicks = state.queuedInputs.back().ticksRemaining;
         int const lowest = afterTicks + earlyTicks;
@@ -17726,9 +17730,6 @@ finally {
         auto* player2 = isDual ? playLayer->m_player2 : nullptr;
 
         float midTickFraction = 0.f;
-        // 4.5.0: a speed portal changes how far one tick moves. tickDeltaX was measured at the old speed, so it is
-        // rescaled to the speed this tick started with. Without it the click fraction was off by up to half a tick
-        // right after a speed change, which is exactly where a frame perfect jump needs it.
         float tickTravelX = state.tickDeltaX;
         if (state.tickDeltaSpeed > 0.01f && state.tickStartSpeed > 0.01f) {
             tickTravelX *= std::clamp(state.tickStartSpeed / state.tickDeltaSpeed, 0.25f, 4.f);
@@ -17771,8 +17772,6 @@ finally {
         }
 
         if (isOrbUnderClick && touchesOnlyUsedRings(player1, player2)) {
-            // 4.5.5: anti double click. The orb under the icon was already pressed by the buffer, so this click
-            // is not held for it again. It goes on like a normal click (and can still look for the next orb).
             isOrbUnderClick = false;
         }
 
@@ -17833,8 +17832,6 @@ finally {
         bool hasUfo = player1->m_isBird || (player2 && player2->m_isBird);
         bool hasBall = player1->m_isBall || (player2 && player2->m_isBall);
         bool hasSwing = player1->m_isSwing || (player2 && player2->m_isSwing);
-        // 4.4.9: in the wave every press and every release counts as an input, so two normal quick taps in an open
-        // wave already reached the streak and switched the assist off. The wave now needs a much longer streak.
         int const spamStreakNeeded = (hasWave && !hasShip) ? SPAM_STREAK_COUNT * 3 : SPAM_STREAK_COUNT;
         if ((hasWave || hasShip || (hasUfo && state.ufoSmartEnabled) || (hasBall && state.ballSmartEnabled) || (hasSwing && state.swingSmartEnabled)) &&
             state.rapidInputTicks >= spamStreakNeeded) {
@@ -18190,6 +18187,12 @@ finally {
             sendButton(gameLayer, state.hasRealInput, true);
         }
         applyStage();
+        if (didChange) {
+            int const stageOrb = stageOrbTicks(state.stageIndex);
+            if (stageOrb >= 0 && stageOrb != state.orbBufferTicks) {
+                setOrbBufferTicks(stageOrb);
+            }
+        }
         rearmAssist();
         refreshAfterdavOverlay();
         if (didChange) {
@@ -19473,45 +19476,49 @@ class $modify(BufPlayerObject, PlayerObject) {
         return state.isSimulating && isGhost(this);
     }
 
-    bool fxOff(simple::Opt option) {
-        return ghostEffect() || (!state.isSimulating && simple::active(option));
+    bool boostFx(int index) {
+        return !state.isSimulating && afterdav::boost::inLevel(index);
+    }
+
+    bool fxOff(simple::Opt option, int boostIndex = -1) {
+        return ghostEffect() || (!state.isSimulating && (simple::active(option) || (boostIndex >= 0 && afterdav::boost::inLevel(boostIndex))));
     }
 
     void spawnCircle() {
-        if (!fxOff(simple::Opt::Rings)) PlayerObject::spawnCircle();
+        if (!fxOff(simple::Opt::Rings, 14)) PlayerObject::spawnCircle();
     }
 
     void spawnDualCircle() {
-        if (!fxOff(simple::Opt::Rings)) PlayerObject::spawnDualCircle();
+        if (!fxOff(simple::Opt::Rings, 14)) PlayerObject::spawnDualCircle();
     }
 
     void spawnPortalCircle(ccColor3B portalColor, float initialRadius) {
-        if (!fxOff(simple::Opt::Rings)) PlayerObject::spawnPortalCircle(portalColor, initialRadius);
+        if (!fxOff(simple::Opt::Rings, 14)) PlayerObject::spawnPortalCircle(portalColor, initialRadius);
     }
 
     void spawnScaleCircle() {
-        if (!fxOff(simple::Opt::Rings)) PlayerObject::spawnScaleCircle();
+        if (!fxOff(simple::Opt::Rings, 15)) PlayerObject::spawnScaleCircle();
     }
 
     void playBumpEffect(int gameObjectType, GameObject* gameObject) {
-        if (!fxOff(simple::Opt::Impacts)) PlayerObject::playBumpEffect(gameObjectType, gameObject);
+        if (!fxOff(simple::Opt::Impacts, 16)) PlayerObject::playBumpEffect(gameObjectType, gameObject);
     }
 
 #ifndef GEODE_IS_IOS
     void playSpawnEffect() {
-        if (!fxOff(simple::Opt::Spawn)) PlayerObject::playSpawnEffect();
+        if (!fxOff(simple::Opt::Spawn, 17)) PlayerObject::playSpawnEffect();
     }
 
     void createFadeOutDartStreak() {
-        if (!fxOff(simple::Opt::WaveTrail)) PlayerObject::createFadeOutDartStreak();
+        if (!fxOff(simple::Opt::WaveTrail, 19)) PlayerObject::createFadeOutDartStreak();
     }
 
     void fadeOutStreak2(float fadeDuration) {
-        if (!fxOff(simple::Opt::FadeTrail)) PlayerObject::fadeOutStreak2(fadeDuration);
+        if (!fxOff(simple::Opt::FadeTrail, 20)) PlayerObject::fadeOutStreak2(fadeDuration);
     }
 
     void playDynamicSpiderRun() {
-        if (!ghostEffect()) PlayerObject::playDynamicSpiderRun();
+        if (!ghostEffect() && !boostFx(21)) PlayerObject::playDynamicSpiderRun();
     }
 
     void animatePlatformerJump(float jumpScale) {
@@ -19565,7 +19572,7 @@ class $modify(BufPlayerObject, PlayerObject) {
 
 #ifndef GEODE_IS_IOS
     void playCompleteEffect(bool suppressEffects, bool isInstant) {
-        if (!ghostEffect()) PlayerObject::playCompleteEffect(suppressEffects, isInstant);
+        if (!ghostEffect() && !boostFx(18)) PlayerObject::playCompleteEffect(suppressEffects, isInstant);
     }
 #endif
 

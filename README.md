@@ -1,3 +1,17 @@
+# DAV MOD 5.5.1
+
+5.5.1: new versions window with animations, smaller project and extra build optimizations. help timing is the same as 5.5.0.
+
+5.5.0: more fps, new settings and a direct interface. input buffer, path assist and spam assist were not touched, so their timing, delays and help are exactly the same as 5.4.5.
+
+- fps: 8 new boost modules in the fps tab, each one hides a real player effect: player circles, scale circle, bump effect, spawn effect, complete effect, dart streak, fade streak and spider run. they only work inside levels and are off by default.
+- fps: the extra list now has 30 modules.
+- new settings: auto lite start delay, auto lite recovery delay and slow frame threshold. the defaults (40 frames, 600 frames and 115%) are the same values 5.4.5 used.
+- menu: the intro popup and the button look button open the AfterDav interface directly instead of the Geode settings window. all geode settings is still in the preferences list.
+- stages: choosing a stage now also sets the orb buffer ticks (tight 2, quick 4, steady 8, flow 16, deep 24, wide 32, max 40, ultra 80). custom stages use their own ticks up to 120. raw leaves the orb buffer as it is. the value only changes when you switch stage, so you can still adjust it by hand afterwards.
+- speed: the fps tab no longer builds a long text every refresh to know if it changed.
+- code: all comments were removed from the source.
+
 # DAV MOD 5.4.5
 
 5.4.5: bug reports now go to DavStudio on discord. includes the 5.4.4 changes: input buffer engine from 4.6.2 with the 380 tick limit, and credits with only Dav and Ale.
