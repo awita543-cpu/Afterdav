@@ -1,4 +1,6 @@
-# DAV MOD 5.5.1
+# DAV MOD 5.5.2
+
+5.5.2: the orb buffer value is locked on built in stages. use a custom stage to change it.
 
 5.5.1: new versions window with animations, smaller project and extra build optimizations. help timing is the same as 5.5.0.
 

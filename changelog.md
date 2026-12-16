@@ -1,9 +1,15 @@
+# 5.5.2
+
+- Fix: The orb buffer value can no longer be changed while a built in stage is selected. It now uses the value of the stage and looks the same as the other locked values.
+- Change: To set your own orb buffer value, use a custom stage. Turning the orb buffer on or off still works in every stage.
+- Build: Version is 5.5.2.
+
 # 5.5.1
 
 - Change: The Versions window was redesigned: a timeline list, a highlighted installed version and a softer download button on it.
 - New: The Versions window now has open and close animations, rows that slide in on each page and an animated loading indicator. Potato mode turns them off.
 - Performance: Extra compiler and linker optimizations for every module. Input buffer, orb buffer, path assist and spam assist code, timing and help were not changed.
-- Size: Sounds and images were compressed again without any loss, so the project is lighter.
+- Size: Images were compressed again without any loss, so the project is lighter.
 - Build: Version is 5.5.1.
 
 # 5.4.5
