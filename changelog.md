@@ -1,3 +1,8 @@
+# 5.4.5
+
+- Change: Support contact is now DavStudio on Discord.
+- Build: Version is 5.4.5.
+
 # 5.4.4
 
 - Change: The input buffer engine is now exactly the one from 4.6.2: search, click interception, queue and delivery. The previous engine was removed completely, to fix the bug when spamming with the buffer on.

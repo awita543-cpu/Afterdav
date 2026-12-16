@@ -1,6 +1,6 @@
 # support
 
-davmod is a personal cheat mod. if something breaks report it to @prsevend on discord with:
+davmod is a personal cheat mod. if something breaks report it to DavStudio on discord with:
 
 - your geode version
 - your geometry dash version

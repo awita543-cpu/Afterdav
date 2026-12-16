@@ -1,6 +1,6 @@
-# DAV MOD 5.4.4
+# DAV MOD 5.4.5
 
-5.4.4: the input buffer is back to the exact engine of 4.6.2 with the 380 tick limit, to fix the bug when spamming with the buffer on.
+5.4.5: bug reports now go to DavStudio on discord. includes the 5.4.4 changes: input buffer engine from 4.6.2 with the 380 tick limit, and credits with only Dav and Ale.
 
 5.4.2: when no wave tick is fully safe, the buffer presses on the best tick instead of the last one.
 
