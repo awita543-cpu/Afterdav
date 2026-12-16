@@ -14,6 +14,7 @@
 #include "turbo/extra.hpp"
 #include "turbo/phone.hpp"
 #include "turbo/unlock.hpp"
+#include "configs/configs.hpp"
 #include "hud/stats.hpp"
 #include "turbo/boost.hpp"
 #include "versions/versions.hpp"
@@ -5114,12 +5115,16 @@ finally {
         return CCRect(CONTENT_RIGHT - 22.f - 104.f, STAGE_META_Y - 15.f, 104.f, 30.f);
     }
 
-    CCRect customRemoveRect() {
+    CCRect configsRect() {
         return CCRect(CONTENT_RIGHT - 22.f - 104.f - 8.f - 88.f, STAGE_META_Y - 15.f, 88.f, 30.f);
     }
 
+    CCRect customRemoveRect() {
+        return CCRect(CONTENT_RIGHT - 22.f - 104.f - 8.f - 88.f - 8.f - 88.f, STAGE_META_Y - 15.f, 88.f, 30.f);
+    }
+
     CCRect stageKeyRect() {
-        return CCRect(CONTENT_RIGHT - 22.f - 104.f - 8.f - 88.f - 8.f - 110.f, STAGE_META_Y - 15.f, 110.f, 30.f);
+        return CCRect(CONTENT_RIGHT - 22.f - 104.f - 8.f - 88.f - 8.f - 88.f - 8.f - 110.f, STAGE_META_Y - 15.f, 110.f, 30.f);
     }
 
     float tickRowY(int row) {
@@ -6490,6 +6495,7 @@ finally {
             ModeIcon,
             ModeIconAdd,
             StageAdd,
+            Configs,
             CustomRemove,
             StageKey,
             TickAdjust,
@@ -6740,6 +6746,7 @@ finally {
         bool m_sliderStartedOver = false;
         int m_sliderRow = -1;
         CCLabelBMFont* m_customAddLabel = nullptr;
+        CCLabelBMFont* m_configsLabel = nullptr;
         CCLabelBMFont* m_customRemoveLabel = nullptr;
         CCLabelBMFont* m_settingsHeaderLabel = nullptr;
         CCLabelBMFont* m_pageTitleLabel = nullptr;
@@ -8589,6 +8596,7 @@ finally {
         m_editingRow = -1;
         m_draggingSlider = false;
         m_customAddLabel = nullptr;
+        m_configsLabel = nullptr;
         m_customRemoveLabel = nullptr;
         for (int index = 0; index < TAB_COUNT; ++index) { m_tabLabels[index] = nullptr; }
         for (int index = 0; index < CHIP_COUNT; ++index) { m_chipLabels[index] = nullptr; }
@@ -8862,6 +8870,13 @@ finally {
             addLabel->setPosition(CCPoint(addRect.getMidX(), addRect.getMidY()));
             m_deck->addChild(addLabel, 3);
             m_customAddLabel = addLabel;
+        }
+        if (auto* configsLabel = makeLabel("configs", false, 0.62f, accentColor())) {
+            auto configRect = configsRect();
+            fitLabelToWidth(configsLabel, configRect.size.width - 12.f);
+            configsLabel->setPosition(CCPoint(configRect.getMidX(), configRect.getMidY()));
+            m_deck->addChild(configsLabel, 3);
+            m_configsLabel = configsLabel;
         }
         if (auto* removeLabel = makeLabel("remove", false, 0.62f, warningColor())) {
             auto removeRect = customRemoveRect();
@@ -11209,6 +11224,7 @@ finally {
         if (m_orbNameLabel) { m_orbNameLabel->setVisible(showStage); }
         if (m_orbSwitchLabel) { m_orbSwitchLabel->setVisible(showStage); }
         if (m_customAddLabel) { m_customAddLabel->setVisible(showStage); }
+        if (m_configsLabel) { m_configsLabel->setVisible(showStage); }
         if (m_customRemoveLabel) { m_customRemoveLabel->setVisible(showStage && customStageFor(state.stageIndex)); }
         if (m_stageBackButton) { m_stageBackButton->setVisible(false); }
         if (m_stageForwardButton) { m_stageForwardButton->setVisible(false); }
@@ -12612,6 +12628,17 @@ finally {
             if (m_customAddLabel) {
                 m_customAddLabel->setOpacity(canAddCustom ? 255 : 90);
                 m_customAddLabel->setVisible(showStageTab);
+            }
+            drawCurvedRect(
+                m_stageTrack,
+                configsRect(),
+                6.f,
+                color4(accentColor(), 30),
+                color4(accentColor(), 95),
+                1.f
+            );
+            if (m_configsLabel) {
+                m_configsLabel->setVisible(showStageTab);
             }
             if (isCustomSelected) {
                 drawCurvedRect(
@@ -14652,6 +14679,9 @@ finally {
             if (!isMobileHost() && stageKeyRect().containsPoint(point)) {
                 return HitTarget::StageKey;
             }
+            if (configsRect().containsPoint(point)) {
+                return HitTarget::Configs;
+            }
             if (customAddRect().containsPoint(point)) {
                 return HitTarget::StageAdd;
             }
@@ -15200,6 +15230,32 @@ finally {
         }
 
         switch (target) {
+            case HitTarget::Configs:
+                afterdav::configs::open(
+                    Mod::get()->getSettingValue<std::string>("ui-language") == "es",
+                    accentColor(),
+                    [] {
+                        afterdav::configs::Core core;
+                        core.stage = state.stageIndex;
+                        core.orbOn = state.orbBufferEnabled;
+                        core.orbTicks = state.orbBufferTicks;
+                        for (int mode = 0; mode < MODE_TICK_COUNT; ++mode) {
+                            core.modeTicks[mode] = modeTicksAt(mode);
+                        }
+                        return core;
+                    },
+                    [](afterdav::configs::Core const& core) {
+                        for (int mode = 0; mode < MODE_TICK_COUNT; ++mode) {
+                            setModeTicksAt(mode, core.modeTicks[mode]);
+                        }
+                        setStageIndex(core.stage);
+                        setOrbBufferEnabled(core.orbOn);
+                        if (!orbBufferLocked()) {
+                            setOrbBufferTicks(core.orbTicks);
+                        }
+                    }
+                );
+                break;
             case HitTarget::StageAdd: {
                 loadCustomStages();
                 if (static_cast<int>(g_customStages.size()) < CUSTOM_STAGE_LIMIT) {

@@ -1,3 +1,11 @@
+# 5.5.3
+
+- New: Configs button in the stage tab, next to Custom.
+- New: Five included configs: Extreme, Strong, Balanced, Soft and Minimal. Each one sets the stage, orb buffer, ticks per mode, spam assist, path assist, FPS options and related settings.
+- New: Save up to 10 configs of your own with your current settings, and delete them when you want.
+- New: The Configs window uses the glass style with open, close and page animations. Potato mode turns them off.
+- Build: Version is 5.5.3.
+
 # 5.5.2
 
 - Fix: The orb buffer value can no longer be changed while a built in stage is selected. It now uses the value of the stage and looks the same as the other locked values.

@@ -1,4 +1,6 @@
-# DAV MOD 5.5.2
+# DAV MOD 5.5.3
+
+5.5.3: new configs button with five included configs and your own saved ones.
 
 5.5.2: the orb buffer value is locked on built in stages. use a custom stage to change it.
 
