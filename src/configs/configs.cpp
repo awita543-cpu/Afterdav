@@ -146,7 +146,8 @@ namespace {
             values["@mode" + std::to_string(mode)] = std::to_string(info.modeTicks);
         }
         for (int boost = 0; boost < BOOSTS; ++boost) {
-            values["@boost" + std::to_string(boost)] = index < 2 ? "1" : "0";
+            bool const keep = boost == 2 || boost == 4 || boost == 5 || boost == 12;
+            values["@boost" + std::to_string(boost)] = (index < 2 && !keep) ? "1" : "0";
         }
         return values;
     }

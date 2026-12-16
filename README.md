@@ -1,4 +1,6 @@
-# DAV MOD 5.5.3
+# DAV MOD 5.5.4
+
+5.5.4: configs keep background, ground and wave trail, extreme uses 380 ticks, glass fixes, new credit.
 
 5.5.3: new configs button with five included configs and your own saved ones.
 
@@ -318,6 +320,7 @@ copy the resulting .geode file into geometry dash's geode/mods folder and restar
 
 Dav - modified version
 Ale - bug reporter
+Myzix_ig - helper, gives good ideas
 
 ## warnings
 

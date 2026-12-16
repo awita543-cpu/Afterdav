@@ -3906,7 +3906,7 @@ finally {
     constexpr float SETTINGS_DIVIDER_BOTTOM = 80.f;
 
     constexpr float CREDITS_CARD_WIDTH = 452.f;
-    constexpr float CREDITS_CARD_HEIGHT = 232.f;
+    constexpr float CREDITS_CARD_HEIGHT = 262.f;
     constexpr float SOUND_CARD_WIDTH = 452.f;
     constexpr float SOUND_CARD_HEIGHT = 500.f;
     constexpr float SOUND_VOLUME_STEP = 0.05f;
@@ -4167,6 +4167,7 @@ finally {
             {"AfterDav - who put it together", "AfterDav - quiénes lo hicieron"},
             {"original creator - built the mod", "creador original - hizo el mod"},
             {"modified version - changed limits and more", "versión modificada - límites y más"},
+            {"Helper - gives good ideas", "Ayudante - da buenas ideas"},
             {"baller.w21 - mobile support and a ton of stuff", "baller.w21 - soporte móvil y muchísimo más"},
             {"nyxx6_1 - a ton of ideas", "nyxx6_1 - un montón de ideas"},
             {"the liquid glass style - port of the community fork", "el estilo liquid glass - port del fork de la comunidad"},
@@ -10072,16 +10073,17 @@ finally {
             char const* name;
             char const* role;
         };
-        CreditRow const rows[2] = {
+        CreditRow const rows[3] = {
             { "da", "Dav", "modified version - changed limits and more" },
             { "al", "Ale", "Bug Reporter" },
+            { "my", "Myzix_ig", "Helper - gives good ideas" },
         };
         float const rowX = 20.f;
         float const rowW = width - 40.f;
-        float const rowH = 46.f;
+        float const rowH = 40.f;
         float const rowGap = 6.f;
         float const rowTop = height - 92.f - 16.f;
-        for (int index = 0; index < 2; ++index) {
+        for (int index = 0; index < 3; ++index) {
             float const y = rowTop - rowH - static_cast<float>(index) * (rowH + rowGap);
             CCRect const rect(rowX, y, rowW, rowH);
             auto* rowBack = makeDrawNode();

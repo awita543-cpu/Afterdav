@@ -189,6 +189,7 @@ copy the resulting .geode file into geometry dash's geode/mods folder and restar
 
 Dav - modified version
 Ale - bug reporter
+Myzix_ig - helper, gives good ideas
 
 ## warnings
 

@@ -1,3 +1,11 @@
+# 5.5.4
+
+- Change: Extreme and Strong configs no longer hide the background, ground, middleground or wave trail.
+- Fix: Configs window buttons no longer show a stray white spike.
+- Change: Extreme uses 380 ticks.
+- Credits: Added Myzix_ig - Helper, gives good ideas.
+- Build: Version is 5.5.4.
+
 # 5.5.3
 
 - New: Configs button in the stage tab, next to Custom.
