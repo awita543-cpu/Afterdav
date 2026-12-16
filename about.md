@@ -187,13 +187,8 @@ copy the resulting .geode file into geometry dash's geode/mods folder and restar
 
 ## credits
 
-sevend (@pr7d) - original creator
 Dav - modified version
-dynamic mod
-whitechocolate
-click before frames
-
-lucide.dev for icon
+Ale - bug reporter
 
 ## warnings
 

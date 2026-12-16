@@ -1,6 +1,6 @@
-# DAV MOD 5.4.3
+# DAV MOD 5.4.4
 
-5.4.3: less lag on slow PCs while the buffer waits, and wave taps are no longer lost when you tap again.
+5.4.4: the input buffer is back to the exact engine of 4.6.2 with the 380 tick limit, to fix the bug when spamming with the buffer on.
 
 5.4.2: when no wave tick is fully safe, the buffer presses on the best tick instead of the last one.
 
@@ -298,13 +298,8 @@ copy the resulting .geode file into geometry dash's geode/mods folder and restar
 
 ## credits
 
-sevend (@pr7d) - original creator
 Dav - modified version
-dynamic mod
-whitechocolate
-click before frames
-
-lucide.dev for icon
+Ale - bug reporter
 
 ## warnings
 

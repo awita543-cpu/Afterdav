@@ -1,3 +1,13 @@
+# 5.4.4
+
+- Change: The input buffer engine is now exactly the one from 4.6.2: search, click interception, queue and delivery. The previous engine was removed completely, to fix the bug when spamming with the buffer on.
+- Change: The delay limit is back to 380 ticks (it was 480). The orb buffer limit is 380 again.
+- Removed: Deferred save and its settings, the wave spam window and the own prediction for queued wave taps.
+- Removed: The stage look ahead, ship delay and work per click settings. They use the 4.6.2 values again.
+- Change: Spam assist sends its clicks directly again, like in 4.6.2.
+- Change: Credits now only show Dav and Ale.
+- Build: Version is 5.4.4.
+
 # 5.4.3
 
 - Performance: When the game is already running slow, the prediction time limit goes down on its own, for every mode. Before it kept asking for up to 12 ms per frame while waiting in wave, which made a slow PC lag even more.

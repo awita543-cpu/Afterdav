@@ -3894,7 +3894,7 @@ finally {
     constexpr float SETTINGS_DIVIDER_BOTTOM = 80.f;
 
     constexpr float CREDITS_CARD_WIDTH = 452.f;
-    constexpr float CREDITS_CARD_HEIGHT = 442.f;
+    constexpr float CREDITS_CARD_HEIGHT = 232.f;
     constexpr float SOUND_CARD_WIDTH = 452.f;
     constexpr float SOUND_CARD_HEIGHT = 500.f;
     constexpr float SOUND_VOLUME_STEP = 0.05f;
@@ -10048,27 +10048,23 @@ finally {
             char const* name;
             char const* role;
         };
-        CreditRow const rows[6] = {
-            { "pr", "prsevend", "original creator - built the mod" },
+        CreditRow const rows[2] = {
             { "da", "Dav", "modified version - changed limits and more" },
-            { "br", "bare", "the liquid glass style - port of the community fork" },
-            { "sa", "Sir Abraham Creakstopher the second", "baller.w21 - mobile support and a ton of stuff" },
-            { "lg", "Legion", "nyxx6_1 - a ton of ideas" },
             { "al", "Ale", "Bug Reporter" },
         };
         float const rowX = 20.f;
         float const rowW = width - 40.f;
         float const rowH = 46.f;
         float const rowGap = 6.f;
-        float const rowBottom = 24.f;
-        for (int index = 0; index < 6; ++index) {
-            float const y = rowBottom + static_cast<float>(5 - index) * (rowH + rowGap);
+        float const rowTop = height - 92.f - 16.f;
+        for (int index = 0; index < 2; ++index) {
+            float const y = rowTop - rowH - static_cast<float>(index) * (rowH + rowGap);
             CCRect const rect(rowX, y, rowW, rowH);
             auto* rowBack = makeDrawNode();
             if (!rowBack) {
                 continue;
             }
-            bool const mine = index == 1;
+            bool const mine = index == 0;
             ccColor3B const davRed = color3(255, 52, 60);
             ccColor3B const davRedSoft = color3(255, 150, 152);
             ccColor3B const rowTint = mine ? davRed : softTextColor();
