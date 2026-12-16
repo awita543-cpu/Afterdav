@@ -38,11 +38,11 @@ namespace {
     };
 
     constexpr Preset PRESET_LIST[PRESETS] = {
-        { "Extreme", "Extrema", "maximum help", "ayuda al máximo", 7, true, 80, 0 },
+        { "Extreme", "Extrema", "maximum help", "ayuda al maximo", 7, true, 380, 380 },
         { "Strong", "Fuerte", "a lot of help", "mucha ayuda", 5, true, 32, 0 },
         { "Balanced", "Equilibrada", "normal help", "ayuda normal", 3, true, 16, 0 },
         { "Soft", "Suave", "little help", "poca ayuda", 1, true, 4, 0 },
-        { "Minimal", "Mínima", "1 tick, almost none", "1 tick, casi nada", 0, false, 2, 1 },
+        { "Minimal", "Minima", "1 tick, almost none", "1 tick, casi nada", 0, false, 2, 1 },
     };
 
     ccColor4F rgba(ccColor3B color, int alpha) {
@@ -67,7 +67,12 @@ namespace {
                 points[count++] = CCPoint(centers[corner].x + std::cos(angle) * radius, centers[corner].y + std::sin(angle) * radius);
             }
         }
-        node->drawPolygon(points, count, fill, 0.8f, border);
+        node->drawPolygon(points, count, fill, 0.f, ccc4f(0.f, 0.f, 0.f, 0.f));
+        if (border.a > 0.f) {
+            for (int i = 0; i < count; ++i) {
+                node->drawSegment(points[i], points[(i + 1) % count], 0.5f, border);
+            }
+        }
         return node;
     }
 
@@ -281,9 +286,9 @@ namespace {
 
             m_mainLayer = CCLayer::create();
             this->addChild(m_mainLayer);
-            m_mainLayer->addChild(panel(CCRect(left - 6.f, bottom - 6.f, PANEL_W + 12.f, PANEL_H + 12.f), 25.f, rgba(m_accent, 30), rgba(m_accent, 0)));
-            m_mainLayer->addChild(panel(CCRect(left, bottom, PANEL_W, PANEL_H), 20.f, rgba({ 12, 16, 28 }, 228), rgba(m_accent, 150)));
-            m_mainLayer->addChild(panel(CCRect(left + 3.f, center.y + 40.f, PANEL_W - 6.f, PANEL_H * 0.5f - 43.f), 17.f, rgba({ 255, 255, 255 }, 12), rgba({ 255, 255, 255 }, 0)));
+            m_mainLayer->addChild(panel(CCRect(left - 6.f, bottom - 6.f, PANEL_W + 12.f, PANEL_H + 12.f), 25.f, rgba(m_accent, 26), rgba(m_accent, 0)));
+            m_mainLayer->addChild(panel(CCRect(left, bottom, PANEL_W, PANEL_H), 20.f, rgba({ 14, 20, 36 }, 175), rgba({ 255, 255, 255 }, 120)));
+            m_mainLayer->addChild(panel(CCRect(left + 4.f, center.y + 70.f, PANEL_W - 8.f, PANEL_H * 0.5f - 74.f), 16.f, rgba({ 255, 255, 255 }, 20), rgba({ 255, 255, 255 }, 0)));
 
             auto title = label("Configs", 22.f, 160.f, { 244, 245, 250 });
             title->setAnchorPoint({ 0.f, 0.5f });
@@ -306,7 +311,7 @@ namespace {
             auto close = button("X", 28.f, m_accent, 40, menu_selector(ConfigsLayer::onClose));
             close->setPosition({ left + PANEL_W - 28.f, center.y + 121.f });
             m_buttonMenu->addChild(close);
-            auto add = button(text("+ Save mine", "+ Guardar la mía"), 126.f, m_accent, 150, menu_selector(ConfigsLayer::onAdd));
+            auto add = button(text("+ Save mine", "+ Guardar la mia"), 126.f, m_accent, 150, menu_selector(ConfigsLayer::onAdd));
             add->setPosition({ left + PANEL_W - 113.f, center.y + 121.f });
             m_buttonMenu->addChild(add);
             m_previous = button("<", 40.f, m_accent, 40, menu_selector(ConfigsLayer::onPrevious));
@@ -366,8 +371,9 @@ namespace {
                 auto row = CCNode::create();
                 m_rows->addChild(row);
                 row->addChild(panel(CCRect(left, y - ROW_H * 0.5f, ROW_W, ROW_H), 12.f,
-                    selected ? rgba(m_accent, 70) : rgba({ 255, 255, 255 }, 16),
-                    selected ? rgba(m_accent, 220) : rgba({ 255, 255, 255 }, 44)));
+                    selected ? rgba(m_accent, 70) : rgba({ 255, 255, 255 }, 22),
+                    selected ? rgba(m_accent, 220) : rgba({ 255, 255, 255 }, 90)));
+                row->addChild(panel(CCRect(left + 3.f, y, ROW_W - 6.f, ROW_H * 0.5f - 3.f), 7.f, rgba({ 255, 255, 255 }, 18), rgba({ 255, 255, 255 }, 0)));
                 auto title = label(name, 13.f, 130.f, { 244, 245, 250 });
                 title->setAnchorPoint({ 0.f, 0.5f });
                 title->setPosition({ left + 14.f, y });
@@ -385,7 +391,7 @@ namespace {
                 slideIn(use, order, direction);
                 if (m_page > 0) {
                     bool const armed = m_armed == index;
-                    auto remove = button(armed ? text("Sure?", "¿Seguro?") : text("Delete", "Borrar"), 68.f, { 235, 90, 100 }, armed ? 180 : 40, menu_selector(ConfigsLayer::onRemove));
+                    auto remove = button(armed ? text("Sure?", "Seguro?") : text("Delete", "Borrar"), 68.f, { 235, 90, 100 }, armed ? 180 : 40, menu_selector(ConfigsLayer::onRemove));
                     remove->setTag(index);
                     remove->setPosition({ left + ROW_W - 124.f, y });
                     m_rowMenu->addChild(remove);
