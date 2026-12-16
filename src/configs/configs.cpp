@@ -175,7 +175,7 @@ namespace {
         return values;
     }
 
-    void apply(Values const& values, std::function<void(Core const&)> const& write) {
+    void applyValues(Values const& values, std::function<void(Core const&)> const& write) {
         auto* mod = Mod::get();
         for (auto const& entry : ENTRIES) {
             auto const found = values.find(entry.key);
@@ -403,7 +403,7 @@ namespace {
             if (index >= PRESETS && mine >= static_cast<int>(m_custom.size())) {
                 return;
             }
-            apply(index < PRESETS ? preset(index) : m_custom[mine], m_write);
+            applyValues(index < PRESETS ? preset(index) : m_custom[mine], m_write);
             Mod::get()->setSavedValue<std::string>("configs-active", std::to_string(index));
             m_armed = -1;
             show_page(0.f);
