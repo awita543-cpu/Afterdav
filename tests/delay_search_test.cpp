@@ -17,15 +17,15 @@ int main() {
         assert(dense[static_cast<std::size_t>(tick - 1)] == tick);
     }
 
-    auto const full = makeDelayLadder(480);
-    assert(full.back() == 480);
-    assert(full.size() == 480);
+    auto const full = makeDelayLadder(380);
+    assert(full.back() == 380);
+    assert(full.size() == 380);
     for (std::size_t index = 1; index < full.size(); ++index) {
         assert(full[index] - full[index - 1] == 1);
     }
 
-    auto const clamped = makeDelayLadder(9999);
-    assert(clamped.back() == 480);
+    auto const clamped = makeDelayLadder(999);
+    assert(clamped.back() == 380);
     assert(clamped == full);
 
     auto const odd = makeDelayLadder(101);

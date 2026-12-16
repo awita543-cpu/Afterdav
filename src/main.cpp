@@ -232,7 +232,7 @@ namespace {
     constexpr int CUSTOM_TICKS_SAFE = 120;
     constexpr int FLYER_SEARCH_SAFE_TICKS = 40;
     constexpr int SEARCH_SCALE_START_TICKS = 60;
-    constexpr int ORB_BUFFER_MAX = MAX_DELAY_TICKS;
+    constexpr int ORB_BUFFER_MAX = 380;
     int g_searchWindowTicks = 0;
     constexpr int ORB_BUFFER_DEFAULT = 16;
     constexpr int MODE_TICK_COUNT = 8;
@@ -260,32 +260,6 @@ namespace {
     int g_orbWaitResult = -1;
     int g_orbScanFrom = 0;
 
-    struct DeferredSearch {
-        bool active = false;
-        bool isDown = true;
-        bool wave = true;
-        int mode = 0;
-        int frontier = 0;
-        int elapsed = 0;
-        int deadline = 0;
-        int horizon = 0;
-        int target = 0;
-        int streak = 0;
-        int chosen = -1;
-        bool released = false;
-        bool spam = false;
-        int heldTicks = 0;
-        int skipped = 0;
-        bool reported = false;
-        int plan = -1;
-        bool planned = false;
-    };
-
-    DeferredSearch g_deferred;
-    void finishDeferred(PlayLayer* gameLayer, bool deliver);
-    int g_searchResumeDelay = 0;
-    unsigned g_deferredFrame = 0;
-    double g_deferredSpentMs = 0.0;
     unsigned g_orbSearchFrame = 0;
     double g_orbSearchFrameMs = 0.0;
     constexpr double BUDGET_REFERENCE_FRAME_MS = 1000.0 / 60.0;
@@ -316,7 +290,7 @@ namespace {
             std::vector<SearchAdvantage> built;
             built.reserve(CUSTOM_TICKS_MAX + 1);
             for (int ticks = 0; ticks <= CUSTOM_TICKS_MAX; ++ticks) {
-                double const t = std::min(1.0, static_cast<double>(ticks) / static_cast<double>(afterdav::REFERENCE_DELAY_TICKS));
+                double const t = static_cast<double>(ticks) / static_cast<double>(CUSTOM_TICKS_MAX);
                 SearchAdvantage entry;
                 double const curve = 1.0 + 11.0 * std::pow(t, 1.8);
                 double const needed = 1.1 * ladderWork(ticks) / LADDER_REFERENCE_WORK;
@@ -341,11 +315,11 @@ namespace {
         bool const es = Mod::get()->getSettingValue<std::string>("ui-language") == "es";
         std::string message = es ? fmt::format(
             "retrasos de mas de {0} ticks pueden dar lag o funcionar peor que {0}.\n"
-            "mas de 380 ticks (hasta 480 = 2000 ms) puede congelar el juego.",
+            "tu juego puede trabarse o la etapa puede portarse raro.",
             CUSTOM_TICKS_SAFE
         ) : fmt::format(
             "delays over {0} ticks may lag or work worse than {0}.\n"
-            "over 380 ticks (up to 480 = 2000 ms) can freeze the game.",
+            "your game might stutter or the stage might act weird.",
             CUSTOM_TICKS_SAFE
         );
         FLAlertLayer::create(es ? "advertencia" : "warning", message.c_str(), es ? "entendido" : "ok i understand")->show();
@@ -778,7 +752,7 @@ namespace {
             return state.ticksWaveMode;
         }
         if (mode == 1) {
-            return std::clamp(state.shipMaxDelayTicks, 0, 120);
+            return std::clamp(state.shipMaxDelayTicks, 0, 16);
         }
         return state.ticksAllModes;
     }
@@ -3182,7 +3156,6 @@ finally {
     }
 
     void resetPending() {
-        g_deferred.active = false;
         g_orbWaitDelay = -1;
         g_orbScanFrom = 0;
         state.queuedInputs.clear();
@@ -3198,8 +3171,8 @@ finally {
         state.budgetMilliseconds = 6.0;
         state.automaticBudget = false;
         state.practiceModeOnly = false;
-        state.groundHorizonTicks = static_cast<int>(std::clamp<int64_t>(Mod::get()->getSettingValue<int64_t>("stage-look-ground"), 48, 960));
-        state.waveHorizonTicks = static_cast<int>(std::clamp<int64_t>(Mod::get()->getSettingValue<int64_t>("stage-look-wave"), 20, 640));
+        state.groundHorizonTicks = 130;
+        state.waveHorizonTicks = 65;
         state.assumeOrbHits = true;
         state.orbClickEnabled = true;
         state.tryBothOrbCandidates = true;
@@ -3232,7 +3205,7 @@ finally {
         state.explainEnabled = false;
         state.lowLatencyMode = false;
         state.predictMovingObjects = false;
-        state.shipMaxDelayTicks = static_cast<int>(std::clamp<int64_t>(Mod::get()->getSettingValue<int64_t>("stage-ship-delay"), 0, 120));
+        state.shipMaxDelayTicks = 4;
         state.shipSpamGapTicks = 6;
         state.clickBetweenFramesSync = true;
         state.robotAutoReleaseEnabled = false;
@@ -3241,7 +3214,7 @@ finally {
         state.waveMarginEnabled = true;
         state.orbWindowTicks = 6;
         state.performanceMode = false;
-        state.userBudgetMilliseconds = static_cast<double>(static_cast<int>(std::clamp<int64_t>(Mod::get()->getSettingValue<int64_t>("stage-cpu-ms"), 2, 24)));
+        state.userBudgetMilliseconds = 6.0;
         state.wasAutoReleased = false;
         state.consoleEnabled = false;
         state.showPathEnabled = false;
@@ -3274,10 +3247,8 @@ finally {
         if (g_advantageTicks > SEARCH_SCALE_START_TICKS) {
             ceiling = std::min(ceiling, std::max(frameMilliseconds * advantage.frameCap, advantage.floorCapMs));
         }
-        double const stallReach = std::pow(std::clamp(static_cast<double>(g_advantageTicks - SEARCH_SCALE_START_TICKS) / static_cast<double>(afterdav::REFERENCE_DELAY_TICKS - SEARCH_SCALE_START_TICKS), 0.0, 1.0), 0.8);
+        double const stallReach = std::pow(std::clamp(static_cast<double>(g_advantageTicks - SEARCH_SCALE_START_TICKS) / static_cast<double>(CUSTOM_TICKS_MAX - SEARCH_SCALE_START_TICKS), 0.0, 1.0), 0.8);
         ceiling = std::min(ceiling, std::clamp(frameMilliseconds * (0.5 + 2.0 * stallReach), 3.0, 45.0));
-        ceiling *= std::max(1.0, state.userBudgetMilliseconds / 6.0);
-        ceiling = std::max(ceiling * frameLagScale(), 2.5);
         if (potatoMode()) {
             ceiling = std::min(ceiling, POTATO_CEILING_MS);
         }
@@ -3302,7 +3273,7 @@ finally {
             double guardScale = frameGuard.scale;
             int const window = advantageDisplayTicks();
             if (window > SEARCH_SCALE_START_TICKS) {
-                double const reach = std::clamp(static_cast<double>(window - SEARCH_SCALE_START_TICKS) / static_cast<double>(afterdav::REFERENCE_DELAY_TICKS - SEARCH_SCALE_START_TICKS), 0.0, 1.0);
+                double const reach = std::clamp(static_cast<double>(window - SEARCH_SCALE_START_TICKS) / static_cast<double>(CUSTOM_TICKS_MAX - SEARCH_SCALE_START_TICKS), 0.0, 1.0);
                 guardScale = std::max(guardScale, 0.45 + 0.5 * reach);
             }
             budgetMilliseconds = std::max(budgetMilliseconds * guardScale, GUARD_MIN_BUDGET_MS);
@@ -3526,26 +3497,6 @@ finally {
         g_spamSending = false;
     }
 
-    // 5.3.4: the clicks of spam assist go through the same buffer as real clicks, so the early click fix keeps
-    // working while spamming. The pulse keeps its own intended state (g_spamDown), the buffer delivers it later.
-    void spamEmit(GJBaseGameLayer* layer, bool down) {
-        auto* playLayer = PlayLayer::get();
-        if (!state.isEnabled || !playLayer || static_cast<GJBaseGameLayer*>(playLayer) != layer || playLayer->m_isPlatformer
-            || state.isSimulating || !layer->m_player1) {
-            spamSend(layer, down);
-            return;
-        }
-        g_spamDown = down;
-        g_spamClicks += down ? 1 : 0;
-        state.hasRealInput = down;
-        recordRealInput(down, layer->m_player1);
-        bool const held = intercept(layer, down, g_spamUserFirst);
-        sweepGhostLayer();
-        if (!held) {
-            spamSend(layer, down);
-        }
-    }
-
     void spamStop(GJBaseGameLayer* layer, char const* why) {
         if (!g_spamActive) {
             return;
@@ -3553,12 +3504,9 @@ finally {
         g_spamActive = false;
         g_spamStopped = spamNow();
         appendTerminalLog(fmt::format("spam assist: handed back{} after {:.1f}s, {} clicks", why, spamNow() - g_spamSince, g_spamClicks));
-        resetPending();
-        if (state.hasAppliedInput != g_spamUserHeld) {
+        if (g_spamDown != g_spamUserHeld) {
             spamSend(layer, g_spamUserHeld);
         }
-        g_spamDown = g_spamUserHeld;
-        state.hasRealInput = g_spamUserHeld;
         state.hasAppliedInput = g_spamUserHeld;
     }
 
@@ -3645,7 +3593,7 @@ finally {
             spamSend(layer, true);
         }
         else {
-            spamEmit(layer, true);
+            spamSend(layer, true);
         }
         (void)first_action;
         if (pathOn) {
@@ -3693,7 +3641,7 @@ finally {
                     spamSend(playLayer, action > 0);
                 }
                 else {
-                    spamEmit(playLayer, action > 0);
+                    spamSend(playLayer, action > 0);
                 }
             }
         }
@@ -15356,11 +15304,11 @@ finally {
         int value = 0;
         int applied = 0;
         if (jsonInt(text, "groundHorizonTicks", value)) {
-            state.groundHorizonTicks = std::clamp(value, 48, 960);
+            state.groundHorizonTicks = std::clamp(value, 48, 240);
             ++applied;
         }
         if (jsonInt(text, "waveHorizonTicks", value)) {
-            state.waveHorizonTicks = std::clamp(value, 20, 640);
+            state.waveHorizonTicks = std::clamp(value, 20, 160);
             ++applied;
         }
         if (jsonInt(text, "spamGapTicks", value)) {
@@ -15376,7 +15324,7 @@ finally {
             ++applied;
         }
         if (jsonInt(text, "shipMaxDelayTicks", value)) {
-            state.shipMaxDelayTicks = std::clamp(value, 0, 120);
+            state.shipMaxDelayTicks = std::clamp(value, 0, 16);
             ++applied;
         }
         if (jsonInt(text, "shipSpamGapTicks", value)) {
@@ -16456,10 +16404,7 @@ finally {
 
         bool isBallRun = state.ballSmartEnabled && (player1->m_isBall || (isSecondPlayer && player2->m_isBall));
         int totalTicks = std::min(delayTicks + horizonTicks, SIMULATION_TICK_CAP);
-        double hardLimitMilliseconds = std::min(state.budgetMilliseconds * 1.6 + 1.0, budgetCeiling() * 1.2);
-        if (isWaveRun && !state.pathPlanning && !g_deferred.active) {
-            hardLimitMilliseconds = std::max(hardLimitMilliseconds, 40.0 * frameLagScale());
-        }
+        double const hardLimitMilliseconds = std::min(state.budgetMilliseconds * 1.6 + 1.0, budgetCeiling() * 1.2);
         bool timedOut = false;
         int survivedTicks = 0;
         int airborneTicks = 0;
@@ -16768,7 +16713,7 @@ finally {
     }
 
     int fullWaveHorizon(bool isMini) {
-        int waveHorizonTicks = std::clamp(state.waveHorizonTicks, 20, 640);
+        int waveHorizonTicks = std::clamp(state.waveHorizonTicks, 20, 160);
         return st(isMini ? std::max(20, waveHorizonTicks - 15) : waveHorizonTicks);
     }
 
@@ -17237,7 +17182,7 @@ finally {
         }
         for (int marginTicks : WAVE_TURN_MARGIN_TICKS) {
             int turnTick = candidateResult - st(marginTicks);
-            if (turnTick < st(WAVE_REACTION_TICKS)) {
+            if (turnTick < st(WAVE_MIN_TURN_TICKS)) {
                 break;
             }
             int runLengthTicks = std::min(horizonTicks, turnTick + st(WAVE_ESCAPE_TICKS));
@@ -17412,7 +17357,6 @@ finally {
         int targetTick = needsFullSearch ? horizonTicks : std::min(horizonTicks, baseDelay + st(12));
         debugBestDelay = 0;
         debugBestResult = -1;
-        g_searchResumeDelay = 0;
         int previousDelay = 0;
         for (int candidateDelay : delayLadder(maxDelayTicks)) {
             SimEnd simulationEnd;
@@ -17422,9 +17366,6 @@ finally {
                 debugBestDelay = candidateDelay;
             }
             if (simulationEnd == SimEnd::StopSearch) {
-                if (g_simulationTimedOut) {
-                    g_searchResumeDelay = candidateDelay;
-                }
                 return 0;
             }
             if (candidateResult >= targetTick) {
@@ -17450,7 +17391,6 @@ finally {
             }
             previousDelay = candidateDelay;
             if (std::chrono::duration<double, std::milli>(clock::now() - startTime).count() > budgetMilliseconds) {
-                g_searchResumeDelay = candidateDelay + 1;
                 if (!isQuiet) {
                     say("prediction budget hit at +{} ticks", candidateDelay);
                     if (debugBestDelay > 0 && debugBestResult > baseDelay + st(4)) {
@@ -17535,10 +17475,9 @@ finally {
     int searchWave(PlayLayer* gameLayer, PlayerObject* player1, PlayerObject* player2, bool isDual, bool isDown, int horizonTicks, int maxDelayTicks, int baseDelay,
         int* landingTick) {
         isMarginUsed = false;
-        g_searchResumeDelay = 0;
         using clock = std::chrono::steady_clock;
         auto startTime = clock::now();
-        int targetTick = std::min(horizonTicks, std::max(baseDelay + st(12), st(40)));
+        int targetTick = std::min(horizonTicks, baseDelay + st(12));
         debugBestDelay = 0;
         debugBestResult = -1;
         int previousDelay = 0;
@@ -17550,9 +17489,6 @@ finally {
                 debugBestDelay = candidateDelay;
             }
             if (simulationEnd == SimEnd::StopSearch) {
-                if (g_simulationTimedOut) {
-                    g_searchResumeDelay = candidateDelay;
-                }
                 return 0;
             }
             if (candidateResult >= targetTick) {
@@ -17584,7 +17520,6 @@ finally {
             previousDelay = candidateDelay;
             if (std::chrono::duration<double, std::milli>(clock::now() - startTime).count() > state.budgetMilliseconds) {
                 say("prediction budget hit at +{} ticks", candidateDelay);
-                g_searchResumeDelay = candidateDelay + 1;
                 if (debugBestDelay > 0 && debugBestResult > baseDelay + st(4)) {
                     *landingTick = debugBestResult;
                     return debugBestDelay;
@@ -17608,11 +17543,7 @@ finally {
         debugBestResult = -1;
         int waveBestDelay = 0;
         int waveBestResult = baseDelay;
-        int waveLateDelay = 0;
-        int waveLateResult = 0;
-        int waveLateReach = baseDelay + st(12);
         int previousDelay = 0;
-        g_searchResumeDelay = 0;
         for (int candidateDelay : delayLadder(maxDelayTicks)) {
             SimEnd simulationEnd;
             int candidateResult = simulateOrbs(gameLayer, player1, player2, isDual, candidateDelay, isDown, horizonTicks, releaseAfterTicks, hasWave ? horizonTicks : targetTick, &simulationEnd);
@@ -17623,17 +17554,9 @@ finally {
                 debugBestDelay = candidateDelay;
             }
             if (simulationEnd == SimEnd::StopSearch) {
-                if (g_simulationTimedOut) {
-                    g_searchResumeDelay = candidateDelay;
-                }
                 break;
             }
             if (hasWave) {
-                if (candidateResult >= st(20) && candidateDelay + candidateResult > waveLateReach + 2) {
-                    waveLateDelay = candidateDelay;
-                    waveLateResult = candidateResult;
-                    waveLateReach = candidateDelay + candidateResult;
-                }
 
                 if (candidateResult >= horizonTicks && candidateResult - baseDelay >= candidateDelay * 2 + 6) {
                     waveBestDelay = candidateDelay;
@@ -17687,17 +17610,12 @@ finally {
             }
             if (hasExceededBudget()) {
                 say("prediction budget hit at +{} ticks", candidateDelay);
-                g_searchResumeDelay = candidateDelay + 1;
                 break;
             }
         }
         if (hasWave && waveBestDelay > 0) {
             *landingTick = waveBestResult;
             return waveBestDelay;
-        }
-        if (hasWave && waveLateDelay > 0) {
-            *landingTick = waveLateResult;
-            return waveLateDelay;
         }
         return 0;
     }
@@ -17715,7 +17633,7 @@ finally {
         int const lowest = afterTicks + earlyTicks;
         int const fallback = std::max(std::max(state.inputShiftTicks - earlyTicks, afterTicks) + earlyTicks, lowest);
         int const highest = std::max(maxDelayTicks, fallback);
-        int horizonTicks = st(std::clamp(state.groundHorizonTicks, 48, 960));
+        int horizonTicks = st(std::clamp(state.groundHorizonTicks, 48, 240));
         horizonTicks = std::min(std::max(horizonTicks, highest + st(48)), CUSTOM_TICKS_MAX + 48);
 
         state.simReplay.clear();
@@ -17755,91 +17673,6 @@ finally {
         }
         g_simulationTimedOut = false;
         return -1;
-    }
-
-    // 5.3.6: wave clicks that arrive while an earlier click still waits in the queue get their own prediction.
-    // The ghost replays the waiting inputs and the press or release is delayed until the wave survives.
-    int searchQueuedWave(PlayLayer* gameLayer, PlayerObject* player1, PlayerObject* player2, bool isDual, bool isDown, int earlyTicks, int windowTicks) {
-        int const afterTicks = state.queuedInputs.back().ticksRemaining;
-        int const lowest = afterTicks + earlyTicks;
-        int const fallback = std::max(std::max(state.inputShiftTicks - earlyTicks, afterTicks) + earlyTicks, lowest);
-        int const highest = lowest + std::max(windowTicks, 1);
-        bool const isMini = (player1->m_isDart && player1->m_vehicleSize < 1.f) || (player2 && player2->m_isDart && player2->m_vehicleSize < 1.f);
-        int const horizonTicks = std::min(std::max(fullWaveHorizon(isMini), highest + st(48)), CUSTOM_TICKS_MAX + 48);
-
-        state.simReplay.clear();
-        for (auto const& queued : state.queuedInputs) {
-            state.simReplay.emplace_back(queued.ticksRemaining + earlyTicks, queued.isDown);
-        }
-        struct ReplayReset {
-            ~ReplayReset() {
-                state.simReplay.clear();
-            }
-        } replayResetState;
-
-        g_simulationTimedOut = false;
-        searchStartTime = std::chrono::steady_clock::now();
-        double const limitMilliseconds = std::max(state.budgetMilliseconds, 20.0);
-        SimEnd simulationEnd;
-        int bestResult = waveScore(gameLayer, player1, player2, isDual, fallback, isDown, horizonTicks, horizonTicks, &simulationEnd);
-        if (g_simulationTimedOut) {
-            g_simulationTimedOut = false;
-            return -1;
-        }
-        if (bestResult >= horizonTicks) {
-            return fallback;
-        }
-        for (int delay = lowest; delay <= highest; ++delay) {
-            if (delay == fallback) {
-                continue;
-            }
-            if (std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - searchStartTime).count() > limitMilliseconds) {
-                break;
-            }
-            SimEnd candidateEnd;
-            int const result = waveScore(gameLayer, player1, player2, isDual, delay, isDown, horizonTicks, horizonTicks, &candidateEnd);
-            if (g_simulationTimedOut) {
-                break;
-            }
-            if (result >= horizonTicks) {
-                g_simulationTimedOut = false;
-                return delay;
-            }
-        }
-        g_simulationTimedOut = false;
-        return fallback;
-    }
-
-    int deferredDeadline(int stageTicks) {
-        int const custom = static_cast<int>(std::clamp<int64_t>(Mod::get()->getSettingValue<int64_t>("deferred-save-ticks"), 0, CUSTOM_TICKS_MAX));
-        return custom > 0 ? st(custom) : stageTicks;
-    }
-
-    bool beginDeferredSearch(bool isWave, int horizonTicks, int targetTick, int frontier, int deadline) {
-        if (deadline <= 1 || frontier >= deadline) {
-            return false;
-        }
-        auto& deferred = g_deferred;
-        deferred.active = true;
-        deferred.isDown = true;
-        deferred.wave = isWave;
-        deferred.mode = activeModeIndex();
-        deferred.frontier = std::max(1, frontier);
-        deferred.elapsed = 0;
-        deferred.deadline = deadline;
-        deferred.horizon = horizonTicks;
-        deferred.target = targetTick;
-        deferred.streak = 0;
-        deferred.chosen = -1;
-        deferred.released = false;
-        deferred.spam = false;
-        deferred.heldTicks = 0;
-        deferred.skipped = 0;
-        deferred.reported = false;
-        deferred.plan = -1;
-        deferred.planned = false;
-        say("deferred save: no safe tick up to +{}t yet, press held and checked every tick until +{}t", deferred.frontier - 1, deadline);
-        return true;
     }
 
     bool interceptImpl(GJBaseGameLayer* baseGameLayer, bool isDown, bool isFirstPlayer) {
@@ -17925,51 +17758,6 @@ finally {
             return false;
         }
 
-        double const rushRate = std::max(g_spamCfg.trigger, 10.0);
-        bool const userRushing = g_spamMeter.spamming(rushRate, 4) && g_spamMeter.alive(spamNow(), rushRate);
-
-        bool const deferredOn = Mod::get()->getSettingValue<bool>("deferred-save");
-        int const spamBufferTicks = deferredOn ? static_cast<int>(std::clamp<int64_t>(Mod::get()->getSettingValue<int64_t>("deferred-save-spam-ticks"), 0, 60)) : 0;
-        bool const rapidTap = userRushing || (g_spamMeter.count >= 2 && g_spamMeter.medianGap(2) <= 0.22
-            && spamNow() - g_spamMeter.lastPress <= 0.22);
-        bool const waveTap = player1->m_isDart || (player2 && player2->m_isDart);
-        (void)waveTap;
-        int spamWindowBase = 16;
-        if (g_spamMeter.count >= 2) {
-            double const gapSeconds = g_spamMeter.medianGap(4);
-            if (gapSeconds > 0.0) {
-                spamWindowBase = static_cast<int>(gapSeconds * 240.0 * 0.75);
-            }
-        }
-        spamWindowBase = std::clamp(spamWindowBase, 6, 40);
-        spamWindowBase = std::min(spamWindowBase, std::max(spamBufferTicks, 12));
-        int const spamWindowTicks = st(spamWindowBase);
-
-        if (g_deferred.active) {
-            if (!isDown) {
-                g_deferred.released = true;
-                g_deferred.heldTicks = std::max(g_deferred.elapsed, 1);
-                if (g_deferred.spam || rapidTap) {
-                    if (spamBufferTicks <= 0) {
-                        finishDeferred(playLayer, true);
-                    }
-                    else {
-                        g_deferred.deadline = std::min(g_deferred.deadline, g_deferred.elapsed + st(spamBufferTicks));
-                    }
-                }
-                return true;
-            }
-            if (g_deferred.released && !g_deferred.spam && !rapidTap) {
-                finishDeferred(playLayer, true);
-            }
-            else {
-                say("deferred save: new click, the wait of {}t was dropped", g_deferred.elapsed);
-                g_deferred.active = false;
-            }
-        }
-
-        // 5.3.4: rushing no longer hands raw clicks over, the buffer keeps fixing early clicks while you spam.
-
         if (state.orbArmed) {
             if (!isDown) {
                 if (state.hasAppliedInput) {
@@ -18038,7 +17826,7 @@ finally {
             }
         }
 
-        int spamGapTicks = st(hasShip && !hasWave ? std::clamp(state.shipSpamGapTicks, 2, 40) : std::clamp(state.spamGapTicks, 4, 40));
+        int spamGapTicks = st(hasShip && !hasWave ? std::clamp(state.shipSpamGapTicks, 2, 40) : (hasWave ? std::min(std::clamp(state.spamGapTicks, 4, 40), 8) : std::clamp(state.spamGapTicks, 4, 40)));
         if (state.ticksSinceInput < spamGapTicks) {
             ++state.rapidInputTicks;
         }
@@ -18049,13 +17837,27 @@ finally {
         bool hasUfo = player1->m_isBird || (player2 && player2->m_isBird);
         bool hasBall = player1->m_isBall || (player2 && player2->m_isBall);
         bool hasSwing = player1->m_isSwing || (player2 && player2->m_isSwing);
-        // 5.3.0: the wave uses the same streak as every other mode (3 fast inputs, 16 ticks apart), like Afterflow.
-        // The 4.4.9 streak of 18 inputs inside 8 ticks was never reached by a real spam.
-        int const spamStreakNeeded = SPAM_STREAK_COUNT;
-        bool const waveSpamHelp = hasWave && isDown && spamBufferTicks > 0 && state.queuedInputs.empty();
-        // 5.3.4: the spam streak no longer skips the assist, fast clicks are fixed like any other click.
-        (void)spamStreakNeeded;
-        (void)waveSpamHelp;
+        // 4.4.9: in the wave every press and every release counts as an input, so two normal quick taps in an open
+        // wave already reached the streak and switched the assist off. The wave now needs a much longer streak.
+        int const spamStreakNeeded = (hasWave && !hasShip) ? SPAM_STREAK_COUNT * 3 : SPAM_STREAK_COUNT;
+        if ((hasWave || hasShip || (hasUfo && state.ufoSmartEnabled) || (hasBall && state.ballSmartEnabled) || (hasSwing && state.swingSmartEnabled)) &&
+            state.rapidInputTicks >= spamStreakNeeded) {
+            if (state.explainEnabled) {
+                say("spam streak: assist skipped ({} fast inputs)", state.rapidInputTicks);
+            }
+            if (!state.queuedInputs.empty()) {
+                for (size_t index = 0; index < state.queuedInputs.size(); ++index) {
+                    state.queuedInputs[index].ticksRemaining = static_cast<int>(index);
+                }
+                if (state.queuedInputs.back().isDown != isDown) {
+                    queueInput(static_cast<int>(state.queuedInputs.size()), isDown);
+                }
+                state.inputShiftTicks = 0;
+                return true;
+            }
+            state.hasAppliedInput = isDown;
+            return false;
+        }
 
         if (isDown && !hasWave && !hasShip && !state.hasAppliedInput && state.queuedInputs.size() >= 2 && state.queuedInputs.front().isDown &&
             !state.queuedInputs.back().isDown && state.queuedInputs.front().ticksRemaining > st(24)) {
@@ -18082,28 +17884,9 @@ finally {
                     return true;
                 }
             }
-            if (hasWave && !hasShip && !player1->m_isRobot && !player1->m_isSpider && !player1->m_isBird && !player1->m_isSwing) {
-                int const waveQueueMax = spamWindowTicks;
-                if (waveQueueMax > 0) {
-                    int const waveDelay = searchQueuedWave(playLayer, player1, player2, isDual, isDown, earlyTicks, waveQueueMax);
-                    if (waveDelay >= 0) {
-                        if (state.explainEnabled) {
-                            say("wave {} while queued: own save +{}t", isDown ? "press" : "release", waveDelay);
-                        }
-                        if (isDown) {
-                            state.inputShiftTicks = waveDelay;
-                        }
-                        queueInput(std::max(waveDelay - earlyTicks, afterTicks), isDown);
-                        return true;
-                    }
-                }
-            }
             queueInput(std::max(state.inputShiftTicks - earlyTicks, afterTicks), isDown);
             return true;
         }
-
-        bool const waveSpamming = hasWave && (rapidTap || state.rapidInputTicks >= spamStreakNeeded);
-        int const waveSpamCap = waveSpamming ? spamWindowTicks : 0;
 
         if (!isPlayer1Wave) {
             bool hasRobot = player1->m_isRobot;
@@ -18128,22 +17911,26 @@ finally {
         }
 
         bool hasFlyer = isFlying(player1) || (player2 && isFlying(player2));
-        int const stageDelayTicks = hasWave ? state.ticksWaveMode : (hasShip ? std::clamp(state.shipMaxDelayTicks, 0, 120) : state.ticksAllModes);
+        int const stageDelayTicks = hasWave ? state.ticksWaveMode : (hasShip ? std::clamp(state.shipMaxDelayTicks, 0, 16) : state.ticksAllModes);
         int const modeDelayTicks = modeTicksAt(activeModeIndex());
         int const baseDelayTicks = modeDelayTicks > 0 ? modeDelayTicks : stageDelayTicks;
         bool const orbBufferActive = state.orbBufferEnabled && state.orbBufferTicks > 0 && isDown && !hasWave && !hasShip;
+        constexpr int HORIZON_CAP_TICKS = CUSTOM_TICKS_MAX + 48;
         int const reachTicks = std::max(baseDelayTicks, orbBufferActive ? state.orbBufferTicks : 0);
-        int groundHorizon = std::clamp(state.groundHorizonTicks, 48, 960);
+        int groundHorizon = std::clamp(state.groundHorizonTicks, 48, 240);
         if (!hasFlyer && reachTicks + 48 > groundHorizon) {
-            groundHorizon = std::min(reachTicks + 48, std::max(groundHorizon, 240));
+            groundHorizon = std::min(reachTicks + 48, HORIZON_CAP_TICKS);
         }
         int flyerHorizon = 48;
         if (hasFlyer && !hasShip && !hasWave && reachTicks > 32) {
-            flyerHorizon = std::min(reachTicks + 16, 240);
+            flyerHorizon = std::min(reachTicks + 16, HORIZON_CAP_TICKS);
         }
         int horizonTicks = st(hasFlyer ? flyerHorizon : groundHorizon);
         if (hasWave) {
             horizonTicks = fullWaveHorizon(isMini);
+            if (baseDelayTicks > 60) {
+                horizonTicks = std::max(horizonTicks, st(std::min(baseDelayTicks + 20, HORIZON_CAP_TICKS)));
+            }
         }
         int maxDelayTicks = st(baseDelayTicks);
         g_advantageTicks = std::clamp(std::max(baseDelayTicks, orbBufferActive ? state.orbBufferTicks : 0), 0, CUSTOM_TICKS_MAX);
@@ -18158,10 +17945,6 @@ finally {
             state.budgetMilliseconds *= advantageScale;
         }
         state.budgetMilliseconds = std::min(state.budgetMilliseconds, budgetCeiling());
-        bool const waveUsesDeferred = hasWave && !hasShip && Mod::get()->getSettingValue<bool>("deferred-save");
-        if (isFlyerSearch && isDown && g_advantageTicks > 120 && !state.hasAppliedInput && state.queuedInputs.empty() && !waveUsesDeferred) {
-            state.budgetMilliseconds = std::min(state.budgetMilliseconds, 10.0);
-        }
         if (maxDelayTicks <= 0 && !orbBufferActive) {
             state.hasAppliedInput = isDown;
             return false;
@@ -18208,46 +17991,15 @@ finally {
         bool isShipInput = hasShip && !hasWave;
 
         state.hasBaseTouchedDown = false;
-        auto const baseScore = [&]() -> int {
-            return isCubeStyleWave ? waveScore(playLayer, player1, player2, isDual, 0, isDown, horizonTicks, horizonTicks, &simulationEnd)
-                     : isRobotPress    ? robotScore(playLayer, player1, player2, isDual, 0, horizonTicks, horizonTicks, &simulationEnd)
-                     : isSpiderPress   ? spiderScore(playLayer, player1, player2, isDual, 0, horizonTicks, releaseAfterTicks, horizonTicks, &simulationEnd)
-                     : isUfoPress      ? ufoScore(playLayer, player1, player2, isDual, 0, horizonTicks, releaseAfterTicks, horizonTicks, &simulationEnd)
-                     : isShipInput     ? shipScore(playLayer, player1, player2, isDual, 0, isDown, horizonTicks, horizonTicks, &simulationEnd)
-                                     : simulateOrbs(playLayer, player1, player2, isDual, 0, isDown, horizonTicks, releaseAfterTicks, horizonTicks, &simulationEnd);
-        };
-        int baseDelay = baseScore();
-        if (g_simulationTimedOut) {
-            g_simulationTimedOut = false;
-            state.budgetMilliseconds = std::min(state.budgetMilliseconds * 2.5, budgetCeiling());
-            searchStartTime = std::chrono::steady_clock::now();
-            state.hasBaseTouchedDown = false;
-            baseDelay = baseScore();
-        }
-
-        if (isCubeStyleWave && isDown && maxDelayTicks > 0 && baseDelay < std::min(horizonTicks, st(96))) {
-            maxDelayTicks = std::max(maxDelayTicks, st(96));
-            state.budgetMilliseconds = std::max(state.budgetMilliseconds, 40.0);
-            g_searchWindowTicks = std::max(g_searchWindowTicks, maxDelayTicks);
-        }
-        if (waveSpamCap > 0) {
-            maxDelayTicks = std::min(maxDelayTicks, waveSpamCap);
-            g_searchWindowTicks = std::min(g_searchWindowTicks, waveSpamCap);
-        }
+        int baseDelay = isCubeStyleWave ? waveScore(playLayer, player1, player2, isDual, 0, isDown, horizonTicks, horizonTicks, &simulationEnd)
+                 : isRobotPress    ? robotScore(playLayer, player1, player2, isDual, 0, horizonTicks, horizonTicks, &simulationEnd)
+                 : isSpiderPress   ? spiderScore(playLayer, player1, player2, isDual, 0, horizonTicks, releaseAfterTicks, horizonTicks, &simulationEnd)
+                 : isUfoPress      ? ufoScore(playLayer, player1, player2, isDual, 0, horizonTicks, releaseAfterTicks, horizonTicks, &simulationEnd)
+                 : isShipInput     ? shipScore(playLayer, player1, player2, isDual, 0, isDown, horizonTicks, horizonTicks, &simulationEnd)
+                                 : simulateOrbs(playLayer, player1, player2, isDual, 0, isDown, horizonTicks, releaseAfterTicks, horizonTicks, &simulationEnd);
 
         std::string tickTagText = midTickFraction > 0.f ? fmt::format(" @{:.2f}", midTickFraction) : std::string();
         if (g_simulationTimedOut) {
-            if (isCubeStyleWave && isDown && deferredOn && state.hasAppliedInput != isDown && state.queuedInputs.empty() && !state.skipPressHandling) {
-                g_simulationTimedOut = false;
-                int const waveTarget = std::min(horizonTicks, st(40));
-                int const waveDeadline = waveSpamCap > 0 ? std::min(deferredDeadline(maxDelayTicks), waveSpamCap) : deferredDeadline(maxDelayTicks);
-                if (beginDeferredSearch(true, horizonTicks, waveTarget, 1, waveDeadline)) {
-                    g_deferred.isDown = isDown;
-                    g_deferred.spam = waveSpamming;
-                    state.ticksSinceInput = 0;
-                    return true;
-                }
-            }
             say("prediction time limit hit, click left alone");
             state.hasAppliedInput = isDown;
             return false;
@@ -18255,17 +18007,6 @@ finally {
         if (baseDelay >= horizonTicks) {
             state.hasAppliedInput = isDown;
             return false;
-        }
-
-        if (isCubeStyleWave && deferredOn && state.hasAppliedInput != isDown && state.queuedInputs.empty() && !state.skipPressHandling) {
-            int const waveTarget = std::min(horizonTicks, std::max(baseDelay + st(12), st(40)));
-            int const waveDeadline = waveSpamCap > 0 ? std::min(deferredDeadline(maxDelayTicks), waveSpamCap) : deferredDeadline(maxDelayTicks);
-            if (beginDeferredSearch(true, horizonTicks, waveTarget, 1, waveDeadline)) {
-                g_deferred.isDown = isDown;
-                g_deferred.spam = waveSpamming;
-                state.ticksSinceInput = 0;
-                return true;
-            }
         }
 
         bool isGroundPress = isDown && !hasFlyer && !hasAnyRobot && !hasSpider && !hasWave;
@@ -18299,17 +18040,6 @@ finally {
                 }, true)
                               : searchDelay(playLayer, player1, player2, isDual, isDown, hasWave, horizonTicks, maxDelayTicks, releaseAfterTicks, baseDelay, &landingTick,
                                     isGroundPress);
-
-        if (deferredOn && g_searchResumeDelay > 0 && isDown && !state.hasAppliedInput
-            && state.queuedInputs.empty() && !state.skipPressHandling) {
-            int const deadlineTick = deferredDeadline(maxDelayTicks);
-            g_simulationTimedOut = false;
-            if (beginDeferredSearch(isCubeStyleWave, horizonTicks, neededTicks, g_searchResumeDelay, deadlineTick)) {
-                g_deferred.spam = rapidTap;
-                state.ticksSinceInput = 0;
-                return true;
-            }
-        }
 
         if (g_simulationTimedOut && savedTick <= 0) {
             say("prediction time limit hit, click left alone");
@@ -18604,179 +18334,6 @@ finally {
         }
     }
 
-    void finishDeferred(PlayLayer* gameLayer, bool deliver) {
-        bool const wasDown = g_deferred.isDown;
-        g_deferred.active = false;
-        if (deliver && gameLayer && state.hasAppliedInput != wasDown) {
-            sendButton(gameLayer, wasDown);
-            if (g_deferred.released) {
-                int const holdCap = g_deferred.wave && !g_deferred.spam ? st(CUSTOM_TICKS_MAX) : st(8);
-                int const held = g_deferred.wave && !g_deferred.spam ? g_deferred.heldTicks : g_deferred.elapsed;
-                queueInput(std::clamp(held, 1, holdCap), false);
-            }
-        }
-    }
-
-    void deferredStep(PlayLayer* gameLayer, PlayerObject* playerObject) {
-        auto& deferred = g_deferred;
-        ++deferred.elapsed;
-        auto* player1 = gameLayer->m_player1;
-        if (!player1 || player1->m_isDead || playerObject != player1) {
-            if (player1 && player1->m_isDead && playerObject == player1 && !deferred.reported) {
-                deferred.reported = true;
-                say("deferred save: died while waiting at +{}t, {}t not checked", deferred.elapsed, deferred.skipped);
-            }
-            return;
-        }
-        bool const modeKept = activeModeIndex() == deferred.mode;
-        if (!modeKept || (state.hasRealInput != deferred.isDown && !deferred.released)) {
-            finishDeferred(gameLayer, state.hasRealInput);
-            return;
-        }
-        if (deferred.elapsed >= deferred.deadline) {
-            say("deferred save: no safe tick found in {}t ({}t not checked), click delivered", deferred.elapsed, deferred.skipped);
-            finishDeferred(gameLayer, true);
-            return;
-        }
-        if (deferred.elapsed < deferred.frontier) {
-            return;
-        }
-        auto* frameDirector = CCDirector::get();
-        unsigned const frame = frameDirector ? static_cast<unsigned>(frameDirector->getTotalFrames()) : 0u;
-        if (frame != g_deferredFrame) {
-            g_deferredFrame = frame;
-            g_deferredSpentMs = 0.0;
-        }
-        double const frameCap = potatoMode() ? std::min(6.0, POTATO_BUDGET_MS) : std::max(3.0, 12.0 * frameLagScale());
-        if (g_deferredSpentMs >= frameCap) {
-            ++deferred.skipped;
-            return;
-        }
-        if (!ensureGhosts(gameLayer)) {
-            finishDeferred(gameLayer, true);
-            return;
-        }
-        bool const isTwoPlayer = gameLayer->m_level && gameLayer->m_level->m_twoPlayerMode;
-        bool const isDual = !isTwoPlayer && gameLayer->m_gameState.m_isDualMode && gameLayer->m_player2;
-        auto* player2 = isDual ? gameLayer->m_player2 : nullptr;
-
-        clickBudget();
-        state.budgetMilliseconds = std::min(std::max(state.budgetMilliseconds, 8.0 * frameLagScale()), frameCap);
-        state.firstStepScale = 1.f;
-        state.hasBaseTouchedDown = false;
-        g_simulationTimedOut = false;
-        searchStartTime = std::chrono::steady_clock::now();
-
-        auto survives = [&](int delay) {
-            SimEnd end;
-            int result = 0;
-            int const horizon = deferred.horizon;
-            int const target = deferred.target;
-            if (deferred.wave) {
-                result = waveScore(gameLayer, player1, player2, isDual, delay, deferred.isDown, horizon, target, &end);
-            }
-            else if (player1->m_isShip) {
-                result = shipScore(gameLayer, player1, player2, isDual, delay, true, horizon, target, &end);
-            }
-            else if (player1->m_isRobot) {
-                result = robotScore(gameLayer, player1, player2, isDual, delay, horizon, target, &end);
-            }
-            else if (player1->m_isSpider) {
-                result = spiderScore(gameLayer, player1, player2, isDual, delay, horizon, holdEstimate(), target, &end);
-            }
-            else if (player1->m_isBird || player1->m_isSwing) {
-                result = ufoScore(gameLayer, player1, player2, isDual, delay, horizon, holdEstimate(), target, &end);
-            }
-            else {
-                result = simulateOrbs(gameLayer, player1, player2, isDual, delay, true, horizon, holdEstimate(), target, &end);
-            }
-            return !g_simulationTimedOut && end != SimEnd::StopSearch && result >= target;
-        };
-
-        bool const nowSurvives = survives(0);
-        if (g_simulationTimedOut) {
-            g_simulationTimedOut = false;
-            g_deferredSpentMs += clickMs();
-            ++deferred.skipped;
-            return;
-        }
-        if (!nowSurvives) {
-            deferred.streak = 0;
-            deferred.chosen = -1;
-            if (deferred.wave && !deferred.planned) {
-                deferred.planned = true;
-                auto scoreAt = [&](int delay) {
-                    SimEnd end;
-                    int const result = waveScore(gameLayer, player1, player2, isDual, delay, deferred.isDown, deferred.horizon, deferred.target, &end);
-                    return end == SimEnd::StopSearch ? -1 : result;
-                };
-                int const rawScore = scoreAt(0);
-                int bestScore = rawScore;
-                std::vector<int> bestDelays;
-                int const reach = std::min(deferred.deadline - deferred.elapsed - 1, st(96));
-                for (int delay = 1; delay <= reach && !g_simulationTimedOut; ++delay) {
-                    int const result = scoreAt(delay);
-                    if (g_simulationTimedOut) {
-                        break;
-                    }
-                    if (result > bestScore) {
-                        bestScore = result;
-                        bestDelays.assign(1, delay);
-                    }
-                    else if (result == bestScore && !bestDelays.empty()) {
-                        bestDelays.push_back(delay);
-                    }
-                }
-                g_simulationTimedOut = false;
-                if (!bestDelays.empty()) {
-                    deferred.plan = deferred.elapsed + bestDelays[bestDelays.size() / 2];
-                    say("deferred save: no safe tick, best press +{}t survives {}t instead of {}t", deferred.plan, bestScore, rawScore);
-                }
-                g_deferredSpentMs += clickMs();
-            }
-            if (deferred.plan >= 0 && deferred.elapsed >= deferred.plan) {
-                state.inputShiftTicks = 0;
-                finishDeferred(gameLayer, true);
-                return;
-            }
-            SimEnd idleEnd;
-            state.skipPressHandling = true;
-            int const idle = simulateOrbs(gameLayer, player1, player2, isDual, 0, deferred.isDown, st(4), -1, st(4), &idleEnd);
-            state.skipPressHandling = false;
-            g_deferredSpentMs += clickMs();
-            if (!g_simulationTimedOut && idle < st(4)) {
-                say("deferred save: no safe tick, dies in {}t, click delivered at +{}t ({}t not checked)", idle, deferred.elapsed, deferred.skipped);
-                finishDeferred(gameLayer, true);
-            }
-            g_simulationTimedOut = false;
-            return;
-        }
-        if (deferred.chosen < 0) {
-            int size = 1;
-            while (size < 8 && deferred.elapsed + size < deferred.deadline && survives(size)) {
-                ++size;
-            }
-            int const margin = size >= 5 ? 2 : (size >= 3 ? 1 : 0);
-            int chosen = margin;
-            int const room = std::min(3, size - 1 - margin - margin);
-            if (room > 0 && randomSaveTickOn()) {
-                static std::mt19937 generator(std::random_device{}());
-                std::uniform_int_distribution<int> pick(0, room);
-                chosen += pick(generator);
-            }
-            deferred.chosen = chosen;
-        }
-        g_simulationTimedOut = false;
-        g_deferredSpentMs += clickMs();
-        if (deferred.streak >= deferred.chosen) {
-            say("deferred save: press +{}t ({:g}f)  [max {}]", deferred.elapsed, deferred.elapsed * TICK_DURATION, deferred.deadline);
-            state.inputShiftTicks = 0;
-            finishDeferred(gameLayer, true);
-            return;
-        }
-        ++deferred.streak;
-    }
-
     void deliverPending(PlayLayer* gameLayer, PlayerObject* playerObject) {
         if (gameLayer->m_isPaused) {
             return;
@@ -18794,11 +18351,6 @@ finally {
             if (state.hasAppliedInput != state.hasRealInput) {
                 sendButton(gameLayer, state.hasRealInput);
             }
-            return;
-        }
-
-        if (g_deferred.active) {
-            deferredStep(gameLayer, playerObject);
             return;
         }
 
@@ -19848,7 +19400,7 @@ class $modify(BufPlayerObject, PlayerObject) {
             if (g_spamActive) {
                 spamTick(gameLayer, this, static_cast<unsigned>(currentTick));
             }
-            if (state.isEnabled) {
+            if (state.isEnabled && !g_spamActive) {
                 deliverPending(gameLayer, this);
             }
         }

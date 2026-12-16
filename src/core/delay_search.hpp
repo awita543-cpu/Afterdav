@@ -6,8 +6,7 @@
 
 namespace afterdav {
 
-inline constexpr int MAX_DELAY_TICKS = 480;
-inline constexpr int REFERENCE_DELAY_TICKS = 380;
+inline constexpr int MAX_DELAY_TICKS = 380;
 
 inline constexpr int DENSE_DELAY_TICKS = 63;
 inline constexpr int MAX_LADDER_STRIDE = 6;
@@ -18,8 +17,8 @@ inline int delayLadderStride(int tick) {
 
 inline double tickBudgetScale(int tick) {
     if (tick <= 0) return 0.0;
-    if (tick >= REFERENCE_DELAY_TICKS) return 1.0;
-    return static_cast<double>(tick) / static_cast<double>(REFERENCE_DELAY_TICKS);
+    if (tick >= MAX_DELAY_TICKS) return 1.0;
+    return static_cast<double>(tick) / static_cast<double>(MAX_DELAY_TICKS);
 }
 
 inline std::vector<int> makeDelayLadder(int maxDelayTicks) {

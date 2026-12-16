@@ -462,38 +462,6 @@
       "type": "title",
       "name": "stage help"
     },
-    "stage-look-ground": {
-      "type": "int",
-      "name": "look ahead on ground (ticks)",
-      "description": "240 ticks = 1000 ms. applies when you enter a level. WARNING: above 240 can lag a lot.",
-      "default": 130,
-      "min": 48,
-      "max": 960
-    },
-    "stage-look-wave": {
-      "type": "int",
-      "name": "look ahead in wave (ticks)",
-      "description": "applies when you enter a level. WARNING: above 160 can lag a lot.",
-      "default": 65,
-      "min": 20,
-      "max": 640
-    },
-    "stage-ship-delay": {
-      "type": "int",
-      "name": "ship help (max delay ticks)",
-      "description": "how long a ship click can be delayed. applies when you enter a level. WARNING: high values feel like input lag.",
-      "default": 4,
-      "min": 0,
-      "max": 120
-    },
-    "stage-cpu-ms": {
-      "type": "int",
-      "name": "stage max work per click (ms)",
-      "description": "lower gives more fps, higher gives more precision. applies when you enter a level. WARNING: above 8 can stutter on weak phones.",
-      "default": 6,
-      "min": 2,
-      "max": 24
-    },
     "stage-keys-title": {
       "type": "title",
       "name": "stage keys",
@@ -600,28 +568,6 @@
       "name": "random save tick",
       "description": "when a jump can be saved on several ticks in a row, pick one of them at random instead of always the first one, so you are not always glued to the wall",
       "default": true
-    },
-    "deferred-save": {
-      "type": "bool",
-      "name": "deferred save",
-      "description": "holds a click and checks every tick for a safe moment. turn it off if clicks feel late while you play or spam",
-      "default": true
-    },
-    "deferred-save-ticks": {
-      "type": "int",
-      "name": "deferred save (max ticks)",
-      "description": "the longest a normal click can wait. 0 uses the ticks of your stage",
-      "default": 0,
-      "min": 0,
-      "max": 480
-    },
-    "deferred-save-spam-ticks": {
-      "type": "int",
-      "name": "deferred save while spamming (ticks)",
-      "description": "the longest a wave click can wait while you spam, only if clicking right away would crash. 0 sends every spam click instantly",
-      "default": 6,
-      "min": 0,
-      "max": 60
     },
     "spam-enabled": {
       "type": "bool",
