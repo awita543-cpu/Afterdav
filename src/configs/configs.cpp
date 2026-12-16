@@ -52,7 +52,7 @@ namespace {
     CCDrawNode* panel(CCRect const& rect, float radius, ccColor4F fill, ccColor4F border) {
         auto node = CCDrawNode::create();
         node->setBlendFunc({ GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA });
-        radius = std::min(radius, std::min(rect.size.width, rect.size.height) * 0.5f);
+        radius = std::max(1.f, std::min(radius, std::min(rect.size.width, rect.size.height) * 0.5f - 0.75f));
         CCPoint points[36];
         int count = 0;
         CCPoint const centers[4] = {
