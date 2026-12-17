@@ -1,4 +1,6 @@
-# DAV MOD 5.5.4
+# DAV MOD 5.5.5
+
+5.5.5: unlock fps on every platform, faster modules, better path assist and new Pulse click sounds.
 
 5.5.4: configs keep background, ground and wave trail, extreme uses 380 ticks, glass fixes, new credit.
 

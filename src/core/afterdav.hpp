@@ -8,6 +8,8 @@ namespace afterdav {
 
 constexpr float SOUND_VOLUME_MAX = 2.f;
 constexpr int SOUND_VARIANTS = 40;
+constexpr int PULSE_PACKS = 5;
+constexpr int PULSE_VARIATIONS = 8;
 
 constexpr double POTATO_BUDGET_MS = 2.5;
 constexpr double POTATO_CEILING_MS = 4.0;

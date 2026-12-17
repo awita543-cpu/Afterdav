@@ -115,9 +115,12 @@ struct State {
 State g;
 
 void refreshConfig(bool force) {
-    if (!force && g.configLoaded && (++g.configTick % CONFIG_FRAMES) != 0) {
+    auto* clock = CCDirector::sharedDirector();
+    unsigned const frame = clock ? clock->getTotalFrames() : 0u;
+    if (!force && g.configLoaded && frame - g.configTick < CONFIG_FRAMES) {
         return;
     }
+    g.configTick = frame;
     auto* mod = Mod::get();
     if (!mod) {
         return;

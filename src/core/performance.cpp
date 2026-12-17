@@ -18,7 +18,17 @@ namespace afterdav {
 FrameGuard frameGuard;
 
 bool perfProtectionOn() {
-    return Mod::get()->getSettingValue<bool>("perf-protection");
+    static bool enabled = false;
+    static unsigned stamp = 0;
+    static bool loaded = false;
+    auto* director = CCDirector::sharedDirector();
+    unsigned const frame = director ? director->getTotalFrames() : 0u;
+    if (!loaded || frame - stamp >= 30u) {
+        loaded = true;
+        stamp = frame;
+        enabled = Mod::get()->getSettingValue<bool>("perf-protection");
+    }
+    return enabled;
 }
 
 void sampleFrameGuard(int currentTickWindow) {

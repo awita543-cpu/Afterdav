@@ -201,9 +201,12 @@ void fault(std::string const& reason) {
 }
 
 void refreshConfig(bool force) {
-    if (!force && g.configLoaded && (++g.configTick % CONFIG_INTERVAL) != 0) {
+    auto* clock = CCDirector::sharedDirector();
+    unsigned const frame = clock ? clock->getTotalFrames() : 0u;
+    if (!force && g.configLoaded && frame - g.configTick < CONFIG_INTERVAL) {
         return;
     }
+    g.configTick = frame;
     auto* mod = Mod::get();
     g.configLoaded = true;
     g.percent = std::clamp(static_cast<int>(mod->getSettingValue<int64_t>(KEY_RESOLUTION)), RESOLUTION_MIN, RESOLUTION_MAX);

@@ -11,7 +11,7 @@ if (APPLE)
 endif()
 set(CMAKE_CXX_VISIBILITY_PRESET hidden)
 
-project(Afterdav VERSION 5.5.4)
+project(Afterdav VERSION 5.5.5)
 
 file(GLOB_RECURSE SOURCES CONFIGURE_DEPENDS src/*.cpp)
 
@@ -48,7 +48,11 @@ elseif (APPLE)
 endif()
 
 if (WIN32)
-    target_link_libraries(${PROJECT_NAME} winmm)
+    target_link_libraries(${PROJECT_NAME} winmm opengl32)
+endif()
+
+if (APPLE AND NOT IOS AND NOT "${CMAKE_SYSTEM_NAME}" STREQUAL "iOS")
+    target_link_libraries(${PROJECT_NAME} "-framework OpenGL")
 endif()
 
 if (GEODE_VERSION VERSION_LESS 6.0.0)

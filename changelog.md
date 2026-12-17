@@ -1,3 +1,15 @@
+# 5.5.5
+
+- New: Unlock FPS is out of beta and now also works on Windows and Mac, besides Android and iOS.
+- Change: Unlock FPS turns vsync off on PC and Mac and restores your previous values when you turn it off.
+- Performance: Lite, Boost, Simple and FPS modules read their settings once every 30 frames instead of every 30 calls, so they use much less time per frame.
+- Performance: Unlock FPS and performance protection settings are cached, and click sounds only load the pack you selected.
+- Change: Path assist is far more precise at low and normal CPS. It plans around your CPS limit, looks further ahead when the limit is low and reacts earlier.
+- Change: Path assist may tap slightly faster than your CPS only when it is about to crash.
+- New: Four new click sound packs: Deep Pulse, Crisp Pulse, Soft Pulse and Wood Pulse.
+- Change: The "new click" sound is now called Pulse and sits with the other packs instead of having its own highlighted button.
+- Build: Version is 5.5.5.
+
 # 5.5.4
 
 - Change: Extreme and Strong configs no longer hide the background, ground, middleground or wave trail.

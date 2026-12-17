@@ -24,7 +24,7 @@ char const* clickSoundText() {
 }
 
 int clickSoundChoice() {
-    return std::clamp(static_cast<int>(Mod::get()->getSettingValue<int64_t>("click-sound")), 1, SOUND_VARIANTS * 2 + 1);
+    return std::clamp(static_cast<int>(Mod::get()->getSettingValue<int64_t>("click-sound")), 1, SOUND_VARIANTS * 2 + PULSE_PACKS);
 }
 
 float clickSoundVolume() {
@@ -172,21 +172,36 @@ bool playUiDirect(FMODAudioEngine* audioEngine, std::string const& path, float v
 
 }
 
+std::string pulseSoundName(int pack, int variation) {
+    static std::array<char const*, PULSE_PACKS> const prefixes = {
+        "afterdav-click-",
+        "afterdav-pulse-deep-",
+        "afterdav-pulse-crisp-",
+        "afterdav-pulse-soft-",
+        "afterdav-pulse-wood-",
+    };
+    std::string name = prefixes[std::clamp(pack, 0, PULSE_PACKS - 1)];
+    if (variation < 10) {
+        name += "0";
+    }
+    return name + std::to_string(variation) + ".wav";
+}
+
+int pulseVariations(int pack) {
+    return pack == 0 ? 15 : PULSE_VARIATIONS;
+}
+
 void warmClickSounds() {
     try {
         if (!clickSoundOn()) {
             return;
         }
-        for (int index = 1; index <= 15; ++index) {
-            std::string name = "afterdav-click-";
-            if (index < 10) {
-                name += "0";
-            }
-            warmUi(resolveSoundFile(name + std::to_string(index) + ".wav"));
-        }
         int const choice = clickSoundChoice();
-        if (choice == SOUND_VARIANTS * 2 + 1) {
-            warmUi(resolveSoundFile("afterdav-click-01.wav"));
+        if (choice > SOUND_VARIANTS * 2) {
+            int const pack = choice - SOUND_VARIANTS * 2 - 1;
+            for (int index = 1; index <= pulseVariations(pack); ++index) {
+                warmUi(resolveSoundFile(pulseSoundName(pack, index)));
+            }
         }
         else {
             bool const touchSet = choice > SOUND_VARIANTS;
@@ -206,33 +221,18 @@ void playSoundVariant(bool touchSet, int variant, float volume, bool release) {
         }
         bool const boosted = volume > 1.f;
         std::string soundPath;
-        if (variant == SOUND_VARIANTS + 1) {
-            static std::array<char const*, 15> const randomPack = {
-                "afterdav-click-01.wav",
-                "afterdav-click-02.wav",
-                "afterdav-click-03.wav",
-                "afterdav-click-04.wav",
-                "afterdav-click-05.wav",
-                "afterdav-click-06.wav",
-                "afterdav-click-07.wav",
-                "afterdav-click-08.wav",
-                "afterdav-click-09.wav",
-                "afterdav-click-10.wav",
-                "afterdav-click-11.wav",
-                "afterdav-click-12.wav",
-                "afterdav-click-13.wav",
-                "afterdav-click-14.wav",
-                "afterdav-click-15.wav",
-            };
+        if (variant > SOUND_VARIANTS) {
+            int const pack = std::clamp(variant - SOUND_VARIANTS - 1, 0, PULSE_PACKS - 1);
+            int const total = pulseVariations(pack);
             static std::mt19937 generator{std::random_device{}()};
-            static size_t last = randomPack.size();
-            std::uniform_int_distribution<size_t> pick(0, randomPack.size() - 1);
-            size_t chosen = pick(generator);
+            static int last = 0;
+            std::uniform_int_distribution<int> pick(1, total);
+            int chosen = pick(generator);
             if (chosen == last) {
-                chosen = (chosen + 1 + pick(generator) % (randomPack.size() - 1)) % randomPack.size();
+                chosen = chosen % total + 1;
             }
             last = chosen;
-            soundPath = resolveSoundFile(randomPack[chosen]);
+            soundPath = resolveSoundFile(pulseSoundName(pack, chosen));
         }
         if (soundPath.empty()) {
             soundPath = clickSoundPath(touchSet, variant, boosted, release);
@@ -263,8 +263,8 @@ void playSoundVariant(bool touchSet, int variant, float volume, bool release) {
 
 void playChosenSound(float volume, bool release) {
     int const choice = clickSoundChoice();
-    if (choice == SOUND_VARIANTS * 2 + 1) {
-        playSoundVariant(false, SOUND_VARIANTS + 1, volume, release);
+    if (choice > SOUND_VARIANTS * 2) {
+        playSoundVariant(false, choice - SOUND_VARIANTS, volume, release);
         return;
     }
     bool const touchSet = choice > SOUND_VARIANTS;

@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <iterator>
 
 namespace dvpath {
 
@@ -72,6 +73,10 @@ inline int marginFor(int horizon) {
 
 inline int quietTicksFor(int horizon) {
     return std::max(1, horizon / 3);
+}
+
+inline int reachFor(int horizon, int minGap) {
+    return std::max(horizon, std::min(minGap * 3, horizon * 2));
 }
 
 inline int gapFor(Kind kind, int cps, int floorTicks) {
@@ -176,7 +181,8 @@ struct Controller {
             }
             return 0;
         }
-        int const comfort = std::clamp(comfortFor(horizon, strength, style.wall) + horizon * style.early / 100, 1, std::max(1, horizon - 1));
+        int const lead = minGap > 2 ? std::min(minGap, horizon / 4) : 0;
+        int const comfort = std::clamp(comfortFor(horizon, strength, style.wall) + horizon * style.early / 100 + lead, 1, std::max(1, horizon - 1));
         if (keep > comfort) {
             armed = false;
             quiet = std::clamp(keep - comfort - 1, 0, quietTicksFor(horizon));
@@ -187,22 +193,34 @@ struct Controller {
         int bestNow = other;
         int bestLater = -1;
         if (style.deep && kind == Kind::Hold && other < horizon) {
-            static constexpr int tries[] = { 2, 3, 4, 6, 8, 12, 16, 24 };
+            int const earliest = std::max(1, minGap - dwell);
+            bool const paced = minGap > 2;
+            int tries[] = { 2, 3, 4, 6, 8, 12, 16, 24,
+                paced ? minGap : 2, paced ? minGap + 2 : 2, paced ? minGap * 3 / 2 : 2, paced ? minGap * 2 : 2, paced ? earliest : 2 };
+            std::sort(std::begin(tries), std::end(tries));
+            int previous = 0;
             for (int j : tries) {
                 if (j >= horizon) break;
-                int const a = eval(Plan{ !held, j });
-                if (a < 0) { strained = true; break; }
-                bestNow = std::max(bestNow, a);
-                if (a >= horizon) break;
-                int const b = eval(Plan{ held, j });
-                if (b < 0) { strained = true; break; }
-                bestLater = std::max(bestLater, b);
-                if (b >= horizon) break;
+                if (j == previous) continue;
+                previous = j;
+                if (j >= minGap) {
+                    int const a = eval(Plan{ !held, j });
+                    if (a < 0) { strained = true; break; }
+                    bestNow = std::max(bestNow, a);
+                    if (a >= horizon) break;
+                }
+                if (j >= earliest) {
+                    int const b = eval(Plan{ held, j });
+                    if (b < 0) { strained = true; break; }
+                    bestLater = std::max(bestLater, b);
+                    if (b >= horizon) break;
+                }
             }
         }
         bool const better = bestNow >= horizon || bestNow > keep + std::min(marginFor(horizon), std::max(1, keep / 4));
         bool const go = better && bestNow >= bestLater;
-        if (!go || dwell < gap) return 0;
+        bool const rescue = go && minGap > 2 && keep <= std::max(2, minGap / 3) && dwell >= std::max(2, minGap / 2);
+        if (!go || (dwell < gap && !rescue)) return 0;
         if (style.human && !armed && keep > std::max(2, horizon / 5)) {
             int slack = std::max(0, (keep - marginFor(horizon) - 1) / 2);
             int delay = style.jitter > 0 ? static_cast<int>(next() % (style.jitter + 1)) : 0;

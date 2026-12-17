@@ -4161,7 +4161,7 @@ finally {
             {"version check", "versión"}, {"volume", "volumen"}, {"waiting for key press...", "esperando una tecla..."},
             {"waiting for key press...  esc cancels, backspace clears", "esperando una tecla...  esc cancela, retroceso borra"},
             {"waiting for your spam", "esperando tu spam"}, {"wave angle", "ángulo de wave"}, {"wave path", "ruta de wave"},
-            {"41 clicks for every device, press and release, volume up to 200%", "41 clics para cualquier dispositivo, al presionar y soltar, volumen hasta 200%"},
+            {"85 clicks for every device, press and release, volume up to 200%", "85 clics para cualquier dispositivo, al presionar y soltar, volumen hasta 200%"},
             {"mobile - 20 sounds", "móvil - 20 sonidos"}, {"pc - 20 sounds", "pc - 20 sonidos"},
             {"help", "ayuda"}, {"about this panel", "acerca de este panel"}, {"tap to open help", "toca para abrir ayuda"},
             {"AfterDav - who put it together", "AfterDav - quiénes lo hicieron"},
@@ -4177,7 +4177,7 @@ finally {
             {"interface sounds", "sonidos de interfaz"}, {"panel scale", "tamaño del panel"}, {"font scale", "tamaño del texto"},
             {"performance protection", "protección de rendimiento"}, {"terminal", "terminal"},
             {"check for updates", "buscar actualizaciones"}, {"release sound", "sonido al soltar"},
-            {"click sound", "sonido de clic"}, {"new click", "clic nuevo"}, {"floating button", "botón flotante"}, {"cycle stages", "cambiar etapa"},
+            {"click sound", "sonido de clic"}, {"pulse", "pulso"}, {"deep pulse", "pulso hondo"}, {"crisp pulse", "pulso nítido"}, {"soft pulse", "pulso suave"}, {"wood pulse", "pulso madera"}, {"floating button", "botón flotante"}, {"cycle stages", "cambiar etapa"},
             {"press a key...", "pulsa una tecla..."},
             {"tap a row, then press a key. esc cancels, backspace clears", "toca una fila y pulsa una tecla. esc cancela, retroceso borra"},
             {"tap a color to apply it", "toca un color para aplicarlo"},
@@ -4233,7 +4233,7 @@ finally {
                 "Theme: 46 colors for the whole panel, red is the default.\nGlow, style (glass, classic or potato), panel size and font size.\nSounds picks your click sound. Click sound, button look and button on/off are in the top row.\nExport copies your setup as text, import loads it back.\nTutorial replays the quick tour. Diagnostics copies version, device, settings and the last log lines for a bug report.\nCredits shows who made the mod.",
                 "Ticks per mode lets each vehicle (cube, ship, ball, ufo, wave, robot, spider, swing) use its own delay instead of the stage one.\nAuto means that mode follows the stage.\nTop row -5 / +5, bottom row - / +, tap a tile to go back to auto.",
                 "Hold your spam and the mod clicks for you at a steady, even rate. Stop and you get the button back.\nTrigger cps: how fast you must spam to start it (3 to 50).\nQuick start: takes over after 2 clicks instead of 3.\nGo straight: ship, wave, ufo and swing keep their height.\nMatch speed: copies your own spam speed.\nEach mode tile turns it on or off and sets its cps.",
-                "Draws the whole game at a lower resolution to gain fps, then stretches it to your screen. The panel stays sharp.\nResolution goes from 100% (normal) down to 20%. Use - / + or tap a preset.\nBlurry smooths the stretched image. Pixelated keeps hard square pixels. Mixed blends both looks.\nMSAA 4x smooths jagged edges (Windows only).\nBelow the controls you can see how many pixels the game is really drawing.\nThe three buttons at the bottom switch between the resolution, simple mode and boost pages.\nSIMPLE MODE: the big button turns it on or off. Then pick what to remove: player particles, effect particles (portals, pads, orbs), level particles (decoration), icon trail, fade trail, rings, impacts, spawn effect, or hide the wave trail. Each option works alone or together.\nBetter culling skips drawing particles outside the screen. The wave trail stays visible unless you hide it. ALL BUT WAVE picks everything except the wave, NONE clears every option.\nBOOST: FRAME EXTRAPOLATION skips drawing some frames and shows the last one moved with the camera, RATIO says how many frames share one real frame and AUTO does it only when the game is slow. DYNAMIC RES lowers the resolution by itself under load and raises it back, the resolution of the first page is its maximum and FLOOR its minimum. PARTICLE BUDGET draws only LIMIT particle systems per frame and skips the ones far outside the screen. AUTO LITE hides particles, trails, rings, impacts and spawn effects while the game is slow and brings them back after. The wave trail is never touched.\nUNLOCK FPS (beta, Android and iOS only): removes the frame limit your phone puts on the game. On iOS the limit is your screen refresh rate. The gear opens the limits: 60, 120, 144, 240, 360, no limit or extreme. Extreme forces the highest possible rate and can heat the phone and drain the battery, so it asks you to tap it twice.",
+                "Draws the whole game at a lower resolution to gain fps, then stretches it to your screen. The panel stays sharp.\nResolution goes from 100% (normal) down to 20%. Use - / + or tap a preset.\nBlurry smooths the stretched image. Pixelated keeps hard square pixels. Mixed blends both looks.\nMSAA 4x smooths jagged edges (Windows only).\nBelow the controls you can see how many pixels the game is really drawing.\nThe three buttons at the bottom switch between the resolution, simple mode and boost pages.\nSIMPLE MODE: the big button turns it on or off. Then pick what to remove: player particles, effect particles (portals, pads, orbs), level particles (decoration), icon trail, fade trail, rings, impacts, spawn effect, or hide the wave trail. Each option works alone or together.\nBetter culling skips drawing particles outside the screen. The wave trail stays visible unless you hide it. ALL BUT WAVE picks everything except the wave, NONE clears every option.\nBOOST: FRAME EXTRAPOLATION skips drawing some frames and shows the last one moved with the camera, RATIO says how many frames share one real frame and AUTO does it only when the game is slow. DYNAMIC RES lowers the resolution by itself under load and raises it back, the resolution of the first page is its maximum and FLOOR its minimum. PARTICLE BUDGET draws only LIMIT particle systems per frame and skips the ones far outside the screen. AUTO LITE hides particles, trails, rings, impacts and spawn effects while the game is slow and brings them back after. The wave trail is never touched.\nUNLOCK FPS: removes the frame limit of the game on PC, Mac, Android and iOS and turns vsync off where the system allows it. On iOS the limit is your screen refresh rate. The gear opens the limits: 60, 120, 144, 240, 360, no limit or extreme. Extreme forces the highest possible rate and can heat the device and drain the battery, so it asks you to tap it twice.",
                 "Opens the list of versions so you can update or go back to an older one.",
                 "PATH ASSIST: the mod steers while you spam, in wave, ship, ufo and swing.\nPAGE 1: path assist on/off. Human shake: moves like a person. Look further: plans ahead more. Fast start: 2 clicks. Starts at: cps that activates it. Sees ahead: reaction distance. Shake amount and delay. Wall space. Modes and max cps.\nPAGE 2: Portals: keeps helping after portals. Stay level: avoids drifting up or down. Light mode: more fps. See orbs: avoids deadly orbs. Wave and ship sight: how far it looks. Extra gap: more room from spikes. Level range: allowed drift. Work per frame: more is precise, less gives fps. Tight spots: extra moves in narrow places.\nPAGE 3: Portal start: helps right at the portal if you were clicking. Preload: less stutter. Max precision: never skips planning. Never give up. React early. Portal clicks and wait. Retry after. Turn pause.\nTap the bottom box to change page.",
             },
@@ -4243,7 +4243,7 @@ finally {
                 "Tema: 46 colores para todo el panel, el rojo es el de fábrica.\nBrillo, estilo (cristal, clásico o patata), tamaño del panel y del texto.\nSonidos elige el sonido de tu clic. El sonido de clic, el estilo del botón y el botón flotante están en la fila de arriba.\nExportar copia tu configuración como texto, importar la carga de nuevo.\nTutorial repite el recorrido rápido. Diagnóstico copia versión, dispositivo, ajustes y las últimas líneas del registro para reportar un fallo.\nCréditos muestra quién hizo el mod.",
                 "Ticks por modo deja que cada vehículo (cube, ship, ball, ufo, wave, robot, spider, swing) use su propio retraso en vez del de la etapa.\nAuto significa que ese modo sigue la etapa.\nFila de arriba -5 / +5, abajo - / +, toca un recuadro para volver a auto.",
                 "Mantén tu spam y el mod clickea por ti a un ritmo constante y parejo. Cuando paras, recuperas el botón.\nCps de activación: qué tan rápido debes spamear para que empiece (3 a 50).\nInicio rápido: toma el control tras 2 clics en vez de 3.\nIr recto: ship, wave, ufo y swing mantienen su altura.\nIgualar velocidad: copia tu propia velocidad de spam.\nCada recuadro de modo lo activa o apaga y fija sus cps.",
-                "Dibuja todo el juego a menor resolución para ganar fps y lo estira a tu pantalla. El panel se ve nítido igual.\nLa resolución va de 100% (normal) a 20%. Usa - / + o toca un preset.\nBorroso suaviza la imagen estirada. Pixelado deja píxeles cuadrados duros. Mixto combina ambos looks.\nMSAA 4x suaviza los bordes dentados (solo Windows).\nDebajo de los controles ves cuántos píxeles dibuja realmente el juego.\nLos tres botones de abajo cambian entre las páginas de resolución, modo simple y boost.\nMODO SIMPLE: el botón grande lo activa o apaga. Luego elige qué quitar: partículas del jugador, de efectos (portales, pads, orbes), del nivel (decoración), trail del icono, trail fade, anillos, impactos, efecto de spawn, o inclusive ocultar el trail del wave. Cada opción funciona sola o junto a otras.\nMejor culling evita dibujar partículas fuera de la pantalla. El trail del wave se queda visible salvo que lo ocultes. TODO MENOS WAVE elige todo menos el wave, NINGUNO limpia todas las opciones.\nBOOST: EXTRAPOLACIÓN DE FRAMES omite dibujar algunos frames y muestra el último movido con la cámara, RATIO dice cuántos frames comparten un frame real y AUTO lo hace solo cuando el juego va lento. RES DINÁMICA baja la resolución sola bajo carga y la sube de nuevo, la resolución de la primera página es su máximo y MÍNIMO su piso. LÍMITE DE PARTÍCULAS dibuja solo TOPE sistemas por frame y omite los que están lejos de la pantalla. AUTO LITE oculta partículas, trails, anillos, impactos y efectos de spawn mientras el juego va lento y los devuelve después. El trail del wave nunca se toca.\nDESBLOQUEAR FPS (beta, solo Android e iOS): quita el límite de fps que el celular le pone al juego. En iOS el tope es la frecuencia de tu pantalla. El engranaje abre los límites: 60, 120, 144, 240, 360, sin límite o agresivo. Agresivo fuerza el máximo posible y puede calentar el celular y gastar batería, por eso pide tocarlo dos veces.",
+                "Dibuja todo el juego a menor resolución para ganar fps y lo estira a tu pantalla. El panel se ve nítido igual.\nLa resolución va de 100% (normal) a 20%. Usa - / + o toca un preset.\nBorroso suaviza la imagen estirada. Pixelado deja píxeles cuadrados duros. Mixto combina ambos looks.\nMSAA 4x suaviza los bordes dentados (solo Windows).\nDebajo de los controles ves cuántos píxeles dibuja realmente el juego.\nLos tres botones de abajo cambian entre las páginas de resolución, modo simple y boost.\nMODO SIMPLE: el botón grande lo activa o apaga. Luego elige qué quitar: partículas del jugador, de efectos (portales, pads, orbes), del nivel (decoración), trail del icono, trail fade, anillos, impactos, efecto de spawn, o inclusive ocultar el trail del wave. Cada opción funciona sola o junto a otras.\nMejor culling evita dibujar partículas fuera de la pantalla. El trail del wave se queda visible salvo que lo ocultes. TODO MENOS WAVE elige todo menos el wave, NINGUNO limpia todas las opciones.\nBOOST: EXTRAPOLACIÓN DE FRAMES omite dibujar algunos frames y muestra el último movido con la cámara, RATIO dice cuántos frames comparten un frame real y AUTO lo hace solo cuando el juego va lento. RES DINÁMICA baja la resolución sola bajo carga y la sube de nuevo, la resolución de la primera página es su máximo y MÍNIMO su piso. LÍMITE DE PARTÍCULAS dibuja solo TOPE sistemas por frame y omite los que están lejos de la pantalla. AUTO LITE oculta partículas, trails, anillos, impactos y efectos de spawn mientras el juego va lento y los devuelve después. El trail del wave nunca se toca.\nDESBLOQUEAR FPS: quita el límite de fps del juego en PC, Mac, Android e iOS y apaga el vsync donde el sistema lo permite. En iOS el tope es la frecuencia de tu pantalla. El engranaje abre los límites: 60, 120, 144, 240, 360, sin límite o agresivo. Agresivo fuerza el máximo posible y puede calentar el equipo y gastar batería, por eso pide tocarlo dos veces.",
                 "Abre la lista de versiones para actualizar o volver a una anterior.",
                 "PATH ASSIST: el mod dirige mientras spameas, en wave, nave, ufo y swing.\nPÁGINA 1: activar o apagar. Movimiento humano: se mueve como persona. Ver más lejos: anticipa más. Inicio rápido: 2 clics. Se activa a: cps que lo encienden. Anticipación: con cuánto adelanto reacciona. Cuánto y cuándo tiembla. Distancia a paredes. Modos y cps máximos.\nPÁGINA 2: Portales: sigue ayudando tras un portal. Mantener nivel: evita subir o bajar de más. Modo ligero: más fps. Ver orbes: evita orbes mortales. Alcance wave y nave: cuánto mira. Espacio extra: más lejos de pinchos. Margen de nivel: desvío permitido. Cálculo por frame: más precisa, menos da fps. Pasillos estrechos: movimientos extra.\nPÁGINA 3: Inicio en portal: ayuda al entrar si venías clickeando. Precargar: menos tirón. Máx. precisión: nunca salta cálculos. No rendirse. Girar antes. Clics y espera de portal. Reintento. Pausa al girar.\nToca el cuadro de abajo para cambiar de página.",
             },
@@ -5615,9 +5615,10 @@ finally {
         );
     }
 
-    CCRect soundExtraRect() {
+    CCRect soundPulseRect(int pack) {
         auto card = soundCardRect();
-        return CCRect(card.getMinX() + 20.f, card.getMaxY() - 428.f, SOUND_CARD_WIDTH - 40.f, 32.f);
+        float const width = (SOUND_CARD_WIDTH - 40.f - SOUND_CELL_GAP * static_cast<float>(PULSE_PACKS - 1)) / static_cast<float>(PULSE_PACKS);
+        return CCRect(card.getMinX() + 20.f + static_cast<float>(pack) * (width + SOUND_CELL_GAP), card.getMaxY() - 428.f, width, 32.f);
     }
 
     CCRect configButtonRect(int index) {
@@ -10683,7 +10684,7 @@ finally {
             fitLabelToWidth(title, width - 90.f);
             sheet->addChild(title, 2);
         }
-        if (auto* subtitle = makeLabel("41 clicks for every device, press and release, volume up to 200%", false, 0.44f, faintTextColor())) {
+        if (auto* subtitle = makeLabel("85 clicks for every device, press and release, volume up to 200%", false, 0.44f, faintTextColor())) {
             subtitle->setAnchorPoint(CCPoint(0.f, 0.5f));
             subtitle->setPosition(CCPoint(22.f, height - 64.f));
             fitLabelToWidth(subtitle, width - 44.f);
@@ -10882,24 +10883,29 @@ finally {
                 m_soundCellsNode->addChild(label, 1);
             }
         }
-        auto const extra = soundExtraRect();
-        bool const picked = clickSoundChoice() == SOUND_VARIANTS * 2 + 1;
-        if (auto* back = makeDrawNode()) {
-            CCRect const local(0.f, 0.f, extra.size.width, extra.size.height);
+        static char const* const PULSE_NAMES[PULSE_PACKS] = { "pulse", "deep pulse", "crisp pulse", "soft pulse", "wood pulse" };
+        for (int pack = 0; pack < PULSE_PACKS; ++pack) {
+            auto const rect = soundPulseRect(pack);
+            bool const picked = clickSoundChoice() == SOUND_VARIANTS * 2 + 1 + pack;
+            auto* back = makeDrawNode();
+            if (!back) {
+                continue;
+            }
+            CCRect const local(0.f, 0.f, rect.size.width, rect.size.height);
             if (picked) {
                 drawCurvedRect(back, local, 10.f, color4(accentColor(), 70), color4(accentColor(), 230), 1.f);
             }
             else {
                 drawCurvedRect(back, local, 10.f, panelTint(8), panelTint(24), 1.f);
             }
-            back->setPosition(CCPoint(extra.getMinX() - card.getMinX(), extra.getMinY() - card.getMinY()));
+            back->setPosition(CCPoint(rect.getMinX() - card.getMinX(), rect.getMinY() - card.getMinY()));
             m_soundCellsNode->addChild(back, 0);
-            if (auto* label = makeLabel("new click", false, 0.46f, picked ? accentColor() : softTextColor())) {
+            if (auto* label = makeLabel(PULSE_NAMES[pack], false, 0.42f, picked ? accentColor() : softTextColor())) {
                 label->setPosition(CCPoint(
-                    extra.getMinX() - card.getMinX() + extra.size.width * 0.5f,
-                    extra.getMinY() - card.getMinY() + extra.size.height * 0.5f
+                    rect.getMinX() - card.getMinX() + rect.size.width * 0.5f,
+                    rect.getMinY() - card.getMinY() + rect.size.height * 0.5f
                 ));
-                fitLabelToWidth(label, extra.size.width - 10.f);
+                fitLabelToWidth(label, rect.size.width - 8.f);
                 m_soundCellsNode->addChild(label, 1);
             }
         }
@@ -10977,9 +10983,11 @@ finally {
                 return;
             }
         }
-        if (soundExtraRect().containsPoint(point)) {
-            pickSound(true, SOUND_VARIANTS + 1);
-            return;
+        for (int pack = 0; pack < PULSE_PACKS; ++pack) {
+            if (soundPulseRect(pack).containsPoint(point)) {
+                pickSound(true, SOUND_VARIANTS + 1 + pack);
+                return;
+            }
         }
     }
 
@@ -12177,9 +12185,7 @@ finally {
             texts[10] = liteNow ? std::string(es ? "lite activo: efectos ocultos" : "lite active: effects hidden")
                                 : std::string(es ? "lite en espera: el juego va fluido" : "lite waiting: the game is smooth");
         }
-        texts[11] = afterdav::unlock::supported()
-            ? std::string(es ? "desbloquear fps (beta): " : "unlock fps (beta): ") + onOff(unlockOn)
-            : std::string(es ? "desbloquear fps (beta): solo android e ios" : "unlock fps (beta): android and ios only");
+        texts[11] = std::string(es ? "desbloquear fps: " : "unlock fps: ") + onOff(unlockOn);
         texts[BOOST_GEAR] = " ";
         for (int option = 0; option < 7; ++option) {
             int const value = CAP_VALUES[option];
@@ -12210,9 +12216,9 @@ finally {
             line1 = " ";
             line2 = es ? "elige el máximo de fps para desbloquear fps" : "choose the frame limit for unlock fps";
             warning = m_capArmed
-                ? std::string(es ? "cuidado: puede calentar el celular. toca agresivo otra vez" : "warning: your phone may heat up. tap extreme again")
+                ? std::string(es ? "cuidado: puede calentar el equipo. toca agresivo otra vez" : "warning: your device may heat up. tap extreme again")
                 : (cap == afterdav::unlock::CAP_AGGRESSIVE
-                    ? std::string(es ? "modo agresivo: puede calentar el celular y gastar batería" : "extreme mode: it may heat your phone and drain battery")
+                    ? std::string(es ? "modo agresivo: puede calentar el equipo y gastar batería" : "extreme mode: it may heat your device and drain battery")
                     : std::string(es ? "agresivo fuerza el máximo posible" : "extreme forces the highest possible rate"));
         }
         spamSetText(m_boostInfoLabels[0], line1, 0.44f, SPAM_INNER_W - 4.f);
@@ -13102,7 +13108,7 @@ finally {
         FLAlertLayer::create(
             tr2("help", "ayuda").c_str(),
             tr2(
-                "AfterDav v4.5.2\n\n"
+                "AfterDav v5.5.5\n\n"
                 "F6 - cycle stages\n"
                 "F9 - open panel\n"
                 "F7 - toggle spam\n\n"
@@ -13112,13 +13118,13 @@ finally {
                 "Settings - style, themes, colors, sounds\n\n"
                 "Mini mode: drag to move, pinch to resize (70% or less: FPS HUD)\n"
                 "When minimized (<70%): shows FPS, resolution, temperature\n\n"
-                "Click sounds: 81 choices (40 PC + 40 Touch + Random)\n"
+                "Click sounds: 85 choices (40 PC + 40 Touch + 5 Pulse packs)\n"
                 "Spam CPS: 2-200 per mode\n"
                 "Wave assist: scales 0-1200 ticks\n\n"
                 "14 Boost modules: No Glow, Ground, Middleground, Death FX,\n"
                 "Shake, Menu Particles, Background, No Particles, No Trails,\n"
                 "Shine, Orb Rings, Spider Dash, Wave Trail, Progress Bar",
-                "AfterDav v4.5.2\n\n"
+                "AfterDav v5.5.5\n\n"
                 "F6 - cambiar etapa\n"
                 "F9 - abrir panel\n"
                 "F7 - alternar spam\n\n"
@@ -13128,7 +13134,7 @@ finally {
                 "Ajustes - estilo, temas, colores, sonidos\n\n"
                 "Mini mode: arrastra para mover, pellizca para redimensionar (70% o menos: HUD de FPS)\n"
                 "Al minimizar (<70%): muestra FPS, resolución, temperatura\n\n"
-                "Sonidos de clic: 81 opciones (40 PC + 40 Touch + Aleatorio)\n"
+                "Sonidos de clic: 85 opciones (40 PC + 40 Touch + 5 paquetes Pulso)\n"
                 "Spam CPS: 2-200 por modo\n"
                 "Asistencia wave: escala 0-1200 ticks\n\n"
                 "14 módulos Boost: Sin Brillo, Suelo, Intermedio, Muerte FX,\n"
@@ -16693,8 +16699,9 @@ finally {
         bool const isDual = !twoPlayer && playLayer->m_gameState.m_isDualMode && playLayer->m_player2;
         PlayerObject* player2 = isDual ? playLayer->m_player2 : nullptr;
         int const strength = g_pathCfg.strength;
-        int const horizon = std::max(6, st(dvpath::horizonFor(kind, mode == SM_SHIP, strength, g_pathCfg.safe)) * g_pathScale / 100 * (mode == SM_WAVE ? g_pathWaveSight : (mode == SM_SHIP ? g_pathShipSight : 100)) / 100);
         int const minGap = st(dvpath::gapFor(kind, g_pathCfg.cps[mode], tap ? 2 : 1)) + st(g_pathTurnGap);
+        int const sight = std::max(6, st(dvpath::horizonFor(kind, mode == SM_SHIP, strength, g_pathCfg.safe)) * g_pathScale / 100 * (mode == SM_WAVE ? g_pathWaveSight : (mode == SM_SHIP ? g_pathShipSight : 100)) / 100);
+        int const horizon = dvpath::reachFor(sight, minGap);
         bool const applied = state.hasAppliedInput;
         double const savedBudget = state.budgetMilliseconds;
         unsigned const frame = CCDirector::get()->getTotalFrames();
@@ -16705,7 +16712,7 @@ finally {
         ++g_pathCalls;
         double const frameLimit = g_pathCtl.urgent ? g_pathBudgetMs * 1.5 : g_pathBudgetMs;
         bool const saving = g_pathLight && !g_pathMax;
-        if (g_pathSpentMs >= frameLimit || (saving && g_pathAnchorSet && !g_pathCtl.urgent && (g_pathCalls & 1u))) {
+        if (g_pathSpentMs >= frameLimit || (saving && g_pathAnchorSet && !g_pathCtl.urgent && minGap <= 4 && (g_pathCalls & 1u))) {
             g_pathCtl.sync(applied);
             g_pathCtl.idle();
             return 0;

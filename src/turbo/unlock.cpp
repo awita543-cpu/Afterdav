@@ -6,7 +6,14 @@
 #include <cmath>
 #include <thread>
 
-#if defined(GEODE_IS_ANDROID)
+#if defined(GEODE_IS_WINDOWS)
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <Windows.h>
+#elif defined(GEODE_IS_MACOS)
+#include <OpenGL/OpenGL.h>
+#elif defined(GEODE_IS_ANDROID)
 #include <EGL/egl.h>
 #elif defined(GEODE_IS_IOS)
 #include <objc/message.h>
@@ -45,6 +52,75 @@ int g_swapTick = 0;
 
 bool g_applied = false;
 double g_saved = 0.0;
+
+struct Choice {
+    unsigned frame = 0;
+    bool loaded = false;
+    bool enabled = false;
+    int limit = 0;
+};
+
+Choice g_choice;
+
+Choice const& choice() {
+    auto* director = CCDirector::sharedDirector();
+    unsigned const frame = director ? director->getTotalFrames() : 0u;
+    if (g_choice.loaded && g_choice.frame == frame) {
+        return g_choice;
+    }
+    auto* mod = Mod::get();
+    if (mod) {
+        g_choice.enabled = mod->hasSetting(KEY_UNLOCK) && mod->getSettingValue<bool>(KEY_UNLOCK);
+        g_choice.limit = mod->hasSetting(KEY_CAP) ? static_cast<int>(mod->getSettingValue<int64_t>(KEY_CAP)) : 0;
+        g_choice.frame = frame;
+        g_choice.loaded = true;
+    }
+    return g_choice;
+}
+
+#if defined(GEODE_IS_WINDOWS) || defined(GEODE_IS_MACOS)
+
+double g_goal = 0.0;
+int g_savedSwap = -1;
+
+#if defined(GEODE_IS_WINDOWS)
+
+int readSwap() {
+    using Read = int(WINAPI*)();
+    static auto const read = reinterpret_cast<Read>(wglGetProcAddress("wglGetSwapIntervalEXT"));
+    return read ? read() : -1;
+}
+
+void writeSwap(int value) {
+    using Write = BOOL(WINAPI*)(int);
+    static auto const write = reinterpret_cast<Write>(wglGetProcAddress("wglSwapIntervalEXT"));
+    if (write && value >= 0) {
+        write(value);
+    }
+}
+
+#else
+
+int readSwap() {
+    CGLContextObj const context = CGLGetCurrentContext();
+    GLint value = -1;
+    if (!context || CGLGetParameter(context, kCGLCPSwapInterval, &value) != kCGLNoError) {
+        return -1;
+    }
+    return static_cast<int>(value);
+}
+
+void writeSwap(int value) {
+    CGLContextObj const context = CGLGetCurrentContext();
+    if (context && value >= 0) {
+        GLint const wanted = value;
+        CGLSetParameter(context, kCGLCPSwapInterval, &wanted);
+    }
+}
+
+#endif
+
+#endif
 
 void pace(int limit) {
     if (limit == CAP_AGGRESSIVE) {
@@ -179,28 +255,23 @@ void restoreRate() {
 }
 
 bool supported() {
-#if defined(GEODE_IS_ANDROID) || defined(GEODE_IS_IOS)
     return true;
-#else
-    return false;
-#endif
 }
 
 bool on() {
-    auto* mod = Mod::get();
-    return supported() && mod && mod->hasSetting(KEY_UNLOCK) && mod->getSettingValue<bool>(KEY_UNLOCK);
+    return choice().enabled;
 }
 
 void set(bool enabled) {
     auto* mod = Mod::get();
     if (supported() && mod && mod->hasSetting(KEY_UNLOCK)) {
         mod->setSettingValue<bool>(KEY_UNLOCK, enabled);
+        g_choice.loaded = false;
     }
 }
 
 int cap() {
-    auto* mod = Mod::get();
-    return mod && mod->hasSetting(KEY_CAP) ? static_cast<int>(mod->getSettingValue<int64_t>(KEY_CAP)) : 0;
+    return choice().limit;
 }
 
 void setCap(int value) {
@@ -208,6 +279,7 @@ void setCap(int value) {
     if (mod && mod->hasSetting(KEY_CAP)) {
         mod->setSettingValue<int64_t>(KEY_CAP, value);
         g_pace = Pace{};
+        g_choice.loaded = false;
     }
 }
 
@@ -265,6 +337,43 @@ void beginFrame() {
         return;
     }
     restoreRate();
+    g_applied = false;
+    g_swapTick = 0;
+#elif defined(GEODE_IS_WINDOWS) || defined(GEODE_IS_MACOS)
+    auto* director = CCDirector::sharedDirector();
+    if (!director) {
+        return;
+    }
+    bool const wanted = on() && !phone::coolActive();
+    if (!wanted && !g_applied) {
+        return;
+    }
+    double const current = director->getAnimationInterval();
+    if (wanted) {
+        int const limit = cap();
+        double const goal = limit > 0 ? 1.0 / static_cast<double>(limit) : UNLOCKED_INTERVAL;
+        bool const changedOutside = g_applied && std::abs(current - g_goal) > EPSILON;
+        if (!g_applied) {
+            g_savedSwap = readSwap();
+        }
+        if (!g_applied || changedOutside) {
+            g_saved = current;
+        }
+        if (!g_applied || changedOutside || ++g_swapTick >= SWAP_REFRESH) {
+            g_swapTick = 0;
+            writeSwap(0);
+        }
+        if (std::abs(current - goal) > EPSILON) {
+            director->setAnimationInterval(goal);
+        }
+        g_goal = goal;
+        g_applied = true;
+        return;
+    }
+    writeSwap(g_savedSwap);
+    if (g_saved > 0.0 && std::abs(current - g_goal) <= EPSILON) {
+        director->setAnimationInterval(g_saved);
+    }
     g_applied = false;
     g_swapTick = 0;
 #endif
