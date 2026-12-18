@@ -157,7 +157,6 @@ struct State {
     int dynPinned = 0;
     int dynHold = 0;
 
-    float viewRatio = 1.f;
     int viewW = 0;
     int viewH = 0;
     float texW = 1.f;
@@ -370,9 +369,8 @@ void applyTargetViewport() {
         return;
     }
     auto const pixels = g.target->getSprite()->getTexture()->getContentSizeInPixels();
-    float const ratio = std::clamp(g.viewRatio, 0.05f, 1.f);
-    g.viewW = std::max(1, static_cast<int>(std::lround(pixels.width * ratio)));
-    g.viewH = std::max(1, static_cast<int>(std::lround(pixels.height * ratio)));
+    g.viewW = std::max(1, static_cast<int>(std::lround(pixels.width)));
+    g.viewH = std::max(1, static_cast<int>(std::lround(pixels.height)));
     glViewport(0, 0, static_cast<GLsizei>(g.viewW), static_cast<GLsizei>(g.viewH));
 }
 
@@ -527,7 +525,7 @@ bool ensureTarget(CCDirector* director, CCEGLView* view, int percent, bool light
     g.light = light;
     g.fresh = true;
     auto const elapsed = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();
-    log::info("fps: render target {}x{} created in {:.1f} ms", pointsWidth, pointsHeight, elapsed);
+    log::debug("fps: render target {}x{} created in {:.1f} ms", pointsWidth, pointsHeight, elapsed);
     return true;
 }
 
@@ -666,7 +664,7 @@ float snapShift(float shift, float pixels) {
 }
 
 void drawFiltered(float shiftU, float shiftV, float feather = 0.f, float const* box = nullptr) {
-    bool const full = g.percent >= RESOLUTION_MAX && g.viewRatio >= 1.f;
+    bool const full = g.dynPercent >= RESOLUTION_MAX;
     switch (full ? Filter::Pixelated : g.filter) {
         case Filter::Pixelated:
             drawTarget(1.f, false, shiftU, shiftV, feather, box);
@@ -748,7 +746,6 @@ void updateDynamic() {
     int const base = g.percent;
     if (!g.dynWanted) {
         g.dynPercent = base;
-        g.viewRatio = 1.f;
         g.dynPressure = 0;
         g.dynCalm = 0;
         g.dynCooldown = 0;
@@ -761,13 +758,11 @@ void updateDynamic() {
     g.dynPercent = std::clamp(g.dynPercent, low, base);
     if (low >= base) {
         g.dynPercent = base;
-        g.viewRatio = 1.f;
         return;
     }
     if (g.dynHold > 0) {
         --g.dynHold;
         g.dynPercent = base;
-        g.viewRatio = 1.f;
         return;
     }
     bool const pressure = turbo::pressureAll();
@@ -791,7 +786,6 @@ void updateDynamic() {
         g.dynHold = DYNAMIC_HOLD_FRAMES;
         g.dynPercent = base;
         note("dynamic resolution paused, the lower resolution did not help so the limit is not the graphics");
-        g.viewRatio = 1.f;
         return;
     }
     if (pressure && g.dynPercent > low && g.dynCooldown == 0 && g.dynPressure >= DYNAMIC_DROP_FRAMES) {
@@ -811,7 +805,6 @@ void updateDynamic() {
     else if (g.dynSinceRaise == 1200 && g.dynCalmNeeded > DYNAMIC_CALM_MIN) {
         g.dynCalmNeeded = std::max(DYNAMIC_CALM_MIN, g.dynCalmNeeded / 2);
     }
-    g.viewRatio = std::clamp(static_cast<float>(g.dynPercent) / static_cast<float>(std::max(base, 1)), 0.05f, 1.f);
 }
 
 void teardown() {
@@ -1157,7 +1150,6 @@ bool begin(CCNode* scene) {
             restoreWindow();
         }
         g.verify = false;
-        g.viewRatio = 1.f;
         g.dynPercent = percent;
         return false;
     }
@@ -1177,7 +1169,7 @@ bool begin(CCNode* scene) {
         releaseTarget();
         forgetProgram();
     }
-    if (!ensureProgram() || !ensureTarget(director, view, percent, afterdav::phone::bufferOn() && !wantMsaa)) {
+    if (!ensureProgram() || !ensureTarget(director, view, std::clamp(g.dynPercent, RESOLUTION_MIN, RESOLUTION_MAX), afterdav::phone::bufferOn() && !wantMsaa)) {
         g.verify = false;
         return false;
     }
@@ -1274,7 +1266,7 @@ void finish(CCNode* scene) {
     }
     g.haveFrame = true;
 
-    bool const full = g.percent >= RESOLUTION_MAX && g.viewRatio >= 1.f;
+    bool const full = g.dynPercent >= RESOLUTION_MAX;
     switch (full ? Filter::Pixelated : g.filter) {
         case Filter::Pixelated:
             drawTarget(1.f, false);

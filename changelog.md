@@ -1,3 +1,10 @@
+# 5.5.6
+
+- Fix: Dynamic resolution no longer zooms the screen when it lowers the resolution, on any device.
+- Change: Dynamic resolution now resizes the render target itself instead of drawing into a part of a bigger one, so the picture is always shown at the right scale like the fixed resolution setting.
+- Change: The same resolution steps, floor and timing are used, only the way the lower resolution is drawn changed.
+- Build: Version is 5.5.6.
+
 # 5.5.5
 
 - New: Unlock FPS is out of beta and now also works on Windows and Mac, besides Android and iOS.

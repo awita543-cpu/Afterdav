@@ -1,4 +1,6 @@
-# DAV MOD 5.5.5
+# DAV MOD 5.5.6
+
+5.5.6: dynamic resolution no longer zooms the screen on any device.
 
 5.5.5: unlock fps on every platform, faster modules, better path assist and new Pulse click sounds.
 
