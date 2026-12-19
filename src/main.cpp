@@ -13122,7 +13122,7 @@ finally {
         FLAlertLayer::create(
             tr2("help", "ayuda").c_str(),
             tr2(
-                "AfterDav v5.5.7\n\n"
+                "AfterDav v5.5.8\n\n"
                 "F6 - cycle stages\n"
                 "F9 - open panel\n"
                 "F7 - toggle spam\n\n"
@@ -13138,7 +13138,7 @@ finally {
                 "14 Boost modules: No Glow, Ground, Middleground, Death FX,\n"
                 "Shake, Menu Particles, Background, No Particles, No Trails,\n"
                 "Shine, Orb Rings, Spider Dash, Wave Trail, Progress Bar",
-                "AfterDav v5.5.7\n\n"
+                "AfterDav v5.5.8\n\n"
                 "F6 - cambiar etapa\n"
                 "F9 - abrir panel\n"
                 "F7 - alternar spam\n\n"
@@ -17837,13 +17837,17 @@ finally {
         float midTickFraction = 0.f;
         float tickTravelX = state.tickDeltaX;
         if (state.tickDeltaSpeed > 0.01f && state.tickStartSpeed > 0.01f) {
-            tickTravelX *= std::clamp(state.tickStartSpeed / state.tickDeltaSpeed, 0.25f, 4.f);
+            float const liveSpeed = player1 && player1->m_playerSpeed > 0.01f ? player1->m_playerSpeed : state.tickStartSpeed;
+            tickTravelX *= std::clamp(liveSpeed / state.tickDeltaSpeed, 0.25f, 4.f);
         }
         if (state.tickDeltaDt > 0.0001f && state.tickLengthSeconds > 0.0001f) {
             tickTravelX *= std::clamp(state.tickLengthSeconds / state.tickDeltaDt, 0.125f, 8.f);
         }
         if (state.clickBetweenFramesSync && state.isInRealUpdate && player1 && std::abs(tickTravelX) > 0.01f) {
             midTickFraction = std::clamp((player1->getPosition().x - state.tickStartPositionX) / tickTravelX, 0.f, 0.999f);
+        }
+        if (currentTick - state.speedChangeTick <= 2) {
+            midTickFraction = 0.f;
         }
         state.firstStepScale = 1.f - midTickFraction;
         struct FirstStepReset {
@@ -18154,7 +18158,7 @@ finally {
         if (savedTick <= 0 && (state.sawSpeedChange || currentTick - state.speedChangeTick <= st(160)) && isPlainSearch && !g_simulationTimedOut && std::abs(tickTravelX) > 0.01f) {
             float const travel = std::abs(tickTravelX);
             auto const graceStart = std::chrono::steady_clock::now();
-            double const graceLimit = std::min(state.budgetMilliseconds * 2.0, budgetCeiling() * 1.5);
+            double const graceLimit = std::min(state.budgetMilliseconds, budgetCeiling());
             for (float factor : { 0.5f, -0.5f, 1.f, -1.f, 1.5f, -1.5f, 2.f, -2.f }) {
                 if (std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - graceStart).count() > graceLimit) {
                     break;
@@ -20055,15 +20059,14 @@ static float smoothAssistDelta(float dt) {
     if (!layer || layer->m_isPaused) {
         return dt;
     }
-    if (cost < 0.75) {
-        if (seconds < 0.1) {
-            g_assistRefDt += (seconds - g_assistRefDt) * 0.1;
+    bool const spike = cost >= 4.0 && seconds > g_assistRefDt * 1.75;
+    if (!spike) {
+        if (seconds < g_assistRefDt * 1.75) {
+            g_assistRefDt += (seconds - g_assistRefDt) * 0.05;
         }
         return dt;
     }
-    double const floorDt = std::min(seconds, g_assistRefDt * 1.05);
-    double const smoothed = std::max(seconds - cost / 1000.0, floorDt);
-    return static_cast<float>(smoothed);
+    return static_cast<float>(std::max(seconds - cost / 1000.0, g_assistRefDt * 1.5));
 }
 
 class $modify(BufScheduler, CCScheduler) {

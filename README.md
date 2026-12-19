@@ -1,4 +1,6 @@
-# DAV MOD 5.5.7
+# DAV MOD 5.5.8
+
+5.5.8: the screen moves at the exact same pace with and without the assist, and speed changes work without a hitch.
 
 5.5.7: dynamic resolution and low resolution give real fps, lite mode optimizes geometry heavy levels, and clicks saved by the assist no longer cause a hitch or a screen jump.
 

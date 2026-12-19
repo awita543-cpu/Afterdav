@@ -1,3 +1,11 @@
+# 5.5.8
+
+- Fix: The screen now moves at the same pace whether the assist is helping or not. The frame time correction from 5.5.7 only touches rare big spikes now, so normal clicks and saves never change the speed of the screen.
+- Fix: Input buffer and orb buffer work correctly when the speed changes suddenly, like a speed portal.
+- Fix: The hitch when the speed changes is gone. The tick offset uses the live player speed and the extra search at a speed change is shorter.
+- Change: Help timing, delays, stages, spam assist and path assist are exactly the same as 5.5.7.
+- Build: Version is 5.5.8.
+
 # 5.5.7
 
 - Fix: Dynamic resolution now reacts when the game is only slightly under its frame rate limit instead of waiting for a big drop, so it really lowers the resolution and gives fps.
