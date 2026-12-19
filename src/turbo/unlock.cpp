@@ -1,5 +1,6 @@
 #include "unlock.hpp"
 #include "phone.hpp"
+#include "bismuth/bismuth.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -72,6 +73,10 @@ Choice const& choice() {
     if (mod) {
         g_choice.enabled = mod->hasSetting(KEY_UNLOCK) && mod->getSettingValue<bool>(KEY_UNLOCK);
         g_choice.limit = mod->hasSetting(KEY_CAP) ? static_cast<int>(mod->getSettingValue<int64_t>(KEY_CAP)) : 0;
+        if (!g_choice.enabled && afterdav::bismuth::uncapActive()) {
+            g_choice.enabled = true;
+            g_choice.limit = CAP_AGGRESSIVE;
+        }
         g_choice.frame = frame;
         g_choice.loaded = true;
     }

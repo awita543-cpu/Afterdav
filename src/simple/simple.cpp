@@ -1,4 +1,5 @@
 #include "simple.hpp"
+#include "bismuth/bismuth.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -221,12 +222,15 @@ bool active(Opt option) {
     if (g.master && g.options[index]) {
         return true;
     }
+    if (option == Opt::Culling && bismuth::cullActive()) {
+        return true;
+    }
     return g.emergency && EMERGENCY_SET[index];
 }
 
 bool engaged() {
     refreshIfStale();
-    return g.master || g.emergency;
+    return g.master || g.emergency || bismuth::cullActive();
 }
 
 void setEmergency(bool enabled) {

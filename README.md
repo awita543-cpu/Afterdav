@@ -1,4 +1,6 @@
-# DAV MOD 5.5.8
+# DAV MOD 6.0.0
+
+6.0.0: new Bismuth (beta) module with Draw Divide for every platform, and the screen no longer stutters while the assist helps.
 
 5.5.8: the screen moves at the exact same pace with and without the assist, and speed changes work without a hitch.
 

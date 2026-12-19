@@ -2,6 +2,7 @@
 
 #include "turbo/turbo.hpp"
 #include "simple/simple.hpp"
+#include "bismuth/bismuth.hpp"
 
 #include <Geode/Geode.hpp>
 #include <Geode/modify/CCLabelBMFont.hpp>
@@ -48,11 +49,12 @@ void refresh() {
     g.frames = mod->hasSetting("fast-switch-frames")
         ? std::clamp(static_cast<int>(mod->getSettingValue<int64_t>("fast-switch-frames")), 10, 150)
         : 40;
-    g.hud = readBool("lift-hud", true);
-    g.particles = readBool("lift-particles", true);
-    g.sprite = readBool("lift-sprite", true);
-    g.streak = readBool("lift-streak", true);
-    g.label = readBool("lift-label", true);
+    bool const trim = afterdav::bismuth::trimActive();
+    g.hud = trim || readBool("lift-hud", true);
+    g.particles = trim || readBool("lift-particles", true);
+    g.sprite = trim || readBool("lift-sprite", true);
+    g.streak = trim || readBool("lift-streak", true);
+    g.label = trim || readBool("lift-label", true);
     g.loaded = true;
 }
 
@@ -91,7 +93,7 @@ int fastFrames() {
 }
 
 bool pressure() {
-    return turbo::pressureReal();
+    return turbo::pressureReal() || bismuth::trimActive();
 }
 
 bool inLevel() {

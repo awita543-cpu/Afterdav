@@ -8,9 +8,9 @@
   },
   "id": "after.dav",
   "name": "DavMod",
-  "version": "5.5.8",
+  "version": "6.0.0",
   "developer": "DavStudio",
-  "description": "a predictive input assist with spam assist, path assist, a clean control panel in english and spanish, built in help, optional interface sounds and extra fps modules.",
+  "description": "a predictive input assist with spam assist, path assist, a clean control panel in english and spanish, built in help, optional interface sounds, extra fps modules and bismuth (beta) with draw divide.",
   "tags": [
     "gameplay",
     "utility",
@@ -1436,6 +1436,67 @@
       "name": "remove border",
       "description": "hides the level border frame",
       "default": false
+    },
+    "bismuth-title": {
+      "type": "title",
+      "name": "bismuth (beta)",
+      "description": "heavy level fps module with draw divide. it is off by default. the same options live in the bismuth page of the fps tab"
+    },
+    "bismuth-mode": {
+      "type": "bool",
+      "name": "bismuth (beta)",
+      "description": "master switch. when on, every bismuth option below that is enabled is applied while you play a level",
+      "default": false
+    },
+    "bismuth-divide": {
+      "type": "bool",
+      "name": "draw divide",
+      "description": "the game logic and the input keep running every frame and the drawing only happens every few frames. the frames in between show the last drawn frame moved with the camera",
+      "default": true
+    },
+    "bismuth-ratio": {
+      "type": "int",
+      "name": "draw ratio",
+      "description": "one frame is drawn for every this many frames. 2 doubles the drawing speed at most and 8 multiplies it by eight. higher also means more visible ghosting",
+      "default": 3,
+      "min": 2,
+      "max": 8,
+      "control": {
+        "slider": true,
+        "arrows": true,
+        "input": true,
+        "arrow-step": 1
+      }
+    },
+    "bismuth-smart": {
+      "type": "bool",
+      "name": "only when the game is slow",
+      "description": "divides the drawing only while real frames take longer than the frame rate limit. when the game is fast it draws every frame normally",
+      "default": true
+    },
+    "bismuth-uncap": {
+      "type": "bool",
+      "name": "uncap loop",
+      "description": "removes the frame rate limit of the game loop while bismuth is on, so the logic and the input run as fast as the device allows. it can heat the device",
+      "default": false
+    },
+    "bismuth-trim": {
+      "type": "bool",
+      "name": "trim effects",
+      "description": "refreshes particles, trails, labels and the progress bar less often and skips invisible sprites in every level",
+      "default": false
+    },
+    "bismuth-cull": {
+      "type": "bool",
+      "name": "hard culling",
+      "description": "stops drawing and updating effects that are outside the screen",
+      "default": true
+    },
+    "bismuth-patches": {
+      "type": "bool",
+      "name": "sharp player",
+      "description": "redraws the area around the icon on the frames that are not drawn fully, so the player stays sharp",
+      "default": true
     },
     "extrap-title": {
       "type": "title",

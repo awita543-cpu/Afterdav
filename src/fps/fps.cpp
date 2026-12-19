@@ -3,6 +3,7 @@
 #include "turbo/turbo.hpp"
 #include "lift.hpp"
 #include "turbo/phone.hpp"
+#include "bismuth/bismuth.hpp"
 
 #include <Geode/modify/CCNode.hpp>
 #include <Geode/modify/CCRenderTexture.hpp>
@@ -227,6 +228,11 @@ void refreshConfig(bool force) {
     g.dynFloor = mod->hasSetting(KEY_DYNAMIC_FLOOR)
         ? std::clamp(static_cast<int>(mod->getSettingValue<int64_t>(KEY_DYNAMIC_FLOOR)), DYNAMIC_FLOOR_MIN, DYNAMIC_FLOOR_MAX)
         : 50;
+    if (afterdav::bismuth::divideActive()) {
+        g.extrapWanted = true;
+        g.extrapRatio = std::clamp(afterdav::bismuth::ratio(), afterdav::bismuth::RATIO_MIN, afterdav::bismuth::RATIO_MAX);
+        g.extrapAuto = afterdav::bismuth::smartActive();
+    }
 }
 
 GLuint compileShader(GLenum type, char const* source) {
@@ -1023,7 +1029,9 @@ bool extrapolate(CCNode* scene) {
     float const shiftV = snapShift(rawV, static_cast<float>(viewport[3]));
 
     drawFiltered(shiftU, shiftV);
-    drawPlayerPatches(win, CCPoint(current.x - g.camAtFrame.x, current.y - g.camAtFrame.y), viewport);
+    if (afterdav::bismuth::patchesActive()) {
+        drawPlayerPatches(win, CCPoint(current.x - g.camAtFrame.x, current.y - g.camAtFrame.y), viewport);
+    }
     if (g.uiSplit) {
         if (auto* ui = PlayLayer::get() ? PlayLayer::get()->m_uiLayer : nullptr) {
             if (ui->getParent() && ui->isVisible()) {

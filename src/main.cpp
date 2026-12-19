@@ -10,6 +10,7 @@
 #include "fps/fps.hpp"
 #include "fps/lift.hpp"
 #include "simple/simple.hpp"
+#include "bismuth/bismuth.hpp"
 #include "turbo/turbo.hpp"
 #include "turbo/extra.hpp"
 #include "turbo/phone.hpp"
@@ -267,6 +268,7 @@ namespace {
 
     double g_assistCostMs = 0.0;
     double g_assistRefDt = 1.0 / 60.0;
+    double g_assistDebt = 0.0;
 
     struct AssistCost {
         std::chrono::steady_clock::time_point begin = std::chrono::steady_clock::now();
@@ -5310,7 +5312,14 @@ finally {
         auto cell = fpsResRect();
         return CCRect(plus ? cell.getMaxX() - 34.f : cell.getMinX() + 4.f, cell.getMinY() + 3.f, 30.f, FPS_RES_H - 6.f);
     }
-    constexpr int FPS_PAGE_COUNT = 4;
+    constexpr int FPS_PAGE_COUNT = 5;
+    constexpr int FPS_PAGE_ORDER[FPS_PAGE_COUNT] = { 0, 1, 4, 2, 3 };
+    constexpr int BISMUTH_TILE_COUNT = 10;
+    constexpr int BISMUTH_ROW[BISMUTH_TILE_COUNT] = { 0, 0, 1, 1, 2, 2, 3, 3, 4, 4 };
+    constexpr int BISMUTH_COL[BISMUTH_TILE_COUNT] = { 0, 2, 0, 2, 0, 2, 0, 2, 0, 2 };
+    constexpr float BISMUTH_ROW_Y[5] = { 284.f, 246.f, 208.f, 170.f, 132.f };
+    constexpr float BISMUTH_ROW_H = 34.f;
+    constexpr float BISMUTH_INFO_Y[3] = { 108.f, 88.f, 68.f };
     constexpr int BOOST_TILE_COUNT = 20;
     constexpr int BOOST_GEAR = 12;
     constexpr int BOOST_CAP_FIRST = 13;
@@ -5428,8 +5437,19 @@ finally {
 
     CCRect fpsSwitchRect(int index) {
         float const total = SPAM_COL_W * 4.f + SPAM_COL_GAP * 3.f;
-        float const width = (total - SPAM_COL_GAP * 2.f) / static_cast<float>(FPS_PAGE_COUNT);
-        return CCRect(spamColX(0) + static_cast<float>(index) * (width + SPAM_COL_GAP), FPS_SWITCH_Y, width, FPS_SWITCH_H);
+        float const width = (total - SPAM_COL_GAP * static_cast<float>(FPS_PAGE_COUNT - 1)) / static_cast<float>(FPS_PAGE_COUNT);
+        int position = index;
+        for (int slot = 0; slot < FPS_PAGE_COUNT; ++slot) {
+            if (FPS_PAGE_ORDER[slot] == index) {
+                position = slot;
+                break;
+            }
+        }
+        return CCRect(spamColX(0) + static_cast<float>(position) * (width + SPAM_COL_GAP), FPS_SWITCH_Y, width, FPS_SWITCH_H);
+    }
+    CCRect bismuthTileRect(int index) {
+        float const width = SPAM_COL_W * 2.f + SPAM_COL_GAP;
+        return CCRect(spamColX(BISMUTH_COL[index]), BISMUTH_ROW_Y[BISMUTH_ROW[index]], width, BISMUTH_ROW_H);
     }
     CCRect boostTileRect(int index) {
         if (index >= BOOST_CAP_FIRST) {
@@ -6424,6 +6444,7 @@ finally {
         void refreshFps();
         void refreshFpsSwitch();
         void refreshSimple();
+        void refreshBismuth();
         void refreshBoost();
         void refreshExtra();
         void setExtraFromX(float x);
@@ -6499,6 +6520,7 @@ finally {
             SimpleMaster,
             SimpleBulk,
             SimpleOpt,
+            BismuthTile,
             BoostTile,
             ExtraToggle,
             ExtraSlider,
@@ -6665,6 +6687,11 @@ finally {
         CCLabelBMFont* m_simpleBulkLabels[2] = {};
         CCLabelBMFont* m_simpleOptLabels[SIMPLE_OPT_COUNT] = {};
         CCLabelBMFont* m_simpleInfoLabels[3] = {};
+        CCNode* m_bismuthPane = nullptr;
+        std::string m_bismuthSignature;
+        CCDrawNode* m_bismuthBar = nullptr;
+        CCLabelBMFont* m_bismuthLabels[BISMUTH_TILE_COUNT] = {};
+        CCLabelBMFont* m_bismuthInfoLabels[3] = {};
         CCNode* m_pathPane = nullptr;
         std::string m_pathSignature;
         int m_pathPage = 0;
@@ -8488,6 +8515,11 @@ finally {
         m_simpleBulkLabels[1] = nullptr;
         for (int index = 0; index < SIMPLE_OPT_COUNT; ++index) { m_simpleOptLabels[index] = nullptr; }
         for (int index = 0; index < 3; ++index) { m_simpleInfoLabels[index] = nullptr; }
+        m_bismuthPane = nullptr;
+        m_bismuthSignature.clear();
+        m_bismuthBar = nullptr;
+        for (int index = 0; index < BISMUTH_TILE_COUNT; ++index) { m_bismuthLabels[index] = nullptr; }
+        for (int index = 0; index < 3; ++index) { m_bismuthInfoLabels[index] = nullptr; }
         m_pathPane = nullptr;
         m_pathSignature.clear();
         m_pathBar = nullptr;
@@ -8692,7 +8724,7 @@ finally {
             m_deck->addChild(mark, 3);
         }
 
-        if (auto* brandName = makeBrandWordmark("AfterDav 5.0", 0.74f)) {
+        if (auto* brandName = makeBrandWordmark("AfterDav 6.0", 0.74f)) {
             brandName->setPosition(CCPoint(MARGIN + 42.f, HEADER_Y));
             m_deck->addChild(brandName, 3);
         }
@@ -9421,6 +9453,28 @@ finally {
                 label->setPosition(CCPoint(SPAM_INNER_X + 2.f, SIMPLE_PANE_INFO_Y[index]));
                 m_simplePane->addChild(label, 2);
                 m_simpleInfoLabels[index] = label;
+            }
+        }
+        m_bismuthPane = CCNode::create();
+        m_bismuthPane->setPosition(CCPoint(0.f, 0.f));
+        m_bismuthPane->setVisible(false);
+        m_fpsPane->addChild(m_bismuthPane, 1);
+        m_bismuthBar = makeDrawNode();
+        m_bismuthPane->addChild(m_bismuthBar, 1);
+        for (int index = 0; index < BISMUTH_TILE_COUNT; ++index) {
+            auto rect = bismuthTileRect(index);
+            if (auto* label = makeLabel("-", false, index == 0 ? 0.62f : 0.56f, softTextColor())) {
+                label->setPosition(CCPoint(rect.getMidX(), rect.getMidY()));
+                m_bismuthPane->addChild(label, 2);
+                m_bismuthLabels[index] = label;
+            }
+        }
+        for (int index = 0; index < 3; ++index) {
+            if (auto* label = makeLabel("-", false, 0.44f, index == 0 ? softTextColor() : faintTextColor())) {
+                label->setAnchorPoint(CCPoint(0.f, 0.5f));
+                label->setPosition(CCPoint(SPAM_INNER_X + 2.f, BISMUTH_INFO_Y[index]));
+                m_bismuthPane->addChild(label, 2);
+                m_bismuthInfoLabels[index] = label;
             }
         }
         m_extraPane = CCNode::create();
@@ -11680,7 +11734,8 @@ finally {
         bool const simplePage = m_fpsPage == 1;
         bool const boostPage = m_fpsPage == 2;
         bool const extraPage = m_fpsPage == 3;
-        bool const mainShown = !simplePage && !boostPage && !extraPage;
+        bool const bismuthPage = m_fpsPage == 4;
+        bool const mainShown = !simplePage && !boostPage && !extraPage && !bismuthPage;
         if (m_fpsBar->isVisible() != mainShown) { m_fpsBar->setVisible(mainShown); }
         if (m_fpsStatusLabel && m_fpsStatusLabel->isVisible() != true) { m_fpsStatusLabel->setVisible(true); }
         if (m_fpsDescLabel) { m_fpsDescLabel->setVisible(mainShown); }
@@ -11693,6 +11748,11 @@ finally {
         if (m_simplePane && m_simplePane->isVisible() != simplePage) { m_simplePane->setVisible(simplePage); }
         if (m_boostPane && m_boostPane->isVisible() != boostPage) { m_boostPane->setVisible(boostPage); }
         if (m_extraPane && m_extraPane->isVisible() != extraPage) { m_extraPane->setVisible(extraPage); }
+        if (m_bismuthPane && m_bismuthPane->isVisible() != bismuthPage) { m_bismuthPane->setVisible(bismuthPage); }
+        if (bismuthPage) {
+            refreshBismuth();
+            return;
+        }
         if (extraPage) {
             refreshExtra();
             return;
@@ -11807,7 +11867,8 @@ finally {
         int const extraCount = (extra::thinOn() ? 1 : 0) + (extra::freezeOn() ? 1 : 0) + (extra::cleanOn() ? 1 : 0)
             + (phone::texturesOn() ? 1 : 0) + (phone::coolOn() ? 1 : 0) + (phone::bufferOn() ? 1 : 0)
             + afterdav::boost::activeCount();
-        std::string const signature = fmt::format("{}|{}|{}|{}|{}", m_fpsPage, master, es, boostCount, extraCount);
+        bool const bismuthMaster = bismuth::masterOn();
+        std::string const signature = fmt::format("{}|{}|{}|{}|{}|{}", m_fpsPage, master, es, boostCount, extraCount, bismuthMaster);
         bool const redraw = signature != m_fpsSwitchSignature;
         if (redraw) {
             m_fpsSwitchSignature = signature;
@@ -11829,6 +11890,7 @@ finally {
         spamSetText(m_fpsSwitchLabels[1], simpleText, 0.54f, switchWidth);
         spamSetText(m_fpsSwitchLabels[2], fmt::format("boost: {}/5", boostCount), 0.54f, switchWidth);
         spamSetText(m_fpsSwitchLabels[3], fmt::format("extra: {}/15", extraCount), 0.54f, switchWidth);
+        spamSetText(m_fpsSwitchLabels[4], bismuthMaster ? "bismuth (beta): on" : "bismuth (beta)", 0.54f, switchWidth);
     }
 
     void AfterdavOverlay::refreshSimple() {
@@ -11918,6 +11980,97 @@ finally {
             std::string const text = master
                 ? fmt::format("{} {}/{}", es ? "modo simple" : "simple mode", active, SIMPLE_OPT_COUNT)
                 : std::string(es ? "modo simple apagado" : "simple mode off");
+            spamSetText(m_fpsStatusLabel, text, 0.58f, 300.f);
+            ccColor3B const color = master ? accentColor() : faintTextColor();
+            auto const current = m_fpsStatusLabel->getColor();
+            if (current.r != color.r || current.g != color.g || current.b != color.b) {
+                m_fpsStatusLabel->setColor(color);
+            }
+        }
+    }
+
+    void AfterdavOverlay::refreshBismuth() {
+        if (!m_bismuthBar || !m_bismuthPane) {
+            return;
+        }
+        bool const es = uiSpanish();
+        bool const master = bismuth::masterOn();
+        int const ratio = bismuth::ratio();
+        bool on[BISMUTH_TILE_COUNT] = {};
+        on[0] = master;
+        on[2] = bismuth::optionOn(bismuth::Opt::Divide);
+        on[3] = bismuth::optionOn(bismuth::Opt::Smart);
+        on[4] = bismuth::optionOn(bismuth::Opt::Uncap);
+        on[5] = bismuth::optionOn(bismuth::Opt::Trim);
+        on[6] = bismuth::optionOn(bismuth::Opt::Cull);
+        on[7] = bismuth::optionOn(bismuth::Opt::Patches);
+        std::string signature = fmt::format("{}|{}|{}", es, master, ratio);
+        for (int index = 0; index < BISMUTH_TILE_COUNT; ++index) {
+            signature += on[index] ? '1' : '0';
+        }
+        bool const redraw = signature != m_bismuthSignature;
+        if (redraw) {
+            m_bismuthSignature = signature;
+            glass::clear(m_bismuthBar);
+            for (int index = 0; index < BISMUTH_TILE_COUNT; ++index) {
+                bool const action = index == 1 || index == 8 || index == 9;
+                bool const lit = on[index];
+                if (action) {
+                    drawCurvedRect(m_bismuthBar, bismuthTileRect(index), 8.f, color4(accentColor(), 34), color4(accentColor(), 130), 1.f);
+                }
+                else if (index == 0) {
+                    drawCurvedRect(m_bismuthBar, bismuthTileRect(index), 8.f,
+                        lit ? color4(accentColor(), 70) : panelTint(8), lit ? color4(accentColor(), 200) : panelTint(26), 1.f);
+                }
+                else {
+                    drawCurvedRect(m_bismuthBar, bismuthTileRect(index), 8.f,
+                        lit ? color4(accentColor(), master ? 52 : 24) : panelTint(8),
+                        lit ? color4(accentColor(), master ? 170 : 90) : panelTint(26), 1.f);
+                }
+                if (m_bismuthLabels[index]) {
+                    m_bismuthLabels[index]->setColor(action ? onSurfaceStrong() : (lit ? onSurfaceStrong() : softTextColor()));
+                }
+            }
+        }
+
+        float const labelWidth = SPAM_COL_W * 2.f - 14.f;
+        auto const state = [es](bool value) { return std::string(es ? (value ? "sí" : "no") : (value ? "on" : "off")); };
+        spamSetText(m_bismuthLabels[0], es ? (master ? "bismuth (beta): on" : "bismuth (beta): off")
+                                           : (master ? "bismuth (beta): on" : "bismuth (beta): off"), 0.62f, labelWidth);
+        spamSetText(m_bismuthLabels[1], es ? "restablecer" : "reset", 0.56f, labelWidth);
+        spamSetText(m_bismuthLabels[2], fmt::format("draw divide {}x: {}", ratio, state(on[2])), 0.52f, labelWidth);
+        spamSetText(m_bismuthLabels[3], fmt::format("{}: {}", es ? "solo si hay lag" : "only when slow", state(on[3])), 0.52f, labelWidth);
+        spamSetText(m_bismuthLabels[4], fmt::format("{}: {}", es ? "sin límite de loop" : "uncap loop", state(on[4])), 0.52f, labelWidth);
+        spamSetText(m_bismuthLabels[5], fmt::format("{}: {}", es ? "recorte de efectos" : "trim effects", state(on[5])), 0.52f, labelWidth);
+        spamSetText(m_bismuthLabels[6], fmt::format("{}: {}", es ? "culling agresivo" : "hard culling", state(on[6])), 0.52f, labelWidth);
+        spamSetText(m_bismuthLabels[7], fmt::format("{}: {}", es ? "jugador nítido" : "sharp player", state(on[7])), 0.52f, labelWidth);
+        spamSetText(m_bismuthLabels[8], fmt::format("- draw ratio ({}x)", ratio), 0.56f, labelWidth);
+        spamSetText(m_bismuthLabels[9], fmt::format("+ draw ratio ({}x)", ratio), 0.56f, labelWidth);
+
+        int const active = bismuth::optionsOnCount();
+        std::string line1;
+        if (master) {
+            line1 = es ? fmt::format("bismuth (beta) activo: {} de {} opciones, dibuja 1 de cada {} frames", active, bismuth::OPT_COUNT, ratio)
+                       : fmt::format("bismuth (beta) is on: {} of {} options, it draws 1 of every {} frames", active, bismuth::OPT_COUNT, ratio);
+        }
+        else {
+            line1 = es ? "bismuth (beta) apagado: actívalo arriba para aplicar las opciones elegidas"
+                       : "bismuth (beta) is off: turn it on above to apply the options you picked";
+        }
+        std::string const line2 = es
+            ? "draw divide: la lógica y el input corren cada frame, el dibujo solo cada cierto número de frames"
+            : "draw divide: logic and input run every frame, drawing only happens every few frames";
+        std::string const line3 = es
+            ? "beta: puede mostrar un poco de ghosting. el límite de loop sube los fps reales del juego"
+            : "beta: it can show a little ghosting. uncap loop raises the real frame rate of the game";
+        spamSetText(m_bismuthInfoLabels[0], line1, 0.44f, SPAM_INNER_W - 4.f);
+        spamSetText(m_bismuthInfoLabels[1], line2, 0.44f, SPAM_INNER_W - 4.f);
+        spamSetText(m_bismuthInfoLabels[2], line3, 0.44f, SPAM_INNER_W - 4.f);
+
+        if (m_fpsStatusLabel) {
+            std::string const text = master
+                ? fmt::format("bismuth (beta) {}/{}", active, bismuth::OPT_COUNT)
+                : std::string(es ? "bismuth (beta) apagado" : "bismuth (beta) off");
             spamSetText(m_fpsStatusLabel, text, 0.58f, 300.f);
             ccColor3B const color = master ? accentColor() : faintTextColor();
             auto const current = m_fpsStatusLabel->getColor();
@@ -13122,13 +13275,13 @@ finally {
         FLAlertLayer::create(
             tr2("help", "ayuda").c_str(),
             tr2(
-                "AfterDav v5.5.8\n\n"
+                "AfterDav v6.0.0\n\n"
                 "F6 - cycle stages\n"
                 "F9 - open panel\n"
                 "F7 - toggle spam\n\n"
                 "Panel tabs:\n"
                 "Modes - stages, orb buffer, spam\n"
-                "FPS - resolution, extrapolation, turbo, simple\n"
+                "FPS - resolution, extrapolation, turbo, simple, bismuth (beta)\n"
                 "Settings - style, themes, colors, sounds\n\n"
                 "Mini mode: drag to move, pinch to resize (70% or less: FPS HUD)\n"
                 "When minimized (<70%): shows FPS, resolution, temperature\n\n"
@@ -13138,13 +13291,13 @@ finally {
                 "14 Boost modules: No Glow, Ground, Middleground, Death FX,\n"
                 "Shake, Menu Particles, Background, No Particles, No Trails,\n"
                 "Shine, Orb Rings, Spider Dash, Wave Trail, Progress Bar",
-                "AfterDav v5.5.8\n\n"
+                "AfterDav v6.0.0\n\n"
                 "F6 - cambiar etapa\n"
                 "F9 - abrir panel\n"
                 "F7 - alternar spam\n\n"
                 "Pestañas del panel:\n"
                 "Modos - etapas, orb buffer, spam\n"
-                "FPS - resolución, extrapolación, turbo, simple\n"
+                "FPS - resolución, extrapolación, turbo, simple, bismuth (beta)\n"
                 "Ajustes - estilo, temas, colores, sonidos\n\n"
                 "Mini mode: arrastra para mover, pellizca para redimensionar (70% o menos: HUD de FPS)\n"
                 "Al minimizar (<70%): muestra FPS, resolución, temperatura\n\n"
@@ -14502,6 +14655,14 @@ finally {
                 }
             }
         }
+        if (m_activeTab == 5 && m_fpsPage == 4) {
+            for (int index = 0; index < BISMUTH_TILE_COUNT; ++index) {
+                if (bismuthTileRect(index).containsPoint(point)) {
+                    if (stageSlot) { *stageSlot = index; }
+                    return HitTarget::BismuthTile;
+                }
+            }
+        }
         if (m_activeTab == 5 && m_fpsPage == 3) {
             for (int index = 0; index < EXTRA_TILE_COUNT; ++index) {
                 if (extraTileRect(index).containsPoint(point)) {
@@ -15082,6 +15243,34 @@ finally {
             }
             else if (slot >= 0 && slot < SIMPLE_OPT_COUNT) {
                 simple::setOption(slot, !simple::optionOn(slot));
+            }
+            refreshFps();
+            return;
+        }
+
+        if (target == HitTarget::BismuthTile) {
+            int const slot = m_pressedStageSlot;
+            switch (slot) {
+                case 0: {
+                    bool const next = !bismuth::masterOn();
+                    bismuth::setMaster(next);
+                    fps::reset();
+                    say("bismuth {}", next ? "on" : "off");
+                    break;
+                }
+                case 1:
+                    bismuth::resetDefaults();
+                    fps::reset();
+                    break;
+                case 2: bismuth::setOption(bismuth::Opt::Divide, !bismuth::optionOn(bismuth::Opt::Divide)); fps::reset(); break;
+                case 3: bismuth::setOption(bismuth::Opt::Smart, !bismuth::optionOn(bismuth::Opt::Smart)); fps::reset(); break;
+                case 4: bismuth::setOption(bismuth::Opt::Uncap, !bismuth::optionOn(bismuth::Opt::Uncap)); break;
+                case 5: bismuth::setOption(bismuth::Opt::Trim, !bismuth::optionOn(bismuth::Opt::Trim)); break;
+                case 6: bismuth::setOption(bismuth::Opt::Cull, !bismuth::optionOn(bismuth::Opt::Cull)); break;
+                case 7: bismuth::setOption(bismuth::Opt::Patches, !bismuth::optionOn(bismuth::Opt::Patches)); break;
+                case 8: bismuth::setRatio(bismuth::ratio() - 1); fps::reset(); break;
+                case 9: bismuth::setRatio(bismuth::ratio() + 1); fps::reset(); break;
+                default: break;
             }
             refreshFps();
             return;
@@ -20053,20 +20242,37 @@ static float smoothAssistDelta(float dt) {
     g_assistCostMs = 0.0;
     double const seconds = static_cast<double>(dt);
     if (!(seconds > 0.0) || seconds > 0.25) {
+        g_assistDebt = 0.0;
         return dt;
     }
     auto* layer = PlayLayer::get();
     if (!layer || layer->m_isPaused) {
+        g_assistDebt = 0.0;
         return dt;
     }
-    bool const spike = cost >= 4.0 && seconds > g_assistRefDt * 1.75;
-    if (!spike) {
+    double const costSeconds = cost / 1000.0;
+    if (costSeconds < 0.00015) {
         if (seconds < g_assistRefDt * 1.75) {
             g_assistRefDt += (seconds - g_assistRefDt) * 0.05;
         }
+        if (g_assistDebt > 0.0 && seconds < g_assistRefDt * 1.25) {
+            double const repay = std::min(g_assistDebt, g_assistRefDt * 0.2);
+            g_assistDebt -= repay;
+            return static_cast<float>(seconds + repay);
+        }
         return dt;
     }
-    return static_cast<float>(std::max(seconds - cost / 1000.0, g_assistRefDt * 1.5));
+    double const excess = seconds - g_assistRefDt;
+    if (!(excess > g_assistRefDt * 0.04)) {
+        return dt;
+    }
+    double const room = std::max(0.0, g_assistRefDt * 3.0 - g_assistDebt);
+    double const removed = std::min({ costSeconds, excess, room });
+    if (!(removed > 0.0)) {
+        return dt;
+    }
+    g_assistDebt += removed;
+    return static_cast<float>(seconds - removed);
 }
 
 class $modify(BufScheduler, CCScheduler) {

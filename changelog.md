@@ -1,3 +1,14 @@
+# 6.0.0
+
+- New: Bismuth (beta) in the FPS tab, next to simple mode. It is off by default and every option can be turned on or off on its own.
+- New: Draw Divide. The game logic and the input keep running every frame and the drawing happens every few frames, from 2 to 8. The frames in between show the last drawn frame moved with the camera, so heavy levels reach many more fps on Android, iOS, Windows and macOS.
+- New: Bismuth options for only dividing when the game is slow, uncapping the game loop, trimming effects, hard culling of what is outside the screen and a sharp player area on the frames that are not fully drawn.
+- New: Draw ratio buttons and a reset button in the Bismuth page.
+- Fix: The tiny stutters and screen jumps while the assist helps are gone. The time the assist spends is now taken out of the next frame step on every frame it appears, and given back slowly, so the click is the one that gets a tiny delay and the screen stays smooth.
+- Change: The panel shows AfterDav 6.0.
+- Change: Help timing, delays, stages, spam assist and path assist are exactly the same as 5.5.8.
+- Build: Version is 6.0.0.
+
 # 5.5.8
 
 - Fix: The screen now moves at the same pace whether the assist is helping or not. The frame time correction from 5.5.7 only touches rare big spikes now, so normal clicks and saves never change the speed of the screen.
