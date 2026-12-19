@@ -42,10 +42,9 @@ constexpr int DYNAMIC_CALM_MAX = 2400;
 constexpr int DYNAMIC_PIN_FRAMES = 300;
 constexpr int DYNAMIC_HOLD_FRAMES = 1800;
 constexpr float EXTRAP_MAX_SHIFT = 0.15f;
-constexpr float EXTRAP_MAX_PLAYER_JUMP = 42.f;
+constexpr float EXTRAP_MAX_PLAYER_JUMP = 20.f;
 constexpr float PLAYER_PATCH_MIN = 22.f;
 constexpr float PLAYER_PATCH_MAX = 46.f;
-constexpr float PLAYER_FEATHER = 7.f;
 constexpr int MSAA_SAMPLES = 4;
 constexpr GLuint DEPTH_STENCIL_FORMAT = 0x88F0;
 constexpr double RESUME_GAP_SECONDS = 0.25;
@@ -59,6 +58,10 @@ constexpr int ADAPT_INTERVAL = 12;
 constexpr double SAMPLE_CEILING = 0.5;
 constexpr unsigned CONFIG_INTERVAL = 20;
 constexpr unsigned HEALTHY_FRAMES = 600;
+constexpr int SETTLE_FRAMES = 20;
+constexpr int FUTILE_LIMIT = 90;
+constexpr int FUTILE_PAUSE = 600;
+constexpr double FUTILE_RATIO = 0.8;
 
 char const* const QUAD_VERTEX =
     "attribute vec4 a_position;\n"
@@ -171,6 +174,11 @@ struct State {
     bool playerFlip[2] = { false, false };
     bool playerSpider[2] = { false, false };
     float playerRadius[2] = { 30.f, 30.f };
+    int playerMode[2] = { 0, 0 };
+    float playerScale[2] = { 1.f, 1.f };
+    int settle = 0;
+    int futile = 0;
+    int pauseExtrap = 0;
     unsigned sceneKids = 0;
     float share = 0.f;
 
@@ -705,10 +713,12 @@ bool playerPoint(int slot, CCPoint& out) {
     return std::isfinite(out.x) && std::isfinite(out.y);
 }
 
-void playerTraits(int slot, bool& flip, bool& spider, float& radius) {
+void playerTraits(int slot, bool& flip, bool& spider, float& radius, int& mode, float& scale) {
     flip = false;
     spider = false;
     radius = 30.f;
+    mode = 0;
+    scale = 1.f;
     auto* layer = PlayLayer::get();
     if (!layer) {
         return;
@@ -719,6 +729,10 @@ void playerTraits(int slot, bool& flip, bool& spider, float& radius) {
     }
     flip = player->m_isUpsideDown;
     spider = player->m_isSpider;
+    mode = (player->m_isShip ? 1 : 0) | (player->m_isBird ? 2 : 0) | (player->m_isBall ? 4 : 0)
+        | (player->m_isDart ? 8 : 0) | (player->m_isRobot ? 16 : 0) | (player->m_isSpider ? 32 : 0)
+        | (player->m_isSwing ? 64 : 0);
+    scale = player->getScale();
     CCSize const size = player->getScaledContentSize();
     float const body = std::max(size.width, size.height);
     if (std::isfinite(body) && body > 0.f) {
@@ -907,7 +921,13 @@ bool playerJumped(CCSize const& win) {
         bool flip = false;
         bool spider = false;
         float radius = 0.f;
-        playerTraits(slot, flip, spider, radius);
+        int mode = 0;
+        float scale = 1.f;
+        playerTraits(slot, flip, spider, radius, mode, scale);
+        if (mode != g.playerMode[slot] || std::abs(scale - g.playerScale[slot]) > 0.001f) {
+            g.settle = SETTLE_FRAMES;
+            return true;
+        }
         if (flip != g.playerFlip[slot] || spider != g.playerSpider[slot]) {
             return true;
         }
@@ -917,47 +937,6 @@ bool playerJumped(CCSize const& win) {
         }
     }
     return false;
-}
-
-void drawPlayerPatches(CCSize const& win, CCPoint const& camMove, GLint const* viewport) {
-    float const scaleX = static_cast<float>(viewport[2]) / win.width;
-    float const scaleY = static_cast<float>(viewport[3]) / win.height;
-    GLboolean const scissorWas = glIsEnabled(GL_SCISSOR_TEST);
-    GLint previousBox[4] = { 0, 0, 0, 0 };
-    glGetIntegerv(GL_SCISSOR_BOX, previousBox);
-    glEnable(GL_SCISSOR_TEST);
-    for (int slot = 0; slot < 2; ++slot) {
-        CCPoint now = CCPointZero;
-        if (!g.playerValid[slot] || !playerPoint(slot, now)) {
-            continue;
-        }
-        CCPoint const at = g.playerAt[slot];
-        CCPoint const ghost = CCPoint(at.x + camMove.x, at.y + camMove.y);
-        float const pad = g.playerRadius[slot];
-        float const minX = std::min(now.x, ghost.x) - pad;
-        float const maxX = std::max(now.x, ghost.x) + pad;
-        float const minY = std::min(now.y, ghost.y) - pad;
-        float const maxY = std::max(now.y, ghost.y) + pad;
-        int const x0 = std::max(viewport[0], viewport[0] + static_cast<int>(std::floor(minX * scaleX)));
-        int const y0 = std::max(viewport[1], viewport[1] + static_cast<int>(std::floor(minY * scaleY)));
-        int const x1 = std::min(viewport[0] + viewport[2], viewport[0] + static_cast<int>(std::ceil(maxX * scaleX)));
-        int const y1 = std::min(viewport[1] + viewport[3], viewport[1] + static_cast<int>(std::ceil(maxY * scaleY)));
-        if (x1 <= x0 || y1 <= y0) {
-            continue;
-        }
-        glScissor(x0, y0, x1 - x0, y1 - y0);
-        float const box[4] = { static_cast<float>(x0), static_cast<float>(y0), static_cast<float>(x1), static_cast<float>(y1) };
-        float const feather = std::min(PLAYER_FEATHER * std::max(scaleX, scaleY), 0.5f * static_cast<float>(std::min(x1 - x0, y1 - y0)));
-        float const shiftU = snapShift(-(now.x - at.x) / win.width, static_cast<float>(viewport[2]));
-        float const shiftV = snapShift(-(now.y - at.y) / win.height, static_cast<float>(viewport[3]));
-        drawFiltered(shiftU, shiftV, feather, box);
-    }
-    if (scissorWas) {
-        glScissor(previousBox[0], previousBox[1], previousBox[2], previousBox[3]);
-    }
-    else {
-        glDisable(GL_SCISSOR_TEST);
-    }
 }
 
 void drawHudPatches(CCSize const& win, GLint const* viewport) {
@@ -1218,6 +1197,24 @@ void tickFrame() {
             g.adaptive = want > g.adaptive ? want : (want < g.adaptive ? g.adaptive - 1 : g.adaptive);
         }
         g.share += ((g.lastReal ? 0.f : 1.f) - g.share) * 0.05f;
+        if (g.pauseExtrap > 0) {
+            --g.pauseExtrap;
+        }
+        else if (g.extraSeen && g.share > 0.2f) {
+            double const real = turbo::frameReal();
+            if (real > 0.0 && g.extraCost > real * FUTILE_RATIO) {
+                if (++g.futile >= FUTILE_LIMIT) {
+                    g.futile = 0;
+                    g.pauseExtrap = FUTILE_PAUSE;
+                    g.extraSeen = false;
+                    g.extraCost = 0.0;
+                    g.share = 0.f;
+                }
+            }
+            else if (g.futile > 0) {
+                g.futile = std::max(0, g.futile - 2);
+            }
+        }
     }
     g.tickSeen = true;
     g.lastTick = now;
@@ -1234,6 +1231,15 @@ bool extrapolate(CCNode* scene) {
         return false;
     }
     if (g.extrapRun >= liveRatio() - 1) {
+        return false;
+    }
+    if (g.pauseExtrap > 0) {
+        g.extrapRun = 0;
+        return false;
+    }
+    if (g.settle > 0) {
+        --g.settle;
+        g.extrapRun = 0;
         return false;
     }
     if (g.extrapAuto && !turbo::pressureReal()) {
@@ -1271,9 +1277,6 @@ bool extrapolate(CCNode* scene) {
 
     drawFiltered(shiftU, shiftV);
     drawHudPatches(win, viewport);
-    if (afterdav::bismuth::patchesActive()) {
-        drawPlayerPatches(win, CCPoint(current.x - g.camAtFrame.x, current.y - g.camAtFrame.y), viewport);
-    }
     if (g.uiSplit) {
         if (auto* ui = PlayLayer::get() ? PlayLayer::get()->m_uiLayer : nullptr) {
             if (ui->getParent() && ui->isVisible()) {
@@ -1292,6 +1295,9 @@ bool extrapolate(CCNode* scene) {
 }
 
 void reset() {
+    g.futile = 0;
+    g.pauseExtrap = 0;
+    g.settle = 0;
     g.faults = 0;
     g.disabled = false;
     g.programFailed = false;
@@ -1418,11 +1424,14 @@ bool begin(CCNode* scene) {
     refreshConfig(false);
     int const percent = g.percent;
     bool const wantMsaa = msaaSupported() && g.msaaWanted;
-    if (percent >= RESOLUTION_MAX && !wantMsaa && !g.dynWanted && !g.extrapWanted) {
-        if (g.target) {
+    bool const idleExtrap = g.extrapWanted && (g.pauseExtrap > 0 || (g.extrapAuto && !turbo::pressureReal()));
+    if (percent >= RESOLUTION_MAX && !wantMsaa && !g.dynWanted && (!g.extrapWanted || idleExtrap)) {
+        if (g.target && !g.extrapWanted) {
             releaseTarget();
             restoreWindow();
         }
+        g.haveFrame = false;
+        g.extrapRun = 0;
         g.verify = false;
         g.dynPercent = percent;
         return false;
@@ -1500,7 +1509,7 @@ bool begin(CCNode* scene) {
     captureHud(director->getWinSize());
     for (int slot = 0; slot < 2; ++slot) {
         g.playerValid[slot] = playerPoint(slot, g.playerAt[slot]);
-        playerTraits(slot, g.playerFlip[slot], g.playerSpider[slot], g.playerRadius[slot]);
+        playerTraits(slot, g.playerFlip[slot], g.playerSpider[slot], g.playerRadius[slot], g.playerMode[slot], g.playerScale[slot]);
     }
     g.sceneKids = scene->getChildrenCount();
     g.drawing = true;

@@ -42,6 +42,7 @@ bool loopDivideActive();
 bool skipIteration(cocos2d::CCDirector* director);
 float adjustDelta(float dt);
 void applyDedupe(PlayLayer* layer);
+void keepDedupe(PlayLayer* layer);
 bool smartActive();
 bool uncapActive();
 bool trimActive();

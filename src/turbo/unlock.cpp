@@ -28,10 +28,10 @@ namespace afterdav::unlock {
 namespace {
 
 constexpr char const* KEY_UNLOCK = "fps-unlock";
-constexpr double UNLOCKED_INTERVAL = 1.0 / 1000.0;
+constexpr double UNLOCKED_INTERVAL = 1.0 / 2000.0;
 constexpr char const* KEY_CAP = "fps-unlock-cap";
 constexpr double EPSILON = 1e-5;
-constexpr double PACE_FASTEST = 1.0 / 360.0;
+constexpr double PACE_FASTEST = 1.0 / 2000.0;
 constexpr double PACE_GAP = 0.25;
 constexpr double SPIN_WINDOW = 0.0015;
 constexpr int PACE_WINDOW = 30;
@@ -267,6 +267,15 @@ bool on() {
     return choice().enabled;
 }
 
+bool userOn() {
+    auto* mod = Mod::get();
+    return mod && mod->hasSetting(KEY_UNLOCK) && mod->getSettingValue<bool>(KEY_UNLOCK);
+}
+
+bool forced() {
+    return !userOn() && afterdav::bismuth::uncapActive();
+}
+
 void set(bool enabled) {
     auto* mod = Mod::get();
     if (supported() && mod && mod->hasSetting(KEY_UNLOCK)) {
@@ -282,7 +291,11 @@ int cap() {
 void setCap(int value) {
     auto* mod = Mod::get();
     if (mod && mod->hasSetting(KEY_CAP)) {
+        bool const takeOver = forced();
         mod->setSettingValue<int64_t>(KEY_CAP, value);
+        if (takeOver && mod->hasSetting(KEY_UNLOCK)) {
+            mod->setSettingValue<bool>(KEY_UNLOCK, true);
+        }
         g_pace = Pace{};
         g_choice.loaded = false;
     }

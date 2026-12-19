@@ -726,7 +726,7 @@ namespace {
         if (!(deltaTime > 0.001f && deltaTime < 2.f)) {
             return 1.f;
         }
-        return std::clamp(TICK_DURATION / deltaTime, 0.25f, 8.f);
+        return std::clamp(TICK_DURATION / deltaTime, 0.25f, 10.f);
     }
 
     int st(int ticksAt240Hz) {
@@ -12042,7 +12042,7 @@ finally {
         spamSetText(m_bismuthLabels[1], es ? "restablecer" : "reset", 0.56f, labelWidth);
         spamSetText(m_bismuthLabels[2], fmt::format("draw divide {}x: {}", ratio, state(on[2])), 0.52f, labelWidth);
         spamSetText(m_bismuthLabels[3], fmt::format("{}: {}", es ? "solo si hay lag" : "only when slow", state(on[3])), 0.52f, labelWidth);
-        spamSetText(m_bismuthLabels[4], fmt::format("{}: {}", es ? "sin límite de loop" : "uncap loop", state(on[4])), 0.52f, labelWidth);
+        spamSetText(m_bismuthLabels[4], fmt::format("{}: {}", es ? "desbloquear fps" : "unlock fps", state(on[4])), 0.52f, labelWidth);
         spamSetText(m_bismuthLabels[5], fmt::format("{}: {}", es ? "recorte de efectos" : "trim effects", state(on[5])), 0.52f, labelWidth);
         spamSetText(m_bismuthLabels[6], fmt::format("{}: {}", es ? "culling agresivo" : "hard culling", state(on[6])), 0.52f, labelWidth);
         spamSetText(m_bismuthLabels[7], fmt::format("{}: {}", es ? "jugador nítido" : "sharp player", state(on[7])), 0.52f, labelWidth);
@@ -13278,7 +13278,7 @@ finally {
         FLAlertLayer::create(
             tr2("help", "ayuda").c_str(),
             tr2(
-                "AfterDav v6.0.0\n\n"
+                "AfterDav v6.0.1\n\n"
                 "F6 - cycle stages\n"
                 "F9 - open panel\n"
                 "F7 - toggle spam\n\n"
@@ -13294,7 +13294,7 @@ finally {
                 "14 Boost modules: No Glow, Ground, Middleground, Death FX,\n"
                 "Shake, Menu Particles, Background, No Particles, No Trails,\n"
                 "Shine, Orb Rings, Spider Dash, Wave Trail, Progress Bar",
-                "AfterDav v6.0.0\n\n"
+                "AfterDav v6.0.1\n\n"
                 "F6 - cambiar etapa\n"
                 "F9 - abrir panel\n"
                 "F7 - alternar spam\n\n"
@@ -15160,7 +15160,7 @@ finally {
                     m_capArmed = false;
                     break;
                 case 11: {
-                    bool const next = !afterdav::unlock::on();
+                    bool const next = !afterdav::unlock::userOn();
                     afterdav::unlock::set(next);
                     say("unlock fps {}", next ? "on" : "off");
                     break;

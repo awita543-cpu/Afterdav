@@ -8,7 +8,7 @@
   },
   "id": "after.dav",
   "name": "DavMod",
-  "version": "6.0.0",
+  "version": "6.0.1",
   "developer": "DavStudio",
   "description": "a predictive input assist with spam assist, path assist, a clean control panel in english and spanish, built in help, optional interface sounds, extra fps modules and bismuth (beta) with draw divide.",
   "tags": [
@@ -1284,7 +1284,7 @@
       "description": "frame limit used by unlock fps. 0 is no limit, -1 is aggressive mode",
       "default": 0,
       "min": -1,
-      "max": 360
+      "max": 2000
     },
     "fps-filter": {
       "type": "string",
@@ -1476,9 +1476,9 @@
     },
     "bismuth-uncap": {
       "type": "bool",
-      "name": "uncap loop",
-      "description": "removes the frame rate limit of the game loop while bismuth is on, so the logic and the input run as fast as the device allows. it can heat the device",
-      "default": false
+      "name": "unlock fps",
+      "description": "unlocks the frame rate to the maximum while bismuth is on, so you do not need to turn on unlock fps. if you choose a limit in unlock fps, that limit is used instead. it can heat the device",
+      "default": true
     },
     "bismuth-trim": {
       "type": "bool",
@@ -1496,7 +1496,7 @@
       "type": "bool",
       "name": "sharp player",
       "description": "redraws the area around the icon on the frames that are not drawn fully, so the player stays sharp",
-      "default": true
+      "default": false
     },
     "bismuth-dedupe": {
       "type": "bool",

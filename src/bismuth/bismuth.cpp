@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <cmath>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 #if defined(GEODE_IS_WINDOWS) || defined(GEODE_IS_MACOS)
@@ -32,7 +33,7 @@ constexpr char const* KEYS[OPT_COUNT] = {
     "bismuth-patches",
     "bismuth-dedupe",
 };
-constexpr bool DEFAULTS[OPT_COUNT] = { true, true, false, false, true, true, false };
+constexpr bool DEFAULTS[OPT_COUNT] = { true, true, true, false, true, false, false };
 constexpr int DEFAULT_RATIO = 3;
 constexpr unsigned RELOAD_FRAMES = 20;
 
@@ -64,11 +65,14 @@ struct Key {
     int zOrder = 0;
     bool flipX = false;
     bool flipY = false;
+    int mainColor = 0;
+    int detailColor = 0;
 
     bool operator==(Key const& other) const {
         return id == other.id && x == other.x && y == other.y && rotX == other.rotX && rotY == other.rotY
             && scaleX == other.scaleX && scaleY == other.scaleY && zLayer == other.zLayer
-            && zOrder == other.zOrder && flipX == other.flipX && flipY == other.flipY;
+            && zOrder == other.zOrder && flipX == other.flipX && flipY == other.flipY
+            && mainColor == other.mainColor && detailColor == other.detailColor;
     }
 };
 
@@ -88,6 +92,8 @@ struct KeyHash {
         mix(key.zOrder);
         mix(key.flipX ? 1 : 0);
         mix(key.flipY ? 1 : 0);
+        mix(key.mainColor);
+        mix(key.detailColor);
         return seed;
     }
 };
@@ -95,12 +101,65 @@ struct KeyHash {
 struct Dedupe {
     PlayLayer* owner = nullptr;
     unsigned count = 0;
+    unsigned beat = 0;
     std::vector<GameObject*> removed;
 };
 
 Dedupe dedupe;
 
-bool eligible(GameObject* object) {
+constexpr int SPAWN_TRIGGER_IDS[] = { 1268, 1912, 2068, 3607 };
+
+struct Targets {
+    std::unordered_set<int> groups;
+    bool complex = false;
+};
+
+bool isGroupDriver(int id) {
+    for (int const value : SPAWN_TRIGGER_IDS) {
+        if (value == id) {
+            return true;
+        }
+    }
+    return false;
+}
+
+Targets collectTargets(PlayLayer* layer) {
+    Targets targets;
+    if (!layer->m_objects) {
+        return targets;
+    }
+    for (auto* object : CCArrayExt<GameObject*>(layer->m_objects)) {
+        if (!object) {
+            continue;
+        }
+        if (isGroupDriver(object->m_objectID)) {
+            targets.complex = true;
+        }
+        if (auto* effect = typeinfo_cast<EffectGameObject*>(object)) {
+            targets.groups.insert(effect->m_targetGroupID);
+            targets.groups.insert(effect->m_centerGroupID);
+        }
+    }
+    return targets;
+}
+
+bool groupsFree(GameObject* object, Targets const& targets) {
+    int const count = object->m_groupCount;
+    if (count <= 0) {
+        return true;
+    }
+    if (targets.complex || !object->m_groups) {
+        return false;
+    }
+    for (int index = 0; index < count && index < 10; ++index) {
+        if (targets.groups.count(static_cast<int>((*object->m_groups)[index])) != 0) {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool eligible(GameObject* object, Targets const& targets) {
     if (!object) {
         return false;
     }
@@ -115,7 +174,7 @@ bool eligible(GameObject* object) {
     if (typeinfo_cast<EffectGameObject*>(object)) {
         return false;
     }
-    return object->m_groupCount <= 0 && !object->m_isDisabled && !object->m_isGroupDisabled && !object->m_isNoTouch;
+    return groupsFree(object, targets) && !object->m_isDisabled && !object->m_isGroupDisabled && !object->m_isNoTouch;
 }
 
 Key keyOf(GameObject* object) {
@@ -131,6 +190,8 @@ Key keyOf(GameObject* object) {
     key.zOrder = object->getZOrder();
     key.flipX = object->isFlipX();
     key.flipY = object->isFlipY();
+    key.mainColor = object->m_baseColor ? object->m_baseColor->m_colorID : 0;
+    key.detailColor = object->m_detailColor ? object->m_detailColor->m_colorID : 0;
     return key;
 }
 
@@ -141,10 +202,11 @@ void buildDedupe(PlayLayer* layer) {
     if (!layer->m_objects) {
         return;
     }
+    Targets const targets = collectTargets(layer);
     std::unordered_map<Key, GameObject*, KeyHash> seen;
     seen.reserve(dedupe.count);
     for (auto* object : CCArrayExt<GameObject*>(layer->m_objects)) {
-        if (!eligible(object)) {
+        if (!eligible(object, targets)) {
             continue;
         }
         auto const [slot, inserted] = seen.try_emplace(keyOf(object), object);
@@ -372,6 +434,24 @@ void applyDedupe(PlayLayer* layer) {
     }
 }
 
+void keepDedupe(PlayLayer* layer) {
+    if (dedupe.removed.empty() || dedupe.owner != layer || !dedupeActive()) {
+        return;
+    }
+    unsigned const count = layer->m_objects ? layer->m_objects->count() : 0u;
+    if (count != dedupe.count) {
+        return;
+    }
+    if ((++dedupe.beat & 1u) != 0u) {
+        return;
+    }
+    for (auto* object : dedupe.removed) {
+        if (object->isVisible()) {
+            object->setVisible(false);
+        }
+    }
+}
+
 bool uncapActive() {
     return engagedWith(Opt::Uncap);
 }
@@ -406,5 +486,10 @@ class $modify(BismuthPlayLayer, PlayLayer) {
     void resetLevel() {
         PlayLayer::resetLevel();
         afterdav::bismuth::applyDedupe(this);
+    }
+
+    void postUpdate(float dt) {
+        PlayLayer::postUpdate(dt);
+        afterdav::bismuth::keepDedupe(this);
     }
 };

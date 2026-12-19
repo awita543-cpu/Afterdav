@@ -1,3 +1,17 @@
+# 6.0.1
+
+- Fix: The cropped bubble around the icon is gone. Draw Divide on Android and iOS no longer redraws a box around the player, and a full frame is drawn sooner when the icon moves, so nothing looks cut out in any vehicle. Sharp player is off by default.
+- Fix: Bismuth no longer shows a bubble when the player goes into a ship, ufo, ball, wave, robot, spider or swing part, or changes size. On Android and iOS those frames are drawn fully and the screen settles for a few frames before dividing again.
+- Fix: Draw Divide on Android and iOS no longer makes heavy levels like Society worse. It measures if the reused frames are really cheaper than a full frame. When they are not, it pauses itself for a few seconds and tries again later.
+- Fix: Draw Divide on Android and iOS no longer draws every frame to a texture while the game is fast. With only when slow on, the extra buffer is only used while the game is really slow.
+- Fix: Remove duplicates works in many more levels. Objects in groups are now removed too when no trigger uses their groups, and levels with spawn, random or sequence triggers keep the old safe behavior. Duplicates with a different color are no longer removed.
+- Fix: Remove duplicates keeps the duplicates hidden when the game shows objects again while you move through the level.
+- Change: Uncap loop is on by default in Bismuth, so turning Bismuth on unlocks the frame rate to the maximum without turning on unlock fps.
+- Change: Unlock fps and its limits work while Bismuth is on. Choosing a limit in the gear menu uses that limit instead of the maximum, with no need to turn Bismuth off.
+- Change: The unlock fps limit now goes up to 2000 and the extreme mode uses 2000 fps instead of 1000.
+- Change: Help timing, delays, stages, spam assist and path assist are exactly the same as 6.0.0.
+- Build: Version is 6.0.1.
+
 # 6.0.0
 
 - New: Bismuth (beta) in the FPS tab, next to simple mode. It is off by default and every option can be turned on or off on its own.

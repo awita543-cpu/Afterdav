@@ -1,4 +1,6 @@
-# DAV MOD 6.0.0
+# DAV MOD 6.0.1
+
+6.0.1: bismuth fixes for phones, no bubble when the game mode changes, draw divide pauses itself when it does not help, better remove duplicates, bismuth unlocks the fps by default and the fps limit goes up to 2000.
 
 6.0.0: new Bismuth (beta) module with Draw Divide for every platform, a steady screen on phones while it divides, and the screen no longer stutters while the assist helps.
 

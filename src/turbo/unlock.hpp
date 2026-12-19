@@ -8,6 +8,8 @@ inline constexpr int CAP_AGGRESSIVE = -1;
 
 bool supported();
 bool on();
+bool userOn();
+bool forced();
 void set(bool enabled);
 int cap();
 void setCap(int value);
