@@ -12061,8 +12061,8 @@ finally {
                        : "bismuth (beta) is off: turn it on above to apply the options you picked";
         }
         std::string const line2 = es
-            ? "draw divide: la lógica y el input corren cada vuelta del loop, el dibujo solo cada cierto número. en celular se reutiliza el último frame"
-            : "draw divide: logic and input run on every loop turn, drawing only happens every few turns. on phones the last frame is reused";
+            ? "draw divide: la lógica y el input corren cada vuelta del loop, el dibujo solo cada cierto número. en celular se reutiliza el último frame y la barra de progreso se queda quieta"
+            : "draw divide: logic and input run on every loop turn, drawing only happens every few turns. on phones the last frame is reused and the progress bar stays still";
         std::string const line3 = es
             ? fmt::format("beta: duplicados idénticos quitados en este nivel: {}. aplica al reiniciar el nivel", bismuth::dedupeRemoved())
             : fmt::format("beta: identical duplicates removed in this level: {}. applies when the level restarts", bismuth::dedupeRemoved());

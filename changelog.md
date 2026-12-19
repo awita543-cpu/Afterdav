@@ -6,6 +6,10 @@
 - New: Remove duplicates (beta). When a level starts, identical solid blocks, hazards and decorations stacked in the same position, rotation, scale and layer are reduced to a single one, glows included. Only the top one stays. Triggers, orbs, portals and objects in groups are never touched.
 - New: Draw ratio buttons and a reset button in the Bismuth page.
 - Fix: The tiny stutters and screen jumps while the assist helps are gone. The time the assist spends is now taken out of the next frame step on every frame it appears, and given back slowly, so the click is the one that gets a tiny delay and the screen stays smooth.
+- Fix: On Android and iOS the progress bar and the percentage no longer move with the camera on the frames that are not fully drawn. They are copied in place, so the top of the screen stays still.
+- Fix: On Android and iOS a frame is fully drawn again when the camera zooms or rotates, so a trigger can no longer make the picture jump on the frames in between.
+- Fix: Dynamic resolution keeps the buffers of the last sizes it used instead of creating a new one on every step, so changing the resolution no longer freezes the game for a moment.
+- Change: With only when slow on, Draw Divide measures how long a full frame and a reused frame take and picks the ratio by itself, between 2x and the one you chose, so heavy parts divide more and light parts divide less.
 - Change: The panel shows AfterDav 6.0.
 - Change: Help timing, delays, stages, spam assist and path assist are exactly the same as 5.5.8.
 - Build: Version is 6.0.0.

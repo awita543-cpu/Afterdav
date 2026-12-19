@@ -17,6 +17,7 @@
 #include <chrono>
 #include <cmath>
 #include <string>
+#include <vector>
 
 using namespace geode::prelude;
 
@@ -49,6 +50,13 @@ constexpr int MSAA_SAMPLES = 4;
 constexpr GLuint DEPTH_STENCIL_FORMAT = 0x88F0;
 constexpr double RESUME_GAP_SECONDS = 0.25;
 constexpr int MAX_FAULTS = 3;
+constexpr size_t POOL_LIMIT = 5;
+constexpr float CAMERA_STEADY = 0.003f;
+constexpr float HUD_PAD = 2.f;
+constexpr float HUD_MAX_AREA = 0.35f;
+constexpr int HUD_MAX = 4;
+constexpr int ADAPT_INTERVAL = 12;
+constexpr double SAMPLE_CEILING = 0.5;
 constexpr unsigned CONFIG_INTERVAL = 20;
 constexpr unsigned HEALTHY_FRAMES = 600;
 
@@ -82,8 +90,26 @@ char const* const QUAD_FRAGMENT =
     "    gl_FragColor = vec4(texture2D(u_texture, uv).rgb, u_alpha * mask);\n"
     "}\n";
 
+struct Pooled {
+    CCRenderTexture* texture = nullptr;
+    int width = 0;
+    int height = 0;
+    bool light = false;
+    GLint fbo = 0;
+};
+
 struct State {
     CCRenderTexture* target = nullptr;
+    std::vector<Pooled> pool;
+    float hudBox[HUD_MAX][4] = {};
+    int hudCount = 0;
+    float camScaleX = 1.f;
+    float camScaleY = 1.f;
+    float camRotation = 0.f;
+    double extraCost = 0.0;
+    bool extraSeen = false;
+    int adaptive = 2;
+    int adaptTick = 0;
     int width = 0;
     int height = 0;
     bool light = false;
@@ -464,11 +490,66 @@ void discardDepth() {
 #endif
 }
 
+void dropPool() {
+    for (auto& slot : g.pool) {
+        if (slot.texture) {
+            slot.texture->release();
+        }
+    }
+    g.pool.clear();
+}
+
+void parkTarget() {
+    if (!g.target) {
+        return;
+    }
+    g.pool.push_back(Pooled{ g.target, g.width, g.height, g.light, g.targetFbo });
+    if (g.pool.size() > POOL_LIMIT) {
+        g.pool.front().texture->release();
+        g.pool.erase(g.pool.begin());
+    }
+    g.target = nullptr;
+    g.width = 0;
+    g.height = 0;
+    g.targetFbo = 0;
+    g.smooth = -1;
+    g.fresh = false;
+    g.haveFrame = false;
+    g.extrapRun = 0;
+}
+
+bool adoptPooled(int width, int height, bool light) {
+    for (auto it = g.pool.begin(); it != g.pool.end(); ++it) {
+        if (it->width != width || it->height != height || it->light != light) {
+            continue;
+        }
+        Pooled const slot = *it;
+        g.pool.erase(it);
+        auto* sprite = slot.texture->getSprite();
+        auto* texture = sprite ? sprite->getTexture() : nullptr;
+        if (!texture || !glIsTexture(texture->getName())) {
+            return false;
+        }
+        g.target = slot.texture;
+        g.width = slot.width;
+        g.height = slot.height;
+        g.light = slot.light;
+        g.targetFbo = slot.fbo;
+        g.smooth = -1;
+        g.fresh = false;
+        g.haveFrame = false;
+        g.extrapRun = 0;
+        return true;
+    }
+    return false;
+}
+
 void releaseTarget() {
     if (g.target) {
         g.target->release();
         g.target = nullptr;
     }
+    dropPool();
     g.width = 0;
     g.height = 0;
     g.smooth = -1;
@@ -508,10 +589,19 @@ bool ensureTarget(CCDirector* director, CCEGLView* view, int percent, bool light
     int const pointsWidth = std::max(1, static_cast<int>(std::lround(frame.width * ratio / contentScale)));
     int const pointsHeight = std::max(1, static_cast<int>(std::lround(frame.height * ratio / contentScale)));
 
-    if (g.target && (g.width != pointsWidth || g.height != pointsHeight || g.light != light || (g.verify && !targetAlive()))) {
-        releaseTarget();
+    bool const dead = g.target && g.verify && !targetAlive();
+    if (g.target && (dead || g.width != pointsWidth || g.height != pointsHeight || g.light != light)) {
+        if (dead) {
+            releaseTarget();
+        }
+        else {
+            parkTarget();
+        }
     }
     if (g.target) {
+        return true;
+    }
+    if (adoptPooled(pointsWidth, pointsHeight, light)) {
         return true;
     }
     auto const started = std::chrono::steady_clock::now();
@@ -633,6 +723,98 @@ void playerTraits(int slot, bool& flip, bool& spider, float& radius) {
     float const body = std::max(size.width, size.height);
     if (std::isfinite(body) && body > 0.f) {
         radius = std::clamp(body * 0.75f + 6.f, PLAYER_PATCH_MIN, PLAYER_PATCH_MAX);
+    }
+}
+
+void captureCamera() {
+    auto* layer = PlayLayer::get();
+    if (!layer || !layer->m_objectLayer) {
+        return;
+    }
+    g.camScaleX = layer->m_objectLayer->getScaleX();
+    g.camScaleY = layer->m_objectLayer->getScaleY();
+    g.camRotation = layer->m_objectLayer->getRotation();
+}
+
+bool cameraSteady() {
+    auto* layer = PlayLayer::get();
+    if (!layer || !layer->m_objectLayer) {
+        return false;
+    }
+    return std::abs(layer->m_objectLayer->getScaleX() - g.camScaleX) < CAMERA_STEADY
+        && std::abs(layer->m_objectLayer->getScaleY() - g.camScaleY) < CAMERA_STEADY
+        && std::abs(layer->m_objectLayer->getRotation() - g.camRotation) < 0.05f;
+}
+
+template <class Layer>
+int hudNodes(Layer* layer, CCNode** out) {
+    int count = 0;
+    if constexpr (requires { static_cast<CCNode*>(layer->m_progressBar); }) {
+        if (auto* node = static_cast<CCNode*>(layer->m_progressBar)) {
+            out[count++] = node;
+        }
+    }
+    if constexpr (requires { static_cast<CCNode*>(layer->m_percentageLabel); }) {
+        if (auto* node = static_cast<CCNode*>(layer->m_percentageLabel)) {
+            out[count++] = node;
+        }
+    }
+    return count;
+}
+
+void growBox(CCNode* node, float* box, bool& have, int depth) {
+    if (!node || !node->isVisible() || depth > 3) {
+        return;
+    }
+    CCSize const size = node->getContentSize();
+    if (size.width > 0.f && size.height > 0.f) {
+        CCPoint const corners[4] = {
+            node->convertToWorldSpace(CCPointZero),
+            node->convertToWorldSpace(CCPoint(size.width, 0.f)),
+            node->convertToWorldSpace(CCPoint(0.f, size.height)),
+            node->convertToWorldSpace(CCPoint(size.width, size.height)),
+        };
+        for (auto const& corner : corners) {
+            if (!std::isfinite(corner.x) || !std::isfinite(corner.y)) {
+                return;
+            }
+            box[0] = std::min(box[0], corner.x);
+            box[1] = std::min(box[1], corner.y);
+            box[2] = std::max(box[2], corner.x);
+            box[3] = std::max(box[3], corner.y);
+            have = true;
+        }
+    }
+    if (auto* children = node->getChildren()) {
+        for (auto* child : CCArrayExt<CCNode*>(children)) {
+            growBox(child, box, have, depth + 1);
+        }
+    }
+}
+
+void captureHud(CCSize const& win) {
+    g.hudCount = 0;
+    auto* layer = PlayLayer::get();
+    if (!layer || win.width < 1.f || win.height < 1.f) {
+        return;
+    }
+    CCNode* nodes[HUD_MAX] = {};
+    int const found = hudNodes(layer, nodes);
+    for (int index = 0; index < found && g.hudCount < HUD_MAX; ++index) {
+        float box[4] = { 1e9f, 1e9f, -1e9f, -1e9f };
+        bool have = false;
+        growBox(nodes[index], box, have, 0);
+        if (!have || box[2] <= box[0] || box[3] <= box[1]) {
+            continue;
+        }
+        if ((box[2] - box[0]) * (box[3] - box[1]) > win.width * win.height * HUD_MAX_AREA) {
+            continue;
+        }
+        float* slot = g.hudBox[g.hudCount++];
+        slot[0] = box[0] - HUD_PAD;
+        slot[1] = box[1] - HUD_PAD;
+        slot[2] = box[2] + HUD_PAD;
+        slot[3] = box[3] + HUD_PAD;
     }
 }
 
@@ -776,6 +958,56 @@ void drawPlayerPatches(CCSize const& win, CCPoint const& camMove, GLint const* v
     else {
         glDisable(GL_SCISSOR_TEST);
     }
+}
+
+void drawHudPatches(CCSize const& win, GLint const* viewport) {
+    if (g.hudCount <= 0) {
+        return;
+    }
+    float const scaleX = static_cast<float>(viewport[2]) / win.width;
+    float const scaleY = static_cast<float>(viewport[3]) / win.height;
+    GLboolean const scissorWas = glIsEnabled(GL_SCISSOR_TEST);
+    GLint previousBox[4] = { 0, 0, 0, 0 };
+    glGetIntegerv(GL_SCISSOR_BOX, previousBox);
+    glEnable(GL_SCISSOR_TEST);
+    for (int index = 0; index < g.hudCount; ++index) {
+        float const* box = g.hudBox[index];
+        int const x0 = std::max(viewport[0], viewport[0] + static_cast<int>(std::floor(box[0] * scaleX)));
+        int const y0 = std::max(viewport[1], viewport[1] + static_cast<int>(std::floor(box[1] * scaleY)));
+        int const x1 = std::min(viewport[0] + viewport[2], viewport[0] + static_cast<int>(std::ceil(box[2] * scaleX)));
+        int const y1 = std::min(viewport[1] + viewport[3], viewport[1] + static_cast<int>(std::ceil(box[3] * scaleY)));
+        if (x1 <= x0 || y1 <= y0) {
+            continue;
+        }
+        glScissor(x0, y0, x1 - x0, y1 - y0);
+        drawFiltered(0.f, 0.f);
+    }
+    if (scissorWas) {
+        glScissor(previousBox[0], previousBox[1], previousBox[2], previousBox[3]);
+    }
+    else {
+        glDisable(GL_SCISSOR_TEST);
+    }
+}
+
+int pickRatio() {
+    int const top = std::max(EXTRAP_RATIO_MIN, g.extrapRatio);
+    double const real = turbo::frameReal();
+    if (!(real > 0.0) || !g.extraSeen) {
+        return top;
+    }
+    double const cheap = std::min(g.extraCost, real);
+    double const room = turbo::target() - cheap;
+    if (!(room > 0.0)) {
+        return top;
+    }
+    double const need = std::ceil((real - cheap) / room);
+    return std::clamp(static_cast<int>(std::min(need, 64.0)), EXTRAP_RATIO_MIN, top);
+}
+
+int liveRatio() {
+    int const top = std::max(EXTRAP_RATIO_MIN, g.extrapRatio);
+    return g.extrapAuto ? std::clamp(g.adaptive, EXTRAP_RATIO_MIN, top) : top;
 }
 
 void updateDynamic() {
@@ -976,6 +1208,15 @@ void tickFrame() {
     if (g.tickSeen) {
         double const seconds = std::chrono::duration<double>(now - g.lastTick).count();
         turbo::sample(seconds, g.lastReal);
+        if (!g.lastReal && seconds > 0.0 && seconds < SAMPLE_CEILING) {
+            g.extraCost = g.extraSeen ? g.extraCost + (seconds - g.extraCost) * 0.1 : seconds;
+            g.extraSeen = true;
+        }
+        if (++g.adaptTick >= ADAPT_INTERVAL) {
+            g.adaptTick = 0;
+            int const want = pickRatio();
+            g.adaptive = want > g.adaptive ? want : (want < g.adaptive ? g.adaptive - 1 : g.adaptive);
+        }
         g.share += ((g.lastReal ? 0.f : 1.f) - g.share) * 0.05f;
     }
     g.tickSeen = true;
@@ -992,7 +1233,7 @@ bool extrapolate(CCNode* scene) {
     if (!g.target || !g.haveFrame || g.verify || !g.windowKnown || !g.camKnown || !g.program) {
         return false;
     }
-    if (g.extrapRun >= g.extrapRatio - 1) {
+    if (g.extrapRun >= liveRatio() - 1) {
         return false;
     }
     if (g.extrapAuto && !turbo::pressureReal()) {
@@ -1022,13 +1263,14 @@ bool extrapolate(CCNode* scene) {
     if (std::abs(rawU) > EXTRAP_MAX_SHIFT || std::abs(rawV) > EXTRAP_MAX_SHIFT) {
         return false;
     }
-    if (playerJumped(win)) {
+    if (!cameraSteady() || playerJumped(win)) {
         return false;
     }
     float const shiftU = snapShift(rawU, static_cast<float>(viewport[2]));
     float const shiftV = snapShift(rawV, static_cast<float>(viewport[3]));
 
     drawFiltered(shiftU, shiftV);
+    drawHudPatches(win, viewport);
     if (afterdav::bismuth::patchesActive()) {
         drawPlayerPatches(win, CCPoint(current.x - g.camAtFrame.x, current.y - g.camAtFrame.y), viewport);
     }
@@ -1089,6 +1331,7 @@ void enterForeground() {
     }
 #if defined(GEODE_IS_ANDROID) || defined(GEODE_IS_IOS)
     g.target = nullptr;
+    g.pool.clear();
     g.width = 0;
     g.height = 0;
     g.targetFbo = 0;
@@ -1253,6 +1496,8 @@ bool begin(CCNode* scene) {
     }
     g.extrapRun = 0;
     g.camKnown = cameraOrigin(g.camAtFrame);
+    captureCamera();
+    captureHud(director->getWinSize());
     for (int slot = 0; slot < 2; ++slot) {
         g.playerValid[slot] = playerPoint(slot, g.playerAt[slot]);
         playerTraits(slot, g.playerFlip[slot], g.playerSpider[slot], g.playerRadius[slot]);
