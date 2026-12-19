@@ -3,7 +3,18 @@
 #include <Geode/Geode.hpp>
 
 #include <algorithm>
+#include <chrono>
 #include <cstdint>
+#include <cmath>
+#include <unordered_map>
+#include <vector>
+
+#if defined(GEODE_IS_WINDOWS) || defined(GEODE_IS_MACOS)
+#define AFTERDAV_BISMUTH_LOOP 1
+#include <Geode/modify/CCDirector.hpp>
+#endif
+#include <Geode/modify/GJBaseGameLayer.hpp>
+#include <Geode/modify/PlayLayer.hpp>
 
 using namespace geode::prelude;
 
@@ -20,10 +31,138 @@ constexpr char const* KEYS[OPT_COUNT] = {
     "bismuth-trim",
     "bismuth-cull",
     "bismuth-patches",
+    "bismuth-lazy",
+    "bismuth-dedupe",
 };
-constexpr bool DEFAULTS[OPT_COUNT] = { true, true, false, false, true, true };
+constexpr bool DEFAULTS[OPT_COUNT] = { true, true, false, false, true, true, false, false };
 constexpr int DEFAULT_RATIO = 3;
 constexpr unsigned RELOAD_FRAMES = 20;
+
+using Clock = std::chrono::steady_clock;
+
+constexpr double SKIP_LIMIT_SECONDS = 0.05;
+constexpr double ITERATION_LIMIT_SECONDS = 0.25;
+
+struct Loop {
+    Clock::time_point last{};
+    Clock::time_point lastDraw{};
+    bool started = false;
+    int counter = 0;
+    double pending = 0.0;
+    bool inside = false;
+};
+
+Loop loop;
+
+struct Visibility {
+    Clock::time_point last{};
+    unsigned tick = 0;
+};
+
+Visibility visibility;
+
+struct Key {
+    int id = 0;
+    long x = 0;
+    long y = 0;
+    long rotX = 0;
+    long rotY = 0;
+    long scaleX = 0;
+    long scaleY = 0;
+    int zLayer = 0;
+    int zOrder = 0;
+    bool flipX = false;
+    bool flipY = false;
+
+    bool operator==(Key const& other) const {
+        return id == other.id && x == other.x && y == other.y && rotX == other.rotX && rotY == other.rotY
+            && scaleX == other.scaleX && scaleY == other.scaleY && zLayer == other.zLayer
+            && zOrder == other.zOrder && flipX == other.flipX && flipY == other.flipY;
+    }
+};
+
+struct KeyHash {
+    size_t operator()(Key const& key) const {
+        size_t seed = static_cast<size_t>(key.id);
+        auto const mix = [&seed](long value) {
+            seed ^= std::hash<long>()(value) + 0x9e3779b97f4a7c15ull + (seed << 6) + (seed >> 2);
+        };
+        mix(key.x);
+        mix(key.y);
+        mix(key.rotX);
+        mix(key.rotY);
+        mix(key.scaleX);
+        mix(key.scaleY);
+        mix(key.zLayer);
+        mix(key.zOrder);
+        mix(key.flipX ? 1 : 0);
+        mix(key.flipY ? 1 : 0);
+        return seed;
+    }
+};
+
+struct Dedupe {
+    PlayLayer* owner = nullptr;
+    unsigned count = 0;
+    std::vector<GameObject*> removed;
+};
+
+Dedupe dedupe;
+
+bool eligible(GameObject* object) {
+    if (!object) {
+        return false;
+    }
+    switch (object->m_objectType) {
+        case GameObjectType::Solid:
+        case GameObjectType::Hazard:
+        case GameObjectType::Decoration:
+            break;
+        default:
+            return false;
+    }
+    if (typeinfo_cast<EffectGameObject*>(object)) {
+        return false;
+    }
+    return object->m_groupCount <= 0 && !object->m_isDisabled && !object->m_isGroupDisabled && !object->m_isNoTouch;
+}
+
+Key keyOf(GameObject* object) {
+    Key key;
+    key.id = object->m_objectID;
+    key.x = std::lround(object->getPositionX() * 100.f);
+    key.y = std::lround(object->getPositionY() * 100.f);
+    key.rotX = std::lround(object->getRotationX() * 10.f);
+    key.rotY = std::lround(object->getRotationY() * 10.f);
+    key.scaleX = std::lround(object->getScaleX() * 1000.f);
+    key.scaleY = std::lround(object->getScaleY() * 1000.f);
+    key.zLayer = static_cast<int>(object->m_zLayer);
+    key.zOrder = object->getZOrder();
+    key.flipX = object->isFlipX();
+    key.flipY = object->isFlipY();
+    return key;
+}
+
+void buildDedupe(PlayLayer* layer) {
+    dedupe.removed.clear();
+    dedupe.owner = layer;
+    dedupe.count = layer->m_objects ? layer->m_objects->count() : 0u;
+    if (!layer->m_objects) {
+        return;
+    }
+    std::unordered_map<Key, GameObject*, KeyHash> seen;
+    seen.reserve(dedupe.count);
+    for (auto* object : CCArrayExt<GameObject*>(layer->m_objects)) {
+        if (!eligible(object)) {
+            continue;
+        }
+        auto const [slot, inserted] = seen.try_emplace(keyOf(object), object);
+        if (!inserted) {
+            dedupe.removed.push_back(slot->second);
+            slot->second = object;
+        }
+    }
+}
 
 struct Cache {
     bool loaded = false;
@@ -157,6 +296,111 @@ bool smartActive() {
     return g.options[static_cast<int>(Opt::Smart)];
 }
 
+bool cachedDivideActive() {
+#ifdef AFTERDAV_BISMUTH_LOOP
+    return false;
+#else
+    return engagedWith(Opt::Divide);
+#endif
+}
+
+bool loopDivideActive() {
+#ifdef AFTERDAV_BISMUTH_LOOP
+    return engagedWith(Opt::Divide);
+#else
+    return false;
+#endif
+}
+
+bool skipIteration(CCDirector* director) {
+    auto const now = Clock::now();
+    double const elapsed = loop.started ? std::chrono::duration<double>(now - loop.last).count() : 0.0;
+    loop.last = now;
+    if (!loop.started) {
+        loop.started = true;
+        loop.lastDraw = now;
+    }
+    if (!director || !loopDivideActive()) {
+        loop.counter = 0;
+        loop.lastDraw = now;
+        return false;
+    }
+    auto* play = PlayLayer::get();
+    bool const live = play && !play->m_isPaused && !director->isPaused() && !director->getNextScene();
+    if (!live || !(elapsed > 0.0) || elapsed > ITERATION_LIMIT_SECONDS) {
+        loop.counter = 0;
+        loop.lastDraw = now;
+        return false;
+    }
+    int const factor = std::clamp(ratio(), RATIO_MIN, RATIO_MAX);
+    bool const overdue = std::chrono::duration<double>(now - loop.lastDraw).count() > SKIP_LIMIT_SECONDS;
+    if (++loop.counter >= factor || overdue) {
+        loop.counter = 0;
+        loop.lastDraw = now;
+        return false;
+    }
+    loop.inside = true;
+    director->getScheduler()->update(static_cast<float>(elapsed));
+    loop.inside = false;
+    loop.pending += elapsed;
+    return true;
+}
+
+float adjustDelta(float dt) {
+    if (loop.inside || !(loop.pending > 0.0)) {
+        return dt;
+    }
+    double const left = static_cast<double>(dt) - loop.pending;
+    loop.pending = 0.0;
+    return left > 0.0 ? static_cast<float>(left) : 0.f;
+}
+
+bool lazyActive() {
+    return engagedWith(Opt::Lazy);
+}
+
+bool dedupeActive() {
+    return engagedWith(Opt::Dedupe);
+}
+
+int dedupeRemoved() {
+    return static_cast<int>(dedupe.removed.size());
+}
+
+bool skipVisibility(GJBaseGameLayer* layer) {
+    auto* play = PlayLayer::get();
+    if (!play || static_cast<GJBaseGameLayer*>(play) != layer || !lazyActive()) {
+        visibility.tick = 0;
+        return false;
+    }
+    auto const now = Clock::now();
+    bool const due = (++visibility.tick & 1u) != 0u
+        || std::chrono::duration<double>(now - visibility.last).count() > SKIP_LIMIT_SECONDS * 0.8;
+    if (due) {
+        visibility.last = now;
+        return false;
+    }
+    return true;
+}
+
+void applyDedupe(PlayLayer* layer) {
+    if (!layer || !dedupeActive()) {
+        if (!dedupe.removed.empty() && layer == dedupe.owner) {
+            dedupe.removed.clear();
+        }
+        return;
+    }
+    unsigned const count = layer->m_objects ? layer->m_objects->count() : 0u;
+    if (dedupe.owner != layer || dedupe.count != count) {
+        buildDedupe(layer);
+    }
+    for (auto* object : dedupe.removed) {
+        object->m_isGroupDisabled = true;
+        object->m_isNoTouch = true;
+        object->setVisible(false);
+    }
+}
+
 bool uncapActive() {
     return engagedWith(Opt::Uncap);
 }
@@ -175,3 +419,30 @@ bool patchesActive() {
 }
 
 }
+
+#ifdef AFTERDAV_BISMUTH_LOOP
+class $modify(BismuthDirector, CCDirector) {
+    void drawScene() {
+        if (afterdav::bismuth::skipIteration(this)) {
+            return;
+        }
+        CCDirector::drawScene();
+    }
+};
+#endif
+
+class $modify(BismuthBaseLayer, GJBaseGameLayer) {
+    void updateVisibility(float delta) {
+        if (afterdav::bismuth::skipVisibility(this)) {
+            return;
+        }
+        GJBaseGameLayer::updateVisibility(delta);
+    }
+};
+
+class $modify(BismuthPlayLayer, PlayLayer) {
+    void resetLevel() {
+        PlayLayer::resetLevel();
+        afterdav::bismuth::applyDedupe(this);
+    }
+};

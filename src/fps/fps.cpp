@@ -228,7 +228,7 @@ void refreshConfig(bool force) {
     g.dynFloor = mod->hasSetting(KEY_DYNAMIC_FLOOR)
         ? std::clamp(static_cast<int>(mod->getSettingValue<int64_t>(KEY_DYNAMIC_FLOOR)), DYNAMIC_FLOOR_MIN, DYNAMIC_FLOOR_MAX)
         : 50;
-    if (afterdav::bismuth::divideActive()) {
+    if (afterdav::bismuth::cachedDivideActive()) {
         g.extrapWanted = true;
         g.extrapRatio = std::clamp(afterdav::bismuth::ratio(), afterdav::bismuth::RATIO_MIN, afterdav::bismuth::RATIO_MAX);
         g.extrapAuto = afterdav::bismuth::smartActive();

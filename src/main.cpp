@@ -5314,12 +5314,12 @@ finally {
     }
     constexpr int FPS_PAGE_COUNT = 5;
     constexpr int FPS_PAGE_ORDER[FPS_PAGE_COUNT] = { 0, 1, 4, 2, 3 };
-    constexpr int BISMUTH_TILE_COUNT = 10;
-    constexpr int BISMUTH_ROW[BISMUTH_TILE_COUNT] = { 0, 0, 1, 1, 2, 2, 3, 3, 4, 4 };
-    constexpr int BISMUTH_COL[BISMUTH_TILE_COUNT] = { 0, 2, 0, 2, 0, 2, 0, 2, 0, 2 };
-    constexpr float BISMUTH_ROW_Y[5] = { 284.f, 246.f, 208.f, 170.f, 132.f };
+    constexpr int BISMUTH_TILE_COUNT = 12;
+    constexpr int BISMUTH_ROW[BISMUTH_TILE_COUNT] = { 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5 };
+    constexpr int BISMUTH_COL[BISMUTH_TILE_COUNT] = { 0, 2, 0, 2, 0, 2, 0, 2, 0, 2, 0, 2 };
+    constexpr float BISMUTH_ROW_Y[6] = { 284.f, 246.f, 208.f, 170.f, 132.f, 94.f };
     constexpr float BISMUTH_ROW_H = 34.f;
-    constexpr float BISMUTH_INFO_Y[3] = { 108.f, 88.f, 68.f };
+    constexpr float BISMUTH_INFO_Y[3] = { 78.f, 60.f, 42.f };
     constexpr int BOOST_TILE_COUNT = 20;
     constexpr int BOOST_GEAR = 12;
     constexpr int BOOST_CAP_FIRST = 13;
@@ -12004,6 +12004,8 @@ finally {
         on[5] = bismuth::optionOn(bismuth::Opt::Trim);
         on[6] = bismuth::optionOn(bismuth::Opt::Cull);
         on[7] = bismuth::optionOn(bismuth::Opt::Patches);
+        on[8] = bismuth::optionOn(bismuth::Opt::Lazy);
+        on[9] = bismuth::optionOn(bismuth::Opt::Dedupe);
         std::string signature = fmt::format("{}|{}|{}", es, master, ratio);
         for (int index = 0; index < BISMUTH_TILE_COUNT; ++index) {
             signature += on[index] ? '1' : '0';
@@ -12013,7 +12015,7 @@ finally {
             m_bismuthSignature = signature;
             glass::clear(m_bismuthBar);
             for (int index = 0; index < BISMUTH_TILE_COUNT; ++index) {
-                bool const action = index == 1 || index == 8 || index == 9;
+                bool const action = index == 1 || index == 10 || index == 11;
                 bool const lit = on[index];
                 if (action) {
                     drawCurvedRect(m_bismuthBar, bismuthTileRect(index), 8.f, color4(accentColor(), 34), color4(accentColor(), 130), 1.f);
@@ -12044,8 +12046,10 @@ finally {
         spamSetText(m_bismuthLabels[5], fmt::format("{}: {}", es ? "recorte de efectos" : "trim effects", state(on[5])), 0.52f, labelWidth);
         spamSetText(m_bismuthLabels[6], fmt::format("{}: {}", es ? "culling agresivo" : "hard culling", state(on[6])), 0.52f, labelWidth);
         spamSetText(m_bismuthLabels[7], fmt::format("{}: {}", es ? "jugador nítido" : "sharp player", state(on[7])), 0.52f, labelWidth);
-        spamSetText(m_bismuthLabels[8], fmt::format("- draw ratio ({}x)", ratio), 0.56f, labelWidth);
-        spamSetText(m_bismuthLabels[9], fmt::format("+ draw ratio ({}x)", ratio), 0.56f, labelWidth);
+        spamSetText(m_bismuthLabels[8], fmt::format("{}: {}", es ? "visibilidad perezosa" : "lazy visibility", state(on[8])), 0.52f, labelWidth);
+        spamSetText(m_bismuthLabels[9], fmt::format("{}: {}", es ? "quitar duplicados" : "remove duplicates", state(on[9])), 0.52f, labelWidth);
+        spamSetText(m_bismuthLabels[10], fmt::format("- draw ratio ({}x)", ratio), 0.56f, labelWidth);
+        spamSetText(m_bismuthLabels[11], fmt::format("+ draw ratio ({}x)", ratio), 0.56f, labelWidth);
 
         int const active = bismuth::optionsOnCount();
         std::string line1;
@@ -12058,11 +12062,11 @@ finally {
                        : "bismuth (beta) is off: turn it on above to apply the options you picked";
         }
         std::string const line2 = es
-            ? "draw divide: la lógica y el input corren cada frame, el dibujo solo cada cierto número de frames"
-            : "draw divide: logic and input run every frame, drawing only happens every few frames";
+            ? "draw divide: la lógica y el input corren cada vuelta del loop, el dibujo solo cada cierto número. en celular se reutiliza el último frame"
+            : "draw divide: logic and input run on every loop turn, drawing only happens every few turns. on phones the last frame is reused";
         std::string const line3 = es
-            ? "beta: puede mostrar un poco de ghosting. el límite de loop sube los fps reales del juego"
-            : "beta: it can show a little ghosting. uncap loop raises the real frame rate of the game";
+            ? fmt::format("beta: duplicados idénticos quitados en este nivel: {}. aplica al reiniciar el nivel", bismuth::dedupeRemoved())
+            : fmt::format("beta: identical duplicates removed in this level: {}. applies when the level restarts", bismuth::dedupeRemoved());
         spamSetText(m_bismuthInfoLabels[0], line1, 0.44f, SPAM_INNER_W - 4.f);
         spamSetText(m_bismuthInfoLabels[1], line2, 0.44f, SPAM_INNER_W - 4.f);
         spamSetText(m_bismuthInfoLabels[2], line3, 0.44f, SPAM_INNER_W - 4.f);
@@ -15268,8 +15272,10 @@ finally {
                 case 5: bismuth::setOption(bismuth::Opt::Trim, !bismuth::optionOn(bismuth::Opt::Trim)); break;
                 case 6: bismuth::setOption(bismuth::Opt::Cull, !bismuth::optionOn(bismuth::Opt::Cull)); break;
                 case 7: bismuth::setOption(bismuth::Opt::Patches, !bismuth::optionOn(bismuth::Opt::Patches)); break;
-                case 8: bismuth::setRatio(bismuth::ratio() - 1); fps::reset(); break;
-                case 9: bismuth::setRatio(bismuth::ratio() + 1); fps::reset(); break;
+                case 8: bismuth::setOption(bismuth::Opt::Lazy, !bismuth::optionOn(bismuth::Opt::Lazy)); break;
+                case 9: bismuth::setOption(bismuth::Opt::Dedupe, !bismuth::optionOn(bismuth::Opt::Dedupe)); break;
+                case 10: bismuth::setRatio(bismuth::ratio() - 1); fps::reset(); break;
+                case 11: bismuth::setRatio(bismuth::ratio() + 1); fps::reset(); break;
                 default: break;
             }
             refreshFps();
@@ -20277,6 +20283,6 @@ static float smoothAssistDelta(float dt) {
 
 class $modify(BufScheduler, CCScheduler) {
     void update(float dt) {
-        CCScheduler::update(smoothAssistDelta(dt));
+        CCScheduler::update(smoothAssistDelta(afterdav::bismuth::adjustDelta(dt)));
     }
 };

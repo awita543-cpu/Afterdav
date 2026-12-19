@@ -1498,6 +1498,18 @@
       "description": "redraws the area around the icon on the frames that are not drawn fully, so the player stays sharp",
       "default": true
     },
+    "bismuth-lazy": {
+      "type": "bool",
+      "name": "lazy visibility",
+      "description": "checks which objects are on screen every second frame instead of every frame. objects at the edge of the screen can appear one frame late",
+      "default": false
+    },
+    "bismuth-dedupe": {
+      "type": "bool",
+      "name": "remove duplicates",
+      "description": "when a level starts, hides and disables solid blocks, hazards and decorations that are exactly the same as another one in the same position, rotation, scale and layer, keeping only the top one. objects in groups and triggers are never touched",
+      "default": false
+    },
     "extrap-title": {
       "type": "title",
       "name": "frame extrapolation",

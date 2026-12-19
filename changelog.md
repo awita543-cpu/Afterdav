@@ -1,8 +1,10 @@
 # 6.0.0
 
 - New: Bismuth (beta) in the FPS tab, next to simple mode. It is off by default and every option can be turned on or off on its own.
-- New: Draw Divide. The game logic and the input keep running every frame and the drawing happens every few frames, from 2 to 8. The frames in between show the last drawn frame moved with the camera, so heavy levels reach many more fps on Android, iOS, Windows and macOS.
+- New: Draw Divide, based on draw-divide by qimiko (MIT license, see THIRD_PARTY_NOTICES.md). On Windows and macOS the game loop runs the logic and the input on every turn and only draws every 2 to 8 turns, with no drawing and no buffer swap in between. On Android and iOS the frames in between show the last drawn frame moved with the camera, so every presented frame is valid.
 - New: Bismuth options for only dividing when the game is slow, uncapping the game loop, trimming effects, hard culling of what is outside the screen and a sharp player area on the frames that are not fully drawn.
+- New: Lazy visibility (beta). The game checks which objects are on screen every second frame, so levels with many objects run lighter.
+- New: Remove duplicates (beta). When a level starts, identical solid blocks, hazards and decorations stacked in the same position, rotation, scale and layer are reduced to a single one, glows included. Only the top one stays. Triggers, orbs, portals and objects in groups are never touched.
 - New: Draw ratio buttons and a reset button in the Bismuth page.
 - Fix: The tiny stutters and screen jumps while the assist helps are gone. The time the assist spends is now taken out of the next frame step on every frame it appears, and given back slowly, so the click is the one that gets a tiny delay and the screen stays smooth.
 - Change: The panel shows AfterDav 6.0.
