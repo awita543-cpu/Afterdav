@@ -45,6 +45,7 @@
 #include <Geode/modify/PlayLayer.hpp>
 #include <Geode/modify/PlayerObject.hpp>
 #include <Geode/modify/RingObject.hpp>
+#include <Geode/modify/CCScheduler.hpp>
 #include <Geode/cocos/layers_scenes_transitions_nodes/CCTransition.h>
 #include <algorithm>
 #include <atomic>
@@ -263,6 +264,16 @@ namespace {
     unsigned g_orbSearchFrame = 0;
     double g_orbSearchFrameMs = 0.0;
     constexpr double BUDGET_REFERENCE_FRAME_MS = 1000.0 / 60.0;
+
+    double g_assistCostMs = 0.0;
+    double g_assistRefDt = 1.0 / 60.0;
+
+    struct AssistCost {
+        std::chrono::steady_clock::time_point begin = std::chrono::steady_clock::now();
+        ~AssistCost() {
+            g_assistCostMs += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - begin).count();
+        }
+    };
 
     void rearmAssist();
     bool ensureGhosts(PlayLayer* gameLayer);
@@ -1766,6 +1777,9 @@ finally {
 
     template <class... Args>
     void say(fmt::format_string<Args...> formatString, Args&&... arguments) {
+        if (logsDisabled()) {
+            return;
+        }
         auto message = fmt::format(formatString, std::forward<Args>(arguments)...);
         appendTerminalLog(message);
     }
@@ -13108,7 +13122,7 @@ finally {
         FLAlertLayer::create(
             tr2("help", "ayuda").c_str(),
             tr2(
-                "AfterDav v5.5.6\n\n"
+                "AfterDav v5.5.7\n\n"
                 "F6 - cycle stages\n"
                 "F9 - open panel\n"
                 "F7 - toggle spam\n\n"
@@ -13124,7 +13138,7 @@ finally {
                 "14 Boost modules: No Glow, Ground, Middleground, Death FX,\n"
                 "Shake, Menu Particles, Background, No Particles, No Trails,\n"
                 "Shine, Orb Rings, Spider Dash, Wave Trail, Progress Bar",
-                "AfterDav v5.5.6\n\n"
+                "AfterDav v5.5.7\n\n"
                 "F6 - cambiar etapa\n"
                 "F9 - abrir panel\n"
                 "F7 - alternar spam\n\n"
@@ -18245,6 +18259,7 @@ finally {
     }
 
     bool intercept(GJBaseGameLayer* baseGameLayer, bool isDown, bool isFirstPlayer) {
+        AssistCost costTimer;
         try {
             return interceptImpl(baseGameLayer, isDown, isFirstPlayer);
         }
@@ -18885,6 +18900,9 @@ class $modify(BufPlayLayer, PlayLayer) {
         resetPending();
         simple::resetCache();
         turbo::reset();
+        if (turbo::liteOn()) {
+            lift::beginSwitch();
+        }
         warmClickSounds();
         scheduleAfterdavOverlay(this);
         return true;
@@ -19476,6 +19494,7 @@ class $modify(BufPlayerObject, PlayerObject) {
             }
         }
         if (startsTick) {
+            AssistCost costTimer;
             ++currentTick;
             if ((state.isEnabled || g_pathCfg.enabled) && !state.ghostPlayer1 && !state.isSimulating) {
                 ensureGhosts(gameLayer);
@@ -20022,5 +20041,33 @@ class $modify(BufBaseGameLayer, GJBaseGameLayer) {
             return;
         }
         GJBaseGameLayer::playerWillSwitchMode(playerObject, gameObject);
+    }
+};
+
+static float smoothAssistDelta(float dt) {
+    double const cost = g_assistCostMs;
+    g_assistCostMs = 0.0;
+    double const seconds = static_cast<double>(dt);
+    if (!(seconds > 0.0) || seconds > 0.25) {
+        return dt;
+    }
+    auto* layer = PlayLayer::get();
+    if (!layer || layer->m_isPaused) {
+        return dt;
+    }
+    if (cost < 0.75) {
+        if (seconds < 0.1) {
+            g_assistRefDt += (seconds - g_assistRefDt) * 0.1;
+        }
+        return dt;
+    }
+    double const floorDt = std::min(seconds, g_assistRefDt * 1.05);
+    double const smoothed = std::max(seconds - cost / 1000.0, floorDt);
+    return static_cast<float>(smoothed);
+}
+
+class $modify(BufScheduler, CCScheduler) {
+    void update(float dt) {
+        CCScheduler::update(smoothAssistDelta(dt));
     }
 };

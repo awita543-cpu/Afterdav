@@ -1,4 +1,6 @@
-# DAV MOD 5.5.6
+# DAV MOD 5.5.7
+
+5.5.7: dynamic resolution and low resolution give real fps, lite mode optimizes geometry heavy levels, and clicks saved by the assist no longer cause a hitch or a screen jump.
 
 5.5.6: dynamic resolution no longer zooms the screen on any device.
 

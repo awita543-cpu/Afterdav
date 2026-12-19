@@ -30,6 +30,7 @@ bool budgetHidden(cocos2d::CCParticleSystem const* system);
 bool liteOn();
 void setLite(bool enabled);
 bool liteActive();
+bool liteGeometry();
 
 bool noGlowOn();
 void setNoGlow(bool enabled);

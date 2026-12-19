@@ -122,7 +122,7 @@ bool hudSkip() {
     if (!g.hud) {
         return false;
     }
-    uint32_t const stride = pressure() ? 4u : 2u;
+    uint32_t const stride = (pressure() || turbo::liteGeometry()) ? 4u : 2u;
     return (++g.hudTick % stride) != 0;
 }
 
@@ -150,7 +150,7 @@ class $modify(LiftParticleSystem, CCParticleSystem) {
     void update(float delta) {
         auto* fields = m_fields.self();
         bool const switching = afterdav::lift::switching() && afterdav::lift::inLevel();
-        bool const eased = afterdav::lift::particlesOn() && afterdav::lift::pressure() && afterdav::lift::inLevel();
+        bool const eased = afterdav::lift::inLevel() && (afterdav::turbo::liteGeometry() || (afterdav::lift::particlesOn() && afterdav::lift::pressure()));
         bool const hidden = afterdav::lift::inLevel() && (afterdav::simple::culled(this) || afterdav::turbo::budgetHidden(this));
         if (!switching && !eased && !hidden) {
             if (fields->carry > 0.f) {

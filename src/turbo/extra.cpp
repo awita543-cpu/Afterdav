@@ -1,4 +1,5 @@
 #include "extra.hpp"
+#include "turbo.hpp"
 
 #include "simple/simple.hpp"
 #include "fps/lift.hpp"
@@ -276,7 +277,12 @@ bool particle(CCParticleSystem* system) {
     if (!system) {
         return false;
     }
-    bool const active = g.thin || g.freeze;
+    bool const geometry = turbo::liteGeometry();
+    bool const thinNow = g.thin || geometry;
+    bool const freezeNow = g.freeze || geometry;
+    int const thinPercentNow = g.thin ? g.thinPercent : 70;
+    int const marginNow = g.freeze ? g.freezeMargin : std::min(g.freezeMargin, 200);
+    bool const active = thinNow || freezeNow;
     if (!active) {
         if (g.entries.empty()) {
             return false;
@@ -308,12 +314,12 @@ bool particle(CCParticleSystem* system) {
     }
     entry.last = g.frame;
 
-    if (g.thin && g.thinPercent < THIN_MAX) {
+    if (thinNow && thinPercentNow < THIN_MAX) {
         if (entry.touched && std::abs(current - entry.applied) > RATE_EPSILON) {
             entry.base = current;
             entry.touched = false;
         }
-        float const target = entry.base * static_cast<float>(g.thinPercent) / 100.f;
+        float const target = entry.base * static_cast<float>(thinPercentNow) / 100.f;
         if (std::abs(target - current) > RATE_EPSILON) {
             system->setEmissionRate(target);
         }
@@ -325,11 +331,11 @@ bool particle(CCParticleSystem* system) {
         restoreRate(system, entry);
     }
 
-    if (g.freeze) {
+    if (freezeNow) {
         uint32_t const stampNow = simple::stamp();
         if (entry.verdictFrame == 0 || stampNow - entry.verdictFrame >= VERDICT_INTERVAL) {
             entry.verdictFrame = stampNow;
-            entry.distant = farAway(system, static_cast<float>(g.freezeMargin));
+            entry.distant = farAway(system, static_cast<float>(marginNow));
         }
         if (entry.distant) {
             if (!entry.frozen) {

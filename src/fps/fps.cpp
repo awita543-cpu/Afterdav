@@ -32,9 +32,10 @@ constexpr char const* KEY_EXTRAP_AUTO = "fps-extrap-auto";
 constexpr char const* KEY_DYNAMIC = "fps-dynres";
 constexpr char const* KEY_DYNAMIC_FLOOR = "fps-dynres-floor";
 constexpr int DYNAMIC_STEP = 5;
-constexpr int DYNAMIC_COOLDOWN = 24;
-constexpr int DYNAMIC_DROP_FRAMES = 6;
-constexpr int DYNAMIC_CALM_MIN = 150;
+constexpr int DYNAMIC_DROP_STEP = 10;
+constexpr int DYNAMIC_COOLDOWN = 12;
+constexpr int DYNAMIC_DROP_FRAMES = 3;
+constexpr int DYNAMIC_CALM_MIN = 120;
 constexpr int DYNAMIC_CALM_MAX = 2400;
 constexpr int DYNAMIC_PIN_FRAMES = 300;
 constexpr int DYNAMIC_HOLD_FRAMES = 1800;
@@ -156,6 +157,7 @@ struct State {
     int dynSinceRaise = 0;
     int dynPinned = 0;
     int dynHold = 0;
+    bool dynSlow = false;
 
     int viewW = 0;
     int viewH = 0;
@@ -663,9 +665,37 @@ float snapShift(float shift, float pixels) {
     return std::round(shift * pixels) / pixels;
 }
 
+Filter activeFilter() {
+    if (g.dynPercent >= RESOLUTION_MAX) {
+        return Filter::Pixelated;
+    }
+    if (g.filter == Filter::Mixed && g.dynPercent <= 50) {
+        return Filter::Blurry;
+    }
+    return g.filter;
+}
+
+bool lowResLight() {
+#if defined(GEODE_IS_ANDROID) || defined(GEODE_IS_IOS)
+    return g.dynPercent <= 60;
+#else
+    return false;
+#endif
+}
+
+bool dynamicSlow() {
+    double const frame = turbo::frameAll();
+    if (!(frame > 0.0)) {
+        g.dynSlow = false;
+        return false;
+    }
+    double const limit = turbo::target();
+    g.dynSlow = g.dynSlow ? frame > limit * 1.015 : frame > limit * 1.05;
+    return g.dynSlow;
+}
+
 void drawFiltered(float shiftU, float shiftV, float feather = 0.f, float const* box = nullptr) {
-    bool const full = g.dynPercent >= RESOLUTION_MAX;
-    switch (full ? Filter::Pixelated : g.filter) {
+    switch (activeFilter()) {
         case Filter::Pixelated:
             drawTarget(1.f, false, shiftU, shiftV, feather, box);
             break;
@@ -765,7 +795,7 @@ void updateDynamic() {
         g.dynPercent = base;
         return;
     }
-    bool const pressure = turbo::pressureAll();
+    bool const pressure = dynamicSlow();
     if (g.dynCooldown > 0) {
         --g.dynCooldown;
     }
@@ -780,16 +810,9 @@ void updateDynamic() {
         g.dynPressure = 0;
         ++g.dynCalm;
     }
-    g.dynPinned = (pressure && g.dynPercent <= low) ? g.dynPinned + 1 : 0;
-    if (g.dynPinned >= DYNAMIC_PIN_FRAMES) {
-        g.dynPinned = 0;
-        g.dynHold = DYNAMIC_HOLD_FRAMES;
-        g.dynPercent = base;
-        note("dynamic resolution paused, the lower resolution did not help so the limit is not the graphics");
-        return;
-    }
+    g.dynPinned = 0;
     if (pressure && g.dynPercent > low && g.dynCooldown == 0 && g.dynPressure >= DYNAMIC_DROP_FRAMES) {
-        g.dynPercent = std::max(low, g.dynPercent - DYNAMIC_STEP);
+        g.dynPercent = std::max(low, g.dynPercent - DYNAMIC_DROP_STEP);
         g.dynCooldown = DYNAMIC_COOLDOWN;
         g.dynPressure = 0;
         if (g.dynSinceRaise < 400) {
@@ -1169,7 +1192,7 @@ bool begin(CCNode* scene) {
         releaseTarget();
         forgetProgram();
     }
-    if (!ensureProgram() || !ensureTarget(director, view, std::clamp(g.dynPercent, RESOLUTION_MIN, RESOLUTION_MAX), afterdav::phone::bufferOn() && !wantMsaa)) {
+    if (!ensureProgram() || !ensureTarget(director, view, std::clamp(g.dynPercent, RESOLUTION_MIN, RESOLUTION_MAX), (afterdav::phone::bufferOn() || lowResLight()) && !wantMsaa)) {
         g.verify = false;
         return false;
     }
@@ -1266,8 +1289,7 @@ void finish(CCNode* scene) {
     }
     g.haveFrame = true;
 
-    bool const full = g.dynPercent >= RESOLUTION_MAX;
-    switch (full ? Filter::Pixelated : g.filter) {
+    switch (activeFilter()) {
         case Filter::Pixelated:
             drawTarget(1.f, false);
             break;

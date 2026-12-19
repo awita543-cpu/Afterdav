@@ -1,3 +1,15 @@
+# 5.5.7
+
+- Fix: Dynamic resolution now reacts when the game is only slightly under its frame rate limit instead of waiting for a big drop, so it really lowers the resolution and gives fps.
+- Fix: Dynamic resolution no longer jumps back to full resolution when it reaches its floor.
+- Change: Dynamic resolution drops faster and recovers at the same careful pace.
+- Performance: On Android and iOS a resolution of 60% or lower draws into a lighter 16 bit buffer by itself, and mixed render mode uses a single pass at 50% or lower.
+- Performance: Lite mode now also optimizes heavy levels from the start. It draws fewer particle systems, freezes the ones far outside the screen, thins their density, refreshes particles and the progress bar less often and defers effects while a level loads or restarts.
+- Fix: The stutter and the screen jump when the assist saves a click or the orb buffer waits for an orb are gone. The time spent searching is taken out of the next frame step, so there is a tiny click delay instead of a hitch.
+- Performance: The assist no longer builds log text when logs are disabled.
+- Change: Help timing, delays, stages, spam assist and path assist are exactly the same as 5.5.6.
+- Build: Version is 5.5.7.
+
 # 5.5.6
 
 - Fix: Dynamic resolution no longer zooms the screen when it lowers the resolution, on any device.

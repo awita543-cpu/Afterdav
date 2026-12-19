@@ -322,9 +322,11 @@ int budgetSkipped() {
 }
 
 bool skipParticle(CCParticleSystem* system) {
-    if (!system || !g.budget) {
+    bool const geometry = g.lite && simple::inLevel();
+    if (!system || (!g.budget && !geometry)) {
         return false;
     }
+    unsigned const drawLimit = g.budget ? static_cast<unsigned>(g.limit) : std::min(static_cast<unsigned>(g.limit), 24u);
     uint32_t const frame = simple::stamp();
     if (g.seen.size() > VERDICT_LIMIT) {
         for (auto it = g.seen.begin(); it != g.seen.end();) {
@@ -350,7 +352,7 @@ bool skipParticle(CCParticleSystem* system) {
         entry.hiddenAt = simple::stamp();
         return true;
     }
-    if (g.drawn >= static_cast<unsigned>(g.limit)) {
+    if (g.drawn >= drawLimit) {
         ++g.skipped;
         entry.hiddenAt = simple::stamp();
         return true;
@@ -361,7 +363,7 @@ bool skipParticle(CCParticleSystem* system) {
 }
 
 bool budgetHidden(CCParticleSystem const* system) {
-    if (!g.budget) {
+    if (!g.budget && !(g.lite && simple::inLevel())) {
         return false;
     }
     auto const found = g.seen.find(system);
@@ -382,6 +384,11 @@ void setLite(bool enabled) {
     if (!enabled) {
         leaveLite();
     }
+}
+
+bool liteGeometry() {
+    refreshConfig(false);
+    return g.lite && simple::inLevel();
 }
 
 bool liteActive() {
