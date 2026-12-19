@@ -1498,12 +1498,6 @@
       "description": "redraws the area around the icon on the frames that are not drawn fully, so the player stays sharp",
       "default": true
     },
-    "bismuth-lazy": {
-      "type": "bool",
-      "name": "lazy visibility",
-      "description": "checks which objects are on screen every second frame instead of every frame. objects at the edge of the screen can appear one frame late",
-      "default": false
-    },
     "bismuth-dedupe": {
       "type": "bool",
       "name": "remove duplicates",

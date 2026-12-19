@@ -13,7 +13,6 @@
 #define AFTERDAV_BISMUTH_LOOP 1
 #include <Geode/modify/CCDirector.hpp>
 #endif
-#include <Geode/modify/GJBaseGameLayer.hpp>
 #include <Geode/modify/PlayLayer.hpp>
 
 using namespace geode::prelude;
@@ -31,10 +30,9 @@ constexpr char const* KEYS[OPT_COUNT] = {
     "bismuth-trim",
     "bismuth-cull",
     "bismuth-patches",
-    "bismuth-lazy",
     "bismuth-dedupe",
 };
-constexpr bool DEFAULTS[OPT_COUNT] = { true, true, false, false, true, true, false, false };
+constexpr bool DEFAULTS[OPT_COUNT] = { true, true, false, false, true, true, false };
 constexpr int DEFAULT_RATIO = 3;
 constexpr unsigned RELOAD_FRAMES = 20;
 
@@ -53,13 +51,6 @@ struct Loop {
 };
 
 Loop loop;
-
-struct Visibility {
-    Clock::time_point last{};
-    unsigned tick = 0;
-};
-
-Visibility visibility;
 
 struct Key {
     int id = 0;
@@ -355,32 +346,12 @@ float adjustDelta(float dt) {
     return left > 0.0 ? static_cast<float>(left) : 0.f;
 }
 
-bool lazyActive() {
-    return engagedWith(Opt::Lazy);
-}
-
 bool dedupeActive() {
     return engagedWith(Opt::Dedupe);
 }
 
 int dedupeRemoved() {
     return static_cast<int>(dedupe.removed.size());
-}
-
-bool skipVisibility(GJBaseGameLayer* layer) {
-    auto* play = PlayLayer::get();
-    if (!play || static_cast<GJBaseGameLayer*>(play) != layer || !lazyActive()) {
-        visibility.tick = 0;
-        return false;
-    }
-    auto const now = Clock::now();
-    bool const due = (++visibility.tick & 1u) != 0u
-        || std::chrono::duration<double>(now - visibility.last).count() > SKIP_LIMIT_SECONDS * 0.8;
-    if (due) {
-        visibility.last = now;
-        return false;
-    }
-    return true;
 }
 
 void applyDedupe(PlayLayer* layer) {
@@ -430,15 +401,6 @@ class $modify(BismuthDirector, CCDirector) {
     }
 };
 #endif
-
-class $modify(BismuthBaseLayer, GJBaseGameLayer) {
-    void updateVisibility(float delta) {
-        if (afterdav::bismuth::skipVisibility(this)) {
-            return;
-        }
-        GJBaseGameLayer::updateVisibility(delta);
-    }
-};
 
 class $modify(BismuthPlayLayer, PlayLayer) {
     void resetLevel() {

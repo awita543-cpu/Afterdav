@@ -5314,9 +5314,10 @@ finally {
     }
     constexpr int FPS_PAGE_COUNT = 5;
     constexpr int FPS_PAGE_ORDER[FPS_PAGE_COUNT] = { 0, 1, 4, 2, 3 };
-    constexpr int BISMUTH_TILE_COUNT = 12;
-    constexpr int BISMUTH_ROW[BISMUTH_TILE_COUNT] = { 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5 };
-    constexpr int BISMUTH_COL[BISMUTH_TILE_COUNT] = { 0, 2, 0, 2, 0, 2, 0, 2, 0, 2, 0, 2 };
+    constexpr int BISMUTH_TILE_COUNT = 11;
+    constexpr int BISMUTH_ROW[BISMUTH_TILE_COUNT] = { 0, 0, 1, 1, 2, 2, 3, 3, 4, 5, 5 };
+    constexpr int BISMUTH_SPAN[BISMUTH_TILE_COUNT] = { 2, 2, 2, 2, 2, 2, 2, 2, 4, 2, 2 };
+    constexpr int BISMUTH_COL[BISMUTH_TILE_COUNT] = { 0, 2, 0, 2, 0, 2, 0, 2, 0, 0, 2 };
     constexpr float BISMUTH_ROW_Y[6] = { 284.f, 246.f, 208.f, 170.f, 132.f, 94.f };
     constexpr float BISMUTH_ROW_H = 34.f;
     constexpr float BISMUTH_INFO_Y[3] = { 78.f, 60.f, 42.f };
@@ -5448,7 +5449,7 @@ finally {
         return CCRect(spamColX(0) + static_cast<float>(position) * (width + SPAM_COL_GAP), FPS_SWITCH_Y, width, FPS_SWITCH_H);
     }
     CCRect bismuthTileRect(int index) {
-        float const width = SPAM_COL_W * 2.f + SPAM_COL_GAP;
+        float const width = SPAM_COL_W * static_cast<float>(BISMUTH_SPAN[index]) + SPAM_COL_GAP * static_cast<float>(BISMUTH_SPAN[index] - 1);
         return CCRect(spamColX(BISMUTH_COL[index]), BISMUTH_ROW_Y[BISMUTH_ROW[index]], width, BISMUTH_ROW_H);
     }
     CCRect boostTileRect(int index) {
@@ -12004,8 +12005,7 @@ finally {
         on[5] = bismuth::optionOn(bismuth::Opt::Trim);
         on[6] = bismuth::optionOn(bismuth::Opt::Cull);
         on[7] = bismuth::optionOn(bismuth::Opt::Patches);
-        on[8] = bismuth::optionOn(bismuth::Opt::Lazy);
-        on[9] = bismuth::optionOn(bismuth::Opt::Dedupe);
+        on[8] = bismuth::optionOn(bismuth::Opt::Dedupe);
         std::string signature = fmt::format("{}|{}|{}", es, master, ratio);
         for (int index = 0; index < BISMUTH_TILE_COUNT; ++index) {
             signature += on[index] ? '1' : '0';
@@ -12015,7 +12015,7 @@ finally {
             m_bismuthSignature = signature;
             glass::clear(m_bismuthBar);
             for (int index = 0; index < BISMUTH_TILE_COUNT; ++index) {
-                bool const action = index == 1 || index == 10 || index == 11;
+                bool const action = index == 1 || index == 9 || index == 10;
                 bool const lit = on[index];
                 if (action) {
                     drawCurvedRect(m_bismuthBar, bismuthTileRect(index), 8.f, color4(accentColor(), 34), color4(accentColor(), 130), 1.f);
@@ -12046,10 +12046,9 @@ finally {
         spamSetText(m_bismuthLabels[5], fmt::format("{}: {}", es ? "recorte de efectos" : "trim effects", state(on[5])), 0.52f, labelWidth);
         spamSetText(m_bismuthLabels[6], fmt::format("{}: {}", es ? "culling agresivo" : "hard culling", state(on[6])), 0.52f, labelWidth);
         spamSetText(m_bismuthLabels[7], fmt::format("{}: {}", es ? "jugador nítido" : "sharp player", state(on[7])), 0.52f, labelWidth);
-        spamSetText(m_bismuthLabels[8], fmt::format("{}: {}", es ? "visibilidad perezosa" : "lazy visibility", state(on[8])), 0.52f, labelWidth);
-        spamSetText(m_bismuthLabels[9], fmt::format("{}: {}", es ? "quitar duplicados" : "remove duplicates", state(on[9])), 0.52f, labelWidth);
-        spamSetText(m_bismuthLabels[10], fmt::format("- draw ratio ({}x)", ratio), 0.56f, labelWidth);
-        spamSetText(m_bismuthLabels[11], fmt::format("+ draw ratio ({}x)", ratio), 0.56f, labelWidth);
+        spamSetText(m_bismuthLabels[8], fmt::format("{}: {}", es ? "quitar duplicados" : "remove duplicates", state(on[8])), 0.52f, SPAM_COL_W * 4.f);
+        spamSetText(m_bismuthLabels[9], fmt::format("- draw ratio ({}x)", ratio), 0.56f, labelWidth);
+        spamSetText(m_bismuthLabels[10], fmt::format("+ draw ratio ({}x)", ratio), 0.56f, labelWidth);
 
         int const active = bismuth::optionsOnCount();
         std::string line1;
@@ -15272,10 +15271,9 @@ finally {
                 case 5: bismuth::setOption(bismuth::Opt::Trim, !bismuth::optionOn(bismuth::Opt::Trim)); break;
                 case 6: bismuth::setOption(bismuth::Opt::Cull, !bismuth::optionOn(bismuth::Opt::Cull)); break;
                 case 7: bismuth::setOption(bismuth::Opt::Patches, !bismuth::optionOn(bismuth::Opt::Patches)); break;
-                case 8: bismuth::setOption(bismuth::Opt::Lazy, !bismuth::optionOn(bismuth::Opt::Lazy)); break;
-                case 9: bismuth::setOption(bismuth::Opt::Dedupe, !bismuth::optionOn(bismuth::Opt::Dedupe)); break;
-                case 10: bismuth::setRatio(bismuth::ratio() - 1); fps::reset(); break;
-                case 11: bismuth::setRatio(bismuth::ratio() + 1); fps::reset(); break;
+                case 8: bismuth::setOption(bismuth::Opt::Dedupe, !bismuth::optionOn(bismuth::Opt::Dedupe)); break;
+                case 9: bismuth::setRatio(bismuth::ratio() - 1); fps::reset(); break;
+                case 10: bismuth::setRatio(bismuth::ratio() + 1); fps::reset(); break;
                 default: break;
             }
             refreshFps();
