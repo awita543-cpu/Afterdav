@@ -59,6 +59,7 @@ struct State {
     unsigned frozenLive = 0;
     std::unordered_map<CCParticleSystem const*, Entry> entries;
 
+    bool reserved = false;
     bool wasInLevel = false;
     bool cleanPending = false;
     std::chrono::steady_clock::time_point cleanAt;
@@ -250,6 +251,10 @@ int cleanRuns() {
 
 void beginFrame() {
     refreshConfig(false);
+    if (!g.reserved) {
+        g.entries.reserve(ENTRY_LIMIT);
+        g.reserved = true;
+    }
     ++g.frame;
     g.shownThin = g.thinSeen;
     g.shownFreeze = g.freezeSeen;

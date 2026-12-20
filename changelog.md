@@ -1,3 +1,8 @@
+# 6.1.2
+
+- Change: The particle table reserves its capacity once so it does not rehash during gameplay.
+- Build: Version is 6.1.2.
+
 # 6.1.1
 
 - Change: Present cost is measured in the director draw hook as the time of the frame that is not scene drawing.
