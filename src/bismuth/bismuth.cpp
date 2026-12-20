@@ -37,8 +37,16 @@ constexpr char const* KEYS[OPT_COUNT] = {
     "bismuth-thin",
     "bismuth-freeze",
 };
+#if defined(GEODE_IS_ANDROID) || defined(GEODE_IS_IOS)
+constexpr bool DEFAULTS[OPT_COUNT] = { true, true, true, true, true, false, true, true, true, true, true };
+constexpr int DEFAULT_RATIO = 4;
+constexpr bool MOBILE = true;
+#else
 constexpr bool DEFAULTS[OPT_COUNT] = { true, true, true, false, true, false, false, false, false, false, false };
 constexpr int DEFAULT_RATIO = 3;
+constexpr bool MOBILE = false;
+#endif
+constexpr char const* KEY_TUNED = "bismuth-tuned-605";
 constexpr unsigned RELOAD_FRAMES = 20;
 
 using Clock = std::chrono::steady_clock;
@@ -278,8 +286,23 @@ void writeBool(char const* key, bool value) {
     }
 }
 
+void tuneMobile() {
+    auto* mod = Mod::get();
+    if (!MOBILE || !mod || mod->getSavedValue<bool>(KEY_TUNED, false)) {
+        return;
+    }
+    mod->setSavedValue<bool>(KEY_TUNED, true);
+    for (int index = 0; index < OPT_COUNT; ++index) {
+        writeBool(KEYS[index], DEFAULTS[index]);
+    }
+    if (mod->hasSetting(KEY_RATIO)) {
+        mod->setSettingValue<int64_t>(KEY_RATIO, DEFAULT_RATIO);
+    }
+}
+
 void reload() {
     auto* mod = Mod::get();
+    tuneMobile();
     g.master = readBool(KEY_MASTER, false);
     for (int index = 0; index < OPT_COUNT; ++index) {
         g.options[index] = readBool(KEYS[index], DEFAULTS[index]);
@@ -497,6 +520,10 @@ float adjustDelta(float dt) {
     double const left = static_cast<double>(dt) - loop.pending;
     loop.pending = 0.0;
     return left > 0.0 ? static_cast<float>(left) : 0.f;
+}
+
+bool mobileLite() {
+    return MOBILE && engagedWith(Opt::Trim);
 }
 
 bool dedupeActive() {

@@ -1,3 +1,13 @@
+# 6.0.5
+
+- Fix: Shadow Mode shows every obstacle. Some blocks and hazards stayed white because their layer blends by adding color, and black added to white changes nothing. Every layer and sprite of the level is now drawn with a fixed blend, so those obstacles come out black.
+- Fix: Shadow Mode also forces slopes and breakable blocks to be visible, finds the level layers deeper in the node tree and draws loose object sprites with the black shader.
+- New: Bismuth is tuned for phones. On Android and iOS the first launch of this version turns on duplicates removal, no glow, auto ratio, thin particles, freeze far particles, trim effects and hard culling, and the draw ratio starts at 4. Sharp player stays off. Reset brings these defaults back.
+- Change: Trim effects now works. On phones it enables dynamic resolution while Bismuth is on, so the render resolution drops only while the game is slow and comes back when it is fast, and it thins the particles.
+- Change: Hard culling now works. It pauses the particles outside the screen and up to 150 units around it.
+- Change: Auto ratio help is corrected. On phones it measures a full frame against a reused frame.
+- Build: Version is 6.0.5.
+
 # 6.0.4
 
 - Fix: Shadow Mode keeps every decoration hidden. The layout is re-applied each frame only around the camera, so the game can no longer show big black decorations again and cover the whole screen.

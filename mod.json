@@ -8,7 +8,7 @@
   },
   "id": "after.dav",
   "name": "DavMod",
-  "version": "6.0.4",
+  "version": "6.0.5",
   "developer": "DavStudio",
   "description": "a predictive input assist with spam assist, path assist, a clean control panel in english and spanish, built in help, optional interface sounds, extra fps modules and bismuth (beta) with draw divide.",
   "tags": [
@@ -1489,13 +1489,13 @@
     "bismuth-trim": {
       "type": "bool",
       "name": "trim effects",
-      "description": "refreshes particles, trails, labels and the progress bar less often and skips invisible sprites in every level",
+      "description": "phones: lowers the render resolution by itself only while the game is slow and thins the particles. it brings the resolution back when the game is fast again",
       "default": false
     },
     "bismuth-cull": {
       "type": "bool",
       "name": "hard culling",
-      "description": "stops drawing and updating effects that are outside the screen",
+      "description": "pauses the particles outside the screen and close to it, so they cost nothing until they come back",
       "default": true
     },
     "bismuth-patches": {
@@ -1519,7 +1519,7 @@
     "bismuth-auto": {
       "type": "bool",
       "name": "auto ratio",
-      "description": "picks the draw ratio by itself from how long drawing takes compared to the game logic. it works where draw divide runs the loop (windows and mac). on phones the draw ratio you pick is used",
+      "description": "picks the draw ratio by itself from how long drawing takes compared to the game logic. it works where draw divide runs the loop (windows and mac). on phones it measures a full frame against a reused frame and moves the ratio up and down by itself",
       "default": false
     },
     "bismuth-thin": {

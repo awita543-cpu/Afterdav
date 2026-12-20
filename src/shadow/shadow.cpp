@@ -127,7 +127,7 @@ bool under(CCNode* node, CCNode* root) {
         return false;
     }
     int depth = 0;
-    for (auto* parent = node->getParent(); parent && depth < 6; parent = parent->getParent(), ++depth) {
+    for (auto* parent = node->getParent(); parent && depth < 12; parent = parent->getParent(), ++depth) {
         if (parent == root) {
             return true;
         }
@@ -145,6 +145,20 @@ uint8_t classify(CCNode* node, PlayLayer* layer) {
     return 0;
 }
 
+}
+
+ccBlendFunc const FORCED_BLEND = { GL_ONE, GL_ONE_MINUS_SRC_ALPHA };
+
+bool solidKind(GameObjectType type) {
+    switch (type) {
+        case GameObjectType::Solid:
+        case GameObjectType::Hazard:
+        case GameObjectType::Slope:
+        case GameObjectType::Breakable:
+            return true;
+        default:
+            return false;
+    }
 }
 
 bool on() {
@@ -184,6 +198,17 @@ unsigned kindOf(CCNode* node) {
     uint8_t const kind = classify(node, layer);
     cache.kinds.emplace(node, kind);
     return kind;
+}
+
+unsigned spriteKind(CCSprite* sprite) {
+    unsigned const kind = kindOf(sprite);
+    if (kind == 2) {
+        return 2;
+    }
+    if (kind == 1 && typeinfo_cast<GameObject*>(sprite) && !typeinfo_cast<PlayerObject*>(sprite)) {
+        return 1;
+    }
+    return 0;
 }
 
 void countDraw(bool ground) {
@@ -252,8 +277,11 @@ class $modify(ShadowBatchNode, CCSpriteBatchNode) {
                     if (previous) {
                         previous->retain();
                     }
+                    ccBlendFunc const blend = this->getBlendFunc();
                     this->setShaderProgram(program);
+                    this->setBlendFunc(afterdav::shadow::FORCED_BLEND);
                     CCSpriteBatchNode::draw();
+                    this->setBlendFunc(blend);
                     this->setShaderProgram(previous);
                     if (previous) {
                         previous->release();
@@ -268,15 +296,18 @@ class $modify(ShadowBatchNode, CCSpriteBatchNode) {
 
 class $modify(ShadowSprite, CCSprite) {
     void draw() {
-        if (afterdav::shadow::on() && afterdav::shadow::kindOf(this) == 2) {
+        if (afterdav::shadow::on() && afterdav::shadow::spriteKind(this) != 0) {
             if (auto* program = afterdav::shadow::program()) {
-                afterdav::shadow::countDraw(true);
+                afterdav::shadow::countDraw(afterdav::shadow::kindOf(this) == 2);
                 auto* previous = this->getShaderProgram();
                 if (previous) {
                     previous->retain();
                 }
+                ccBlendFunc const blend = this->getBlendFunc();
                 this->setShaderProgram(program);
+                this->setBlendFunc(afterdav::shadow::FORCED_BLEND);
                 CCSprite::draw();
+                this->setBlendFunc(blend);
                 this->setShaderProgram(previous);
                 if (previous) {
                     previous->release();
@@ -294,16 +325,11 @@ class $modify(ShadowGameObject, GameObject) {
         if (!afterdav::shadow::on()) {
             return;
         }
-        switch (this->m_objectType) {
-            case GameObjectType::Decoration:
-                this->setVisible(false);
-                break;
-            case GameObjectType::Solid:
-            case GameObjectType::Hazard:
-                this->setVisible(true);
-                break;
-            default:
-                break;
+        if (this->m_objectType == GameObjectType::Decoration) {
+            this->setVisible(false);
+        }
+        else if (afterdav::shadow::solidKind(this->m_objectType)) {
+            this->setVisible(true);
         }
     }
 };
@@ -343,14 +369,8 @@ class $modify(ShadowPlayLayer, PlayLayer) {
             if (!object) {
                 continue;
             }
-            switch (object->m_objectType) {
-                case GameObjectType::Decoration:
-                case GameObjectType::Solid:
-                case GameObjectType::Hazard:
-                    fields->entries.push_back(afterdav::shadow::Entry{ object->getPositionX(), object });
-                    break;
-                default:
-                    break;
+            if (object->m_objectType == GameObjectType::Decoration || afterdav::shadow::solidKind(object->m_objectType)) {
+                fields->entries.push_back(afterdav::shadow::Entry{ object->getPositionX(), object });
             }
         }
         std::sort(fields->entries.begin(), fields->entries.end(), [](afterdav::shadow::Entry const& a, afterdav::shadow::Entry const& b) {

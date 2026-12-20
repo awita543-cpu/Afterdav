@@ -273,6 +273,10 @@ void refreshConfig(bool force) {
         g.extrapRatio = std::clamp(afterdav::bismuth::effectiveRatio(), afterdav::bismuth::RATIO_MIN, afterdav::bismuth::RATIO_MAX);
         g.extrapAuto = afterdav::bismuth::smartActive();
     }
+    if (afterdav::bismuth::mobileLite()) {
+        g.dynWanted = true;
+        g.dynFloor = std::min(g.dynFloor, 45);
+    }
 }
 
 GLuint compileShader(GLenum type, char const* source) {
