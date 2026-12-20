@@ -28,10 +28,10 @@ namespace afterdav::unlock {
 namespace {
 
 constexpr char const* KEY_UNLOCK = "fps-unlock";
-constexpr double UNLOCKED_INTERVAL = 1.0 / 2000.0;
+constexpr double UNLOCKED_INTERVAL = 1.0 / 100000.0;
 constexpr char const* KEY_CAP = "fps-unlock-cap";
-constexpr double EPSILON = 1e-5;
-constexpr double PACE_FASTEST = 1.0 / 2000.0;
+constexpr double EPSILON = 1e-9;
+constexpr double PACE_FASTEST = 1.0 / 100000.0;
 constexpr double PACE_GAP = 0.25;
 constexpr double SPIN_WINDOW = 0.0015;
 constexpr int PACE_WINDOW = 30;
@@ -72,7 +72,7 @@ Choice const& choice() {
     auto* mod = Mod::get();
     if (mod) {
         g_choice.enabled = mod->hasSetting(KEY_UNLOCK) && mod->getSettingValue<bool>(KEY_UNLOCK);
-        g_choice.limit = mod->hasSetting(KEY_CAP) ? static_cast<int>(mod->getSettingValue<int64_t>(KEY_CAP)) : 0;
+        g_choice.limit = mod->hasSetting(KEY_CAP) ? std::clamp(static_cast<int>(mod->getSettingValue<int64_t>(KEY_CAP)), CAP_AGGRESSIVE, CAP_CUSTOM_MAX) : 0;
         if (!g_choice.enabled && afterdav::bismuth::uncapActive()) {
             g_choice.enabled = true;
             g_choice.limit = CAP_AGGRESSIVE;
@@ -127,7 +127,7 @@ void writeSwap(int value) {
 
 #endif
 
-void pace(int limit) {
+[[maybe_unused]] void pace(int limit) {
     if (limit == CAP_AGGRESSIVE) {
         g_pace.started = false;
         return;
@@ -292,7 +292,7 @@ void setCap(int value) {
     auto* mod = Mod::get();
     if (mod && mod->hasSetting(KEY_CAP)) {
         bool const takeOver = forced();
-        mod->setSettingValue<int64_t>(KEY_CAP, value);
+        mod->setSettingValue<int64_t>(KEY_CAP, std::clamp(value, CAP_AGGRESSIVE, CAP_CUSTOM_MAX));
         if (takeOver && mod->hasSetting(KEY_UNLOCK)) {
             mod->setSettingValue<bool>(KEY_UNLOCK, true);
         }
@@ -321,7 +321,9 @@ void beginFrame() {
             eglSwapInterval(display, 0);
         }
         if (std::abs(current - UNLOCKED_INTERVAL) > EPSILON) {
-            g_saved = current;
+            if (!g_applied || g_saved <= 0.0) {
+                g_saved = current;
+            }
             director->setAnimationInterval(UNLOCKED_INTERVAL);
         }
         g_applied = true;

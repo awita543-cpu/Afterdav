@@ -5,6 +5,8 @@
 namespace afterdav::unlock {
 
 inline constexpr int CAP_AGGRESSIVE = -1;
+inline constexpr int CAP_CUSTOM_MIN = 10;
+inline constexpr int CAP_CUSTOM_MAX = 99999;
 
 bool supported();
 bool on();

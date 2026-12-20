@@ -4,6 +4,7 @@
 #include "lift.hpp"
 #include "turbo/phone.hpp"
 #include "bismuth/bismuth.hpp"
+#include "shadow/shadow.hpp"
 
 #include <Geode/modify/CCNode.hpp>
 #include <Geode/modify/CCRenderTexture.hpp>
@@ -59,6 +60,7 @@ constexpr double SAMPLE_CEILING = 0.5;
 constexpr unsigned CONFIG_INTERVAL = 20;
 constexpr unsigned HEALTHY_FRAMES = 600;
 constexpr int SETTLE_FRAMES = 20;
+constexpr int AUTO_INTERVAL = 6;
 constexpr int FUTILE_LIMIT = 90;
 constexpr int FUTILE_PAUSE = 600;
 constexpr double FUTILE_RATIO = 0.8;
@@ -165,6 +167,8 @@ struct State {
     bool extrapWanted = false;
     int extrapRatio = 2;
     bool extrapAuto = true;
+    bool autoRatio = false;
+    int autoTick = 0;
     bool haveFrame = false;
     int extrapRun = 0;
     bool camKnown = false;
@@ -262,9 +266,11 @@ void refreshConfig(bool force) {
     g.dynFloor = mod->hasSetting(KEY_DYNAMIC_FLOOR)
         ? std::clamp(static_cast<int>(mod->getSettingValue<int64_t>(KEY_DYNAMIC_FLOOR)), DYNAMIC_FLOOR_MIN, DYNAMIC_FLOOR_MAX)
         : 50;
+    g.autoRatio = false;
     if (afterdav::bismuth::cachedDivideActive()) {
+        g.autoRatio = afterdav::bismuth::mobileAutoActive();
         g.extrapWanted = true;
-        g.extrapRatio = std::clamp(afterdav::bismuth::ratio(), afterdav::bismuth::RATIO_MIN, afterdav::bismuth::RATIO_MAX);
+        g.extrapRatio = std::clamp(afterdav::bismuth::effectiveRatio(), afterdav::bismuth::RATIO_MIN, afterdav::bismuth::RATIO_MAX);
         g.extrapAuto = afterdav::bismuth::smartActive();
     }
 }
@@ -684,8 +690,8 @@ void drawTarget(float alpha, bool smooth, float shiftU = 0.f, float shiftV = 0.f
         ccGLBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     }
     ccGLEnableVertexAttribs(kCCVertexAttribFlag_Position | kCCVertexAttribFlag_TexCoords);
-    GLfloat const quad[8] = { -1.f, -1.f, 1.f, -1.f, -1.f, 1.f, 1.f, 1.f };
-    GLfloat const uvs[8] = { 0.f, 0.f, 1.f, 0.f, 0.f, 1.f, 1.f, 1.f };
+    static constexpr GLfloat quad[8] = { -1.f, -1.f, 1.f, -1.f, -1.f, 1.f, 1.f, 1.f };
+    static constexpr GLfloat uvs[8] = { 0.f, 0.f, 1.f, 0.f, 0.f, 1.f, 1.f, 1.f };
     glVertexAttribPointer(kCCVertexAttrib_Position, 2, GL_FLOAT, GL_FALSE, 0, quad);
     glVertexAttribPointer(kCCVertexAttrib_TexCoords, 2, GL_FLOAT, GL_FALSE, 0, uvs);
     glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
@@ -986,6 +992,9 @@ int pickRatio() {
 
 int liveRatio() {
     int const top = std::max(EXTRAP_RATIO_MIN, g.extrapRatio);
+    if (g.autoRatio) {
+        return top;
+    }
     return g.extrapAuto ? std::clamp(g.adaptive, EXTRAP_RATIO_MIN, top) : top;
 }
 
@@ -1191,6 +1200,10 @@ void tickFrame() {
             g.extraCost = g.extraSeen ? g.extraCost + (seconds - g.extraCost) * 0.1 : seconds;
             g.extraSeen = true;
         }
+        if (g.autoRatio && g.extraSeen && ++g.autoTick >= AUTO_INTERVAL) {
+            g.autoTick = 0;
+            afterdav::bismuth::noteSplit(turbo::frameReal(), g.extraCost);
+        }
         if (++g.adaptTick >= ADAPT_INTERVAL) {
             g.adaptTick = 0;
             int const want = pickRatio();
@@ -1308,6 +1321,7 @@ void reset() {
 }
 
 void markStale() {
+    afterdav::shadow::invalidate();
     g.verify = true;
     g.windowKnown = false;
     g.seenFrame = false;
@@ -1326,6 +1340,7 @@ void enterBackground() {
 }
 
 void enterForeground() {
+    afterdav::shadow::invalidate();
     g.drawing = false;
     if (g.hidden) {
         g.hidden->setVisible(true);

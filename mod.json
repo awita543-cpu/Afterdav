@@ -8,7 +8,7 @@
   },
   "id": "after.dav",
   "name": "DavMod",
-  "version": "6.0.1",
+  "version": "6.0.3",
   "developer": "DavStudio",
   "description": "a predictive input assist with spam assist, path assist, a clean control panel in english and spanish, built in help, optional interface sounds, extra fps modules and bismuth (beta) with draw divide.",
   "tags": [
@@ -1281,10 +1281,10 @@
     "fps-unlock-cap": {
       "type": "int",
       "name": "unlock fps limit",
-      "description": "frame limit used by unlock fps. 0 is no limit, -1 is aggressive mode",
+      "description": "frame limit used by unlock fps. 0 is no limit, -1 is aggressive mode, any value from 10 to 99999 is a custom lock",
       "default": 0,
       "min": -1,
-      "max": 2000
+      "max": 99999
     },
     "fps-filter": {
       "type": "string",
@@ -1437,6 +1437,12 @@
       "description": "hides the level border frame",
       "default": false
     },
+    "shadow-mode": {
+      "type": "bool",
+      "name": "shadow mode",
+      "description": "draws the level as black silhouettes on a pure white background. it is off by default. passing levels with it on is not allowed",
+      "default": false
+    },
     "bismuth-title": {
       "type": "title",
       "name": "bismuth (beta)",
@@ -1457,10 +1463,10 @@
     "bismuth-ratio": {
       "type": "int",
       "name": "draw ratio",
-      "description": "one frame is drawn for every this many frames. 2 doubles the drawing speed at most and 8 multiplies it by eight. higher also means more visible ghosting",
+      "description": "one frame is drawn for every this many frames. 2 doubles the drawing speed at most and 12 multiplies it by twelve. higher also means more visible ghosting",
       "default": 3,
       "min": 2,
-      "max": 8,
+      "max": 12,
       "control": {
         "slider": true,
         "arrows": true,
@@ -1502,6 +1508,30 @@
       "type": "bool",
       "name": "remove duplicates",
       "description": "when a level starts, hides and disables solid blocks, hazards and decorations that are exactly the same as another one in the same position, rotation, scale and layer, keeping only the top one. objects in groups and triggers are never touched",
+      "default": false
+    },
+    "bismuth-glow": {
+      "type": "bool",
+      "name": "no glow",
+      "description": "turns off the glow of every object when a level starts, which saves a lot of drawing in decorated levels",
+      "default": false
+    },
+    "bismuth-auto": {
+      "type": "bool",
+      "name": "auto ratio",
+      "description": "picks the draw ratio by itself from how long drawing takes compared to the game logic. it works where draw divide runs the loop (windows and mac). on phones the draw ratio you pick is used",
+      "default": false
+    },
+    "bismuth-thin": {
+      "type": "bool",
+      "name": "thin particles",
+      "description": "cuts the particle emission to half while bismuth is on",
+      "default": false
+    },
+    "bismuth-freeze": {
+      "type": "bool",
+      "name": "freeze far particles",
+      "description": "pauses the particles that are far outside the screen until they come back",
       "default": false
     },
     "extrap-title": {

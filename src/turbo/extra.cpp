@@ -3,6 +3,7 @@
 
 #include "simple/simple.hpp"
 #include "fps/lift.hpp"
+#include "bismuth/bismuth.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -90,6 +91,13 @@ void refreshConfig(bool force) {
     g.cleanDelay = mod->hasSetting(KEY_CLEAN_DELAY)
         ? std::clamp(static_cast<int>(mod->getSettingValue<int64_t>(KEY_CLEAN_DELAY)), CLEAN_MIN, CLEAN_MAX)
         : 4;
+    if (afterdav::bismuth::thinActive()) {
+        g.thin = true;
+        g.thinPercent = std::min(g.thinPercent, 50);
+    }
+    if (afterdav::bismuth::freezeActive()) {
+        g.freeze = true;
+    }
 }
 
 void writeBool(char const* key, bool value) {

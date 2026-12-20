@@ -18,6 +18,7 @@
 #include "configs/configs.hpp"
 #include "hud/stats.hpp"
 #include "turbo/boost.hpp"
+#include "shadow/shadow.hpp"
 #include "versions/versions.hpp"
 #include <Geode/utils/general.hpp>
 #include <Geode/utils/async.hpp>
@@ -4130,6 +4131,15 @@ finally {
         return Mod::get()->getSettingValue<std::string>("ui-language") == "es";
     }
 
+    void showShadowWarning() {
+        bool const es = uiSpanish();
+        FLAlertLayer::create(
+            es ? "advertencia" : "warning",
+            es ? "shadow mode cambia el nivel a siluetas negras sobre fondo blanco.\nesto podría no estar permitido: pasarte niveles con esta opción activada no está permitido.\nsi lo haces, esas son tus consecuencias."
+               : "shadow mode turns the level into black silhouettes on a white background.\nthis may not be allowed: beating levels with this option on is not allowed.\nif you do it, those are your consequences.",
+            es ? "entendido" : "ok i understand")->show();
+    }
+
 
     std::string tr2(char const* en, char const* es) {
         return uiSpanish() ? std::string(es) : std::string(en);
@@ -4249,7 +4259,7 @@ finally {
                 "Theme: 46 colors for the whole panel, red is the default.\nGlow, style (glass, classic or potato), panel size and font size.\nSounds picks your click sound. Click sound, button look and button on/off are in the top row.\nExport copies your setup as text, import loads it back.\nTutorial replays the quick tour. Diagnostics copies version, device, settings and the last log lines for a bug report.\nCredits shows who made the mod.",
                 "Ticks per mode lets each vehicle (cube, ship, ball, ufo, wave, robot, spider, swing) use its own delay instead of the stage one.\nAuto means that mode follows the stage.\nTop row -5 / +5, bottom row - / +, tap a tile to go back to auto.",
                 "Hold your spam and the mod clicks for you at a steady, even rate. Stop and you get the button back.\nTrigger cps: how fast you must spam to start it (3 to 50).\nQuick start: takes over after 2 clicks instead of 3.\nGo straight: ship, wave, ufo and swing keep their height.\nMatch speed: copies your own spam speed.\nEach mode tile turns it on or off and sets its cps.",
-                "Draws the whole game at a lower resolution to gain fps, then stretches it to your screen. The panel stays sharp.\nResolution goes from 100% (normal) down to 20%. Use - / + or tap a preset.\nBlurry smooths the stretched image. Pixelated keeps hard square pixels. Mixed blends both looks.\nMSAA 4x smooths jagged edges (Windows only).\nBelow the controls you can see how many pixels the game is really drawing.\nThe three buttons at the bottom switch between the resolution, simple mode and boost pages.\nSIMPLE MODE: the big button turns it on or off. Then pick what to remove: player particles, effect particles (portals, pads, orbs), level particles (decoration), icon trail, fade trail, rings, impacts, spawn effect, or hide the wave trail. Each option works alone or together.\nBetter culling skips drawing particles outside the screen. The wave trail stays visible unless you hide it. ALL BUT WAVE picks everything except the wave, NONE clears every option.\nBOOST: FRAME EXTRAPOLATION skips drawing some frames and shows the last one moved with the camera, RATIO says how many frames share one real frame and AUTO does it only when the game is slow. DYNAMIC RES lowers the resolution by itself under load and raises it back, the resolution of the first page is its maximum and FLOOR its minimum. PARTICLE BUDGET draws only LIMIT particle systems per frame and skips the ones far outside the screen. AUTO LITE hides particles, trails, rings, impacts and spawn effects while the game is slow and brings them back after. The wave trail is never touched.\nUNLOCK FPS: removes the frame limit of the game on PC, Mac, Android and iOS and turns vsync off where the system allows it. On iOS the limit is your screen refresh rate. The gear opens the limits: 60, 120, 144, 240, 360, no limit or extreme. Extreme forces the highest possible rate and can heat the device and drain the battery, so it asks you to tap it twice.",
+                "<cy>RESOLUTION</c>\n\nDraws the whole game at a lower resolution to gain fps, then stretches it to your screen. The panel stays sharp.\n\nResolution goes from 100% (normal) down to 20%. Use - / + or tap a preset.\n\nBlurry smooths the stretched image. Pixelated keeps hard square pixels. Mixed blends both looks.\n\nMSAA 4x smooths jagged edges (Windows only).\n\nBelow the controls you can see how many pixels the game is really drawing.\n\nThe buttons at the bottom switch between the resolution, simple mode, bismuth, boost and extra pages.\n\n<cy>SIMPLE MODE</c>\n\nThe big button turns it on or off. Then pick what to remove: player, effect and level particles, icon trail, fade trail, rings, impacts, spawn effect, the wave trail and more. Each option works alone or together.\n\nBetter culling skips drawing particles outside the screen. The wave trail stays visible unless you hide it. ALL BUT WAVE picks everything except the wave, NONE clears every option.\n\n<cr>SHADOW MODE</c> is the last button of this page. It is off by default. It draws the level as black silhouettes on a pure white background without changing the level. Beating levels with it on is not allowed, and the game warns you when you turn it on.\n\n<cy>BISMUTH (BETA)</c>\n\nHeavy level fps module. It is off by default and every option can be turned on or off on its own.\n\n<cg>Draw divide:</c> the game logic and your input run on every turn but only 1 of every N frames is really drawn. The - / + buttons pick N (2x to 12x). The frames in between cost almost nothing.\n\n<cg>Only when slow:</c> divides only while the game is under its target fps and picks the ratio by itself.\n\n<cg>Unlock fps:</c> removes the frame limit while bismuth is on. It can heat the device.\n\n<cg>Trim effects:</c> skips the heaviest effects while dividing.\n\n<cg>Hard culling:</c> does not draw anything outside the screen.\n\n<cg>Sharp player:</c> draws the player area in full on the frames in between.\n\n<cg>Remove duplicates:</c> when a level starts, identical stacked blocks, hazards and decorations are reduced to one. Triggers, orbs, portals and grouped objects are never touched.\n\n<cg>No glow:</c> turns off the glow of every object when a level starts. It saves a lot of drawing in decorated levels.\n\n<cg>Auto ratio:</c> picks the draw divide ratio by itself from how long drawing takes compared to the game logic. It works where draw divide runs the loop (Windows and Mac). On phones the ratio you pick is used.\n\n<cg>Thin particles:</c> cuts the particle emission to half while bismuth is on.\n\n<cg>Freeze far particles:</c> pauses the particles that are far outside the screen until they come back.\n\nRESET puts every bismuth option back to its default.\n\n<cy>BOOST</c>\n\n<cg>Frame extrapolation:</c> skips drawing some frames and shows the last one moved with the camera. RATIO says how many frames share one real frame and AUTO does it only when the game is slow.\n\n<cg>Dynamic res:</c> lowers the resolution by itself under load and raises it back. The resolution of the first page is its maximum and FLOOR its minimum.\n\n<cg>Particle budget:</c> draws only LIMIT particle systems per frame and skips the ones far outside the screen.\n\n<cg>Auto lite:</c> hides particles, trails, rings, impacts and spawn effects while the game is slow and brings them back after. The wave trail is never touched.\n\n<cy>UNLOCK FPS</c>\n\nRemoves the frame limit of the game on PC, Mac, Android and iOS and turns vsync off where the system allows it. On iOS the limit is your screen refresh rate. The gear opens the limits: 60, 120, 144, 240, 360, no limit or extreme. Below them the lock box accepts any limit from 10 to 99999: type it and it applies when you stop typing. Extreme forces the highest possible rate and can heat the device and drain the battery, so it asks you to tap it twice.",
                 "Opens the list of versions so you can update or go back to an older one.",
                 "PATH ASSIST: the mod steers while you spam, in wave, ship, ufo and swing.\nPAGE 1: path assist on/off. Human shake: moves like a person. Look further: plans ahead more. Fast start: 2 clicks. Starts at: cps that activates it. Sees ahead: reaction distance. Shake amount and delay. Wall space. Modes and max cps.\nPAGE 2: Portals: keeps helping after portals. Stay level: avoids drifting up or down. Light mode: more fps. See orbs: avoids deadly orbs. Wave and ship sight: how far it looks. Extra gap: more room from spikes. Level range: allowed drift. Work per frame: more is precise, less gives fps. Tight spots: extra moves in narrow places.\nPAGE 3: Portal start: helps right at the portal if you were clicking. Preload: less stutter. Max precision: never skips planning. Never give up. React early. Portal clicks and wait. Retry after. Turn pause.\nTap the bottom box to change page.",
             },
@@ -4257,9 +4267,9 @@ finally {
                 "Registro en vivo de todo lo que hace AfterDav: cambios de etapa, clics guardados, predicciones y búsqueda de actualizaciones.\nCOPIAR pasa el registro al portapapeles.\nAMPLIAR abre una vista más grande con desplazamiento.\nSAFE MODE evita que los niveles que pases cuenten como completados.\nTERMINAL abre el registro en su propia ventana (solo PC).",
                 "Una etapa es cuántos ticks puede retener AfterDav un clic para corregirlo. 4 ticks es un frame a 60 fps.\nLas etapas altas corrigen clics más adelantados pero gastan más rendimiento.\nLa última etapa (raw) apaga la asistencia y manda tus clics sin tocar.\n+ custom copia la etapa elegida para que edites su retraso, hasta 4 etapas personalizadas.",
                 "Tema: 46 colores para todo el panel, el rojo es el de fábrica.\nBrillo, estilo (cristal, clásico o patata), tamaño del panel y del texto.\nSonidos elige el sonido de tu clic. El sonido de clic, el estilo del botón y el botón flotante están en la fila de arriba.\nExportar copia tu configuración como texto, importar la carga de nuevo.\nTutorial repite el recorrido rápido. Diagnóstico copia versión, dispositivo, ajustes y las últimas líneas del registro para reportar un fallo.\nCréditos muestra quién hizo el mod.",
-                "Ticks por modo deja que cada vehículo (cube, ship, ball, ufo, wave, robot, spider, swing) use su propio retraso en vez del de la etapa.\nAuto significa que ese modo sigue la etapa.\nFila de arriba -5 / +5, abajo - / +, toca un recuadro para volver a auto.",
-                "Mantén tu spam y el mod clickea por ti a un ritmo constante y parejo. Cuando paras, recuperas el botón.\nCps de activación: qué tan rápido debes spamear para que empiece (3 a 50).\nInicio rápido: toma el control tras 2 clics en vez de 3.\nIr recto: ship, wave, ufo y swing mantienen su altura.\nIgualar velocidad: copia tu propia velocidad de spam.\nCada recuadro de modo lo activa o apaga y fija sus cps.",
-                "Dibuja todo el juego a menor resolución para ganar fps y lo estira a tu pantalla. El panel se ve nítido igual.\nLa resolución va de 100% (normal) a 20%. Usa - / + o toca un preset.\nBorroso suaviza la imagen estirada. Pixelado deja píxeles cuadrados duros. Mixto combina ambos looks.\nMSAA 4x suaviza los bordes dentados (solo Windows).\nDebajo de los controles ves cuántos píxeles dibuja realmente el juego.\nLos tres botones de abajo cambian entre las páginas de resolución, modo simple y boost.\nMODO SIMPLE: el botón grande lo activa o apaga. Luego elige qué quitar: partículas del jugador, de efectos (portales, pads, orbes), del nivel (decoración), trail del icono, trail fade, anillos, impactos, efecto de spawn, o inclusive ocultar el trail del wave. Cada opción funciona sola o junto a otras.\nMejor culling evita dibujar partículas fuera de la pantalla. El trail del wave se queda visible salvo que lo ocultes. TODO MENOS WAVE elige todo menos el wave, NINGUNO limpia todas las opciones.\nBOOST: EXTRAPOLACIÓN DE FRAMES omite dibujar algunos frames y muestra el último movido con la cámara, RATIO dice cuántos frames comparten un frame real y AUTO lo hace solo cuando el juego va lento. RES DINÁMICA baja la resolución sola bajo carga y la sube de nuevo, la resolución de la primera página es su máximo y MÍNIMO su piso. LÍMITE DE PARTÍCULAS dibuja solo TOPE sistemas por frame y omite los que están lejos de la pantalla. AUTO LITE oculta partículas, trails, anillos, impactos y efectos de spawn mientras el juego va lento y los devuelve después. El trail del wave nunca se toca.\nDESBLOQUEAR FPS: quita el límite de fps del juego en PC, Mac, Android e iOS y apaga el vsync donde el sistema lo permite. En iOS el tope es la frecuencia de tu pantalla. El engranaje abre los límites: 60, 120, 144, 240, 360, sin límite o agresivo. Agresivo fuerza el máximo posible y puede calentar el equipo y gastar batería, por eso pide tocarlo dos veces.",
+                "Ticks por modo deja que cada vehículo (cube, nave, ball, ufo, wave, robot, spider, swing) use su propio retraso en vez del de la etapa.\nAuto significa que ese modo sigue la etapa.\nFila de arriba -5 / +5, abajo - / +, toca un recuadro para volver a auto.",
+                "Mantén tu spam y el mod clickea por ti a un ritmo constante y parejo. Cuando paras, recuperas el botón.\nCps de activación: qué tan rápido debes spamear para que empiece (3 a 50).\nInicio rápido: toma el control tras 2 clics en vez de 3.\nIr recto: nave, wave, ufo y swing mantienen su altura.\nIgualar velocidad: copia tu propia velocidad de spam.\nCada recuadro de modo lo activa o apaga y fija sus cps.",
+                "<cy>RESOLUCIÓN</c>\n\nDibuja todo el juego a menor resolución para ganar fps y lo estira a tu pantalla. El panel se ve nítido igual.\n\nLa resolución va de 100% (normal) a 20%. Usa - / + o toca un preset.\n\nBorroso suaviza la imagen estirada. Pixelado deja píxeles cuadrados duros. Mixto combina ambos looks.\n\nMSAA 4x suaviza los bordes dentados (solo Windows).\n\nDebajo de los controles ves cuántos píxeles dibuja realmente el juego.\n\nLos botones de abajo cambian entre las páginas de resolución, modo simple, bismuth, boost y extra.\n\n<cy>MODO SIMPLE</c>\n\nEl botón grande lo activa o apaga. Luego elige qué quitar: partículas del jugador, de efectos y del nivel, trail del icono, trail fade, anillos, impactos, efecto de spawn, el trail del wave y más. Cada opción funciona sola o junto a otras.\n\nMejor culling evita dibujar partículas fuera de la pantalla. El trail del wave se queda visible salvo que lo ocultes. TODO MENOS WAVE elige todo menos el wave, NINGUNO limpia todas las opciones.\n\n<cr>SHADOW MODE</c> es el último botón de esta página. Viene apagado por defecto. Dibuja el nivel como siluetas negras sobre un fondo blanco puro sin cambiar el nivel. Pasarse niveles con él activado no está permitido, y el juego te avisa al activarlo.\n\n<cy>BISMUTH (BETA)</c>\n\nMódulo de fps para niveles pesados. Viene apagado por defecto y cada opción se activa o apaga por separado.\n\n<cg>Draw divide:</c> la lógica del juego y tus clics corren en cada vuelta pero solo 1 de cada N frames se dibuja de verdad. Los botones - / + eligen N (de 2x a 12x). Los frames intermedios casi no cuestan.\n\n<cg>Solo si hay lag:</c> divide solo mientras el juego va por debajo de sus fps objetivo y elige el ratio solo.\n\n<cg>Desbloquear fps:</c> quita el límite de fps mientras bismuth está activo. Puede calentar el equipo.\n\n<cg>Recorte de efectos:</c> omite los efectos más pesados mientras divide.\n\n<cg>Culling agresivo:</c> no dibuja nada fuera de la pantalla.\n\n<cg>Jugador nítido:</c> dibuja completa el área del jugador en los frames intermedios.\n\n<cg>Quitar duplicados:</c> al empezar el nivel, los bloques, pinchos y decoraciones idénticos apilados se reducen a uno. Los triggers, orbes, portales y objetos con grupos nunca se tocan.\n\n<cg>Sin glow:</c> apaga el brillo de todos los objetos al empezar el nivel. Ahorra mucho dibujo en niveles decorados.\n\n<cg>Ratio auto:</c> elige solo el ratio de draw divide según lo que tarda el dibujo comparado con la lógica del juego. Funciona donde draw divide controla el loop (Windows y Mac). En celular se usa el ratio que elijas.\n\n<cg>Partículas finas:</c> reduce a la mitad la emisión de partículas mientras bismuth está activo.\n\n<cg>Congelar partículas lejanas:</c> pausa las partículas que están muy fuera de la pantalla hasta que vuelven.\n\nRESTABLECER devuelve cada opción de bismuth a su valor por defecto.\n\n<cy>BOOST</c>\n\n<cg>Extrapolación de frames:</c> omite dibujar algunos frames y muestra el último movido con la cámara. RATIO dice cuántos frames comparten un frame real y AUTO lo hace solo cuando el juego va lento.\n\n<cg>Res dinámica:</c> baja la resolución sola bajo carga y la sube de nuevo. La resolución de la primera página es su máximo y MÍNIMO su piso.\n\n<cg>Límite de partículas:</c> dibuja solo TOPE sistemas por frame y omite los que están lejos de la pantalla.\n\n<cg>Auto lite:</c> oculta partículas, trails, anillos, impactos y efectos de spawn mientras el juego va lento y los devuelve después. El trail del wave nunca se toca.\n\n<cy>DESBLOQUEAR FPS</c>\n\nQuita el límite de fps del juego en PC, Mac, Android e iOS y apaga el vsync donde el sistema lo permite. En iOS el tope es la frecuencia de tu pantalla. El engranaje abre los límites: 60, 120, 144, 240, 360, sin límite o extremo. Debajo hay una caja de bloqueo que acepta cualquier límite de 10 a 99999: escríbelo y se aplica cuando dejas de escribir. Extremo fuerza el máximo posible y puede calentar el equipo y gastar batería, por eso pide tocarlo dos veces.",
                 "Abre la lista de versiones para actualizar o volver a una anterior.",
                 "PATH ASSIST: el mod dirige mientras spameas, en wave, nave, ufo y swing.\nPÁGINA 1: activar o apagar. Movimiento humano: se mueve como persona. Ver más lejos: anticipa más. Inicio rápido: 2 clics. Se activa a: cps que lo encienden. Anticipación: con cuánto adelanto reacciona. Cuánto y cuándo tiembla. Distancia a paredes. Modos y cps máximos.\nPÁGINA 2: Portales: sigue ayudando tras un portal. Mantener nivel: evita subir o bajar de más. Modo ligero: más fps. Ver orbes: evita orbes mortales. Alcance wave y nave: cuánto mira. Espacio extra: más lejos de pinchos. Margen de nivel: desvío permitido. Cálculo por frame: más precisa, menos da fps. Pasillos estrechos: movimientos extra.\nPÁGINA 3: Inicio en portal: ayuda al entrar si venías clickeando. Precargar: menos tirón. Máx. precisión: nunca salta cálculos. No rendirse. Girar antes. Clics y espera de portal. Reintento. Pausa al girar.\nToca el cuadro de abajo para cambiar de página.",
             },
@@ -4708,8 +4718,8 @@ finally {
             ccGLBindTexture2D(source->getName());
             ccGLBlendFunc(GL_ONE, GL_ZERO);
             ccGLEnableVertexAttribs(kCCVertexAttribFlag_Position | kCCVertexAttribFlag_TexCoords);
-            GLfloat const quad[8] = { -1.f, -1.f, 1.f, -1.f, -1.f, 1.f, 1.f, 1.f };
-            GLfloat const uvs[8] = { 0.f, 0.f, 1.f, 0.f, 0.f, 1.f, 1.f, 1.f };
+            static constexpr GLfloat quad[8] = { -1.f, -1.f, 1.f, -1.f, -1.f, 1.f, 1.f, 1.f };
+            static constexpr GLfloat uvs[8] = { 0.f, 0.f, 1.f, 0.f, 0.f, 1.f, 1.f, 1.f };
             glVertexAttribPointer(kCCVertexAttrib_Position, 2, GL_FLOAT, GL_FALSE, 0, quad);
             glVertexAttribPointer(kCCVertexAttrib_TexCoords, 2, GL_FLOAT, GL_FALSE, 0, uvs);
             glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
@@ -5299,11 +5309,13 @@ finally {
     constexpr int SIMPLE_OPT_COUNT = afterdav::simple::OPT_COUNT;
     constexpr int SIMPLE_ROW_COUNT = (SIMPLE_OPT_COUNT + 3) / 4;
     constexpr float SIMPLE_TOP_Y = 284.f;
-    constexpr float SIMPLE_TOP_H = 34.f;
-    constexpr float SIMPLE_ROW_Y[SIMPLE_ROW_COUNT] = { 246.f, 208.f, 170.f, 132.f, 94.f };
-    constexpr float SIMPLE_ROW_H = 32.f;
+    constexpr float SIMPLE_TOP_H = 32.f;
+    constexpr float SIMPLE_ROW_Y[SIMPLE_ROW_COUNT] = { 253.f, 220.f, 187.f, 154.f, 121.f };
+    constexpr float SIMPLE_ROW_H = 28.f;
+    constexpr float SIMPLE_SHADOW_Y = 86.f;
+    constexpr float SIMPLE_SHADOW_H = 28.f;
     constexpr float SIMPLE_INFO_Y[3] = { 112.f, 86.f, 60.f };
-    constexpr float SIMPLE_PANE_INFO_Y[3] = { 76.f, 58.f, 40.f };
+    constexpr float SIMPLE_PANE_INFO_Y[3] = { 68.f, 52.f, 36.f };
     static_assert(SIMPLE_ROW_COUNT == 5, "simple mode layout expects 5 rows of 4 options");
 
     CCRect fpsChipRect(int index) { return spamChipRect(index); }
@@ -5314,12 +5326,12 @@ finally {
     }
     constexpr int FPS_PAGE_COUNT = 5;
     constexpr int FPS_PAGE_ORDER[FPS_PAGE_COUNT] = { 0, 1, 4, 2, 3 };
-    constexpr int BISMUTH_TILE_COUNT = 11;
-    constexpr int BISMUTH_ROW[BISMUTH_TILE_COUNT] = { 0, 0, 1, 1, 2, 2, 3, 3, 4, 5, 5 };
-    constexpr int BISMUTH_SPAN[BISMUTH_TILE_COUNT] = { 2, 2, 2, 2, 2, 2, 2, 2, 4, 2, 2 };
-    constexpr int BISMUTH_COL[BISMUTH_TILE_COUNT] = { 0, 2, 0, 2, 0, 2, 0, 2, 0, 0, 2 };
-    constexpr float BISMUTH_ROW_Y[6] = { 284.f, 246.f, 208.f, 170.f, 132.f, 94.f };
-    constexpr float BISMUTH_ROW_H = 34.f;
+    constexpr int BISMUTH_TILE_COUNT = 15;
+    constexpr int BISMUTH_ROW[BISMUTH_TILE_COUNT] = { 0, 0, 1, 1, 2, 2, 3, 3, 4, 5, 5, 4, 6, 6, 7 };
+    constexpr int BISMUTH_SPAN[BISMUTH_TILE_COUNT] = { 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 4 };
+    constexpr int BISMUTH_COL[BISMUTH_TILE_COUNT] = { 0, 2, 0, 2, 0, 2, 0, 2, 0, 0, 2, 2, 0, 2, 0 };
+    constexpr float BISMUTH_ROW_Y[8] = { 288.f, 260.f, 232.f, 204.f, 176.f, 148.f, 120.f, 92.f };
+    constexpr float BISMUTH_ROW_H = 24.f;
     constexpr float BISMUTH_INFO_Y[3] = { 78.f, 60.f, 42.f };
     constexpr int BOOST_TILE_COUNT = 20;
     constexpr int BOOST_GEAR = 12;
@@ -5452,6 +5464,9 @@ finally {
         float const width = SPAM_COL_W * static_cast<float>(BISMUTH_SPAN[index]) + SPAM_COL_GAP * static_cast<float>(BISMUTH_SPAN[index] - 1);
         return CCRect(spamColX(BISMUTH_COL[index]), BISMUTH_ROW_Y[BISMUTH_ROW[index]], width, BISMUTH_ROW_H);
     }
+    CCRect capInputRect() {
+        return CCRect(spamColX(2), 60.f, SPAM_COL_W * 2.f + SPAM_COL_GAP, 22.f);
+    }
     CCRect boostTileRect(int index) {
         if (index >= BOOST_CAP_FIRST) {
             float const total = SPAM_COL_W * 4.f + SPAM_COL_GAP * 3.f;
@@ -5463,6 +5478,7 @@ finally {
     }
     CCRect simpleMasterRect() { return CCRect(spamColX(0), SIMPLE_TOP_Y, SPAM_COL_W * 2.f + SPAM_COL_GAP, SIMPLE_TOP_H); }
     CCRect simpleBulkRect(int which) { return CCRect(spamColX(2 + which), SIMPLE_TOP_Y, SPAM_COL_W, SIMPLE_TOP_H); }
+    CCRect simpleShadowRect() { return CCRect(spamColX(0), SIMPLE_SHADOW_Y, SPAM_COL_W * 4.f + SPAM_COL_GAP * 3.f, SIMPLE_SHADOW_H); }
     CCRect simpleOptRect(int index) { return CCRect(spamColX(index % 4), SIMPLE_ROW_Y[index / 4], SPAM_COL_W, SIMPLE_ROW_H); }
     CCRect fpsPresetRect(int index) {
         return CCRect(spamColX(index % 4), index < 4 ? FPS_PRESET_ROW0_Y : FPS_PRESET_ROW1_Y, SPAM_COL_W, FPS_PRESET_H);
@@ -6173,7 +6189,7 @@ finally {
         }, TF_CUSTOM, false, TF_CUSTOM, TF_SLIDER });
         steps.push_back({ T("modes", "modos"), 3, {
             T("ticks per mode lets each vehicle use its own delay.", "ticks por modo deja que cada vehículo use su propio retraso."),
-            T("cube, ship, ball, ufo, wave, robot, spider and swing.", "cube, ship, ball, ufo, wave, robot, spider y swing."),
+            T("cube, ship, ball, ufo, wave, robot, spider and swing.", "cube, nave, ball, ufo, wave, robot, spider y swing."),
             T("auto means it follows the current stage.", "auto significa que sigue la etapa actual."),
             T("top row -5 / +5, bottom row - / +, tap a tile for auto.", "arriba -5 / +5, abajo - / +, toca un recuadro para auto."),
         }, TF_NONE, false, TF_TAB3, TF_NONE });
@@ -6263,7 +6279,7 @@ finally {
             case TF_FOOTER: return CCRect(TAB_ITEM_X - 3.f, FOOT_Y - 4.f, TAB_ITEM_W + 6.f, FOOT_H + 8.f);
             case TF_FPSBOX: return CCRect(SPAM_INNER_X - 4.f, FPS_SWITCH_Y - 4.f, SPAM_INNER_W + 8.f, SPAM_CHIP_Y + SPAM_CHIP_H - FPS_SWITCH_Y + 10.f);
             case TF_BOOSTBOX: return CCRect(SPAM_INNER_X - 4.f, BOOST_ROW_Y[4] - 6.f, SPAM_INNER_W + 8.f, BOOST_ROW_Y[0] + BOOST_ROW_H - BOOST_ROW_Y[4] + 12.f);
-            case TF_SIMPLEBOX: return CCRect(SPAM_INNER_X - 4.f, SIMPLE_ROW_Y[SIMPLE_ROW_COUNT - 1] - 6.f, SPAM_INNER_W + 8.f, SIMPLE_TOP_Y + SIMPLE_TOP_H - SIMPLE_ROW_Y[SIMPLE_ROW_COUNT - 1] + 12.f);
+            case TF_SIMPLEBOX: return CCRect(SPAM_INNER_X - 4.f, SIMPLE_SHADOW_Y - 6.f, SPAM_INNER_W + 8.f, SIMPLE_TOP_Y + SIMPLE_TOP_H - SIMPLE_SHADOW_Y + 12.f);
             case TF_HELP: return CCRect(HELP_X, HELP_Y, HELP_W, DISMISS_HEIGHT);
             case TF_LANG: return CCRect(LANG_X, FOOT_Y, LANG_W, FOOT_H);
             case TF_DISMISS: return CCRect(DISMISS_X, DISMISS_Y, DISMISS_WIDTH, DISMISS_HEIGHT);
@@ -6608,6 +6624,8 @@ finally {
         void beginTickEdit(int row);
         void endTickEdit();
         void onTickInput(int row, std::string const& text);
+        void onCapInput(std::string const& text);
+        void applyCapPending();
         void setSliderFromX(float x);
         void copyLog();
         void pauseForPanel();
@@ -6666,6 +6684,10 @@ finally {
         int m_fpsPage = 0;
         bool m_capOpen = false;
         bool m_capArmed = false;
+        TextInput* m_capInput = nullptr;
+        int m_capPending = 0;
+        bool m_capSuppress = false;
+        std::chrono::steady_clock::time_point m_capPendingAt{};
         std::string m_fpsSwitchSignature;
         CCDrawNode* m_fpsSwitchBar = nullptr;
         CCLabelBMFont* m_fpsSwitchLabels[FPS_PAGE_COUNT] = {};
@@ -6687,6 +6709,7 @@ finally {
         CCLabelBMFont* m_simpleMasterLabel = nullptr;
         CCLabelBMFont* m_simpleBulkLabels[2] = {};
         CCLabelBMFont* m_simpleOptLabels[SIMPLE_OPT_COUNT] = {};
+        CCLabelBMFont* m_simpleShadowLabel = nullptr;
         CCLabelBMFont* m_simpleInfoLabels[3] = {};
         CCNode* m_bismuthPane = nullptr;
         std::string m_bismuthSignature;
@@ -8508,6 +8531,8 @@ finally {
         m_boostBar = nullptr;
         for (int index = 0; index < BOOST_TILE_COUNT; ++index) { m_boostLabels[index] = nullptr; }
         for (int index = 0; index < 3; ++index) { m_boostInfoLabels[index] = nullptr; }
+        m_capInput = nullptr;
+        m_capPending = 0;
         m_simplePane = nullptr;
         m_simpleSignature.clear();
         m_simpleBar = nullptr;
@@ -8515,6 +8540,7 @@ finally {
         m_simpleBulkLabels[0] = nullptr;
         m_simpleBulkLabels[1] = nullptr;
         for (int index = 0; index < SIMPLE_OPT_COUNT; ++index) { m_simpleOptLabels[index] = nullptr; }
+        m_simpleShadowLabel = nullptr;
         for (int index = 0; index < 3; ++index) { m_simpleInfoLabels[index] = nullptr; }
         m_bismuthPane = nullptr;
         m_bismuthSignature.clear();
@@ -9448,6 +9474,12 @@ finally {
                 m_simpleOptLabels[index] = label;
             }
         }
+        if (auto* label = makeLabel("-", false, 0.56f, softTextColor())) {
+            auto rect = simpleShadowRect();
+            label->setPosition(CCPoint(rect.getMidX(), rect.getMidY()));
+            m_simplePane->addChild(label, 2);
+            m_simpleShadowLabel = label;
+        }
         for (int index = 0; index < 3; ++index) {
             if (auto* label = makeLabel("-", false, 0.44f, index == 0 ? softTextColor() : faintTextColor())) {
                 label->setAnchorPoint(CCPoint(0.f, 0.5f));
@@ -9519,6 +9551,18 @@ finally {
                 m_boostPane->addChild(label, 2);
                 m_boostInfoLabels[index] = label;
             }
+        }
+        if (auto* capInput = TextInput::create(SPAM_COL_W * 2.f - 6.f, "fps")) {
+            capInput->setFilter("0123456789");
+            capInput->setMaxCharCount(5);
+            auto const rect = capInputRect();
+            capInput->setPosition(CCPoint(rect.getMidX(), rect.getMidY()));
+            capInput->setVisible(false);
+            capInput->setCallback([this](std::string const& text) {
+                this->onCapInput(text);
+            });
+            m_boostPane->addChild(capInput, 4);
+            m_capInput = capInput;
         }
 
         {
@@ -11244,6 +11288,7 @@ finally {
         if (m_pathPane) { m_pathPane->setVisible(m_activeTab == 7); }
         if (m_activeTab == 7) { refreshPath(); }
         if (m_fpsPane) { m_fpsPane->setVisible(m_activeTab == 5); }
+        if (m_capInput && m_activeTab != 5 && m_capInput->isVisible()) { m_capInput->setVisible(false); }
         if (m_activeTab == 5) { refreshFps(); }
 
         if (m_modeTicksBar) { m_modeTicksBar->setVisible(true); }
@@ -11714,7 +11759,7 @@ finally {
                 ? tr2("page 3: how it starts at portals, waits, retries after a death and never gives up.", "página 3: cómo arranca en portales, espera, reintenta tras morir y no se rinde.")
                 : (more
                     ? tr2("page 2: keeps the line steady, avoids orbs and decides how far it looks ahead.", "página 2: mantiene la línea estable, evita orbs y decide cuánto mira adelante.")
-                    : tr2("works in wave, ship, ufo and swing copter. not in platformer levels.", "funciona en wave, ship, ufo y swing copter. no en niveles de plataforma."))),
+                    : tr2("works in wave, ship, ufo and swing copter. not in platformer levels.", "funciona en wave, nave, ufo y swing copter. no en niveles de plataforma."))),
             std::string(third
                 ? tr2("portal clicks and wait set how many clicks it arms and how long it waits before helping.", "clics y espera de portal fijan cuántos clics arma y cuánto espera antes de ayudar.")
                 : (more
@@ -11748,6 +11793,10 @@ finally {
         for (int index = 0; index < FPS_PRESET_COUNT; ++index) { if (m_fpsPresetLabels[index]) { m_fpsPresetLabels[index]->setVisible(mainShown); } }
         if (m_simplePane && m_simplePane->isVisible() != simplePage) { m_simplePane->setVisible(simplePage); }
         if (m_boostPane && m_boostPane->isVisible() != boostPage) { m_boostPane->setVisible(boostPage); }
+        if (m_capInput) {
+            bool const showCap = boostPage && m_capOpen;
+            if (m_capInput->isVisible() != showCap) { m_capInput->setVisible(showCap); }
+        }
         if (m_extraPane && m_extraPane->isVisible() != extraPage) { m_extraPane->setVisible(extraPage); }
         if (m_bismuthPane && m_bismuthPane->isVisible() != bismuthPage) { m_bismuthPane->setVisible(bismuthPage); }
         if (bismuthPage) {
@@ -11900,7 +11949,8 @@ finally {
         }
         bool const es = uiSpanish();
         bool const master = simple::masterOn();
-        std::string signature = fmt::format("{}|{}", master, es);
+        bool const shadowOn = shadow::on();
+        std::string signature = fmt::format("{}|{}|{}", master, es, shadowOn);
         for (int index = 0; index < SIMPLE_OPT_COUNT; ++index) {
             signature += simple::optionOn(index) ? '1' : '0';
         }
@@ -11912,6 +11962,11 @@ finally {
                 master ? color4(accentColor(), 70) : panelTint(8), master ? color4(accentColor(), 200) : panelTint(26), 1.f);
             for (int which = 0; which < 2; ++which) {
                 drawCurvedRect(m_simpleBar, simpleBulkRect(which), 8.f, color4(accentColor(), 34), color4(accentColor(), 130), 1.f);
+            }
+            drawCurvedRect(m_simpleBar, simpleShadowRect(), 8.f,
+                shadowOn ? color4(accentColor(), 70) : panelTint(8), shadowOn ? color4(accentColor(), 200) : panelTint(26), 1.f);
+            if (m_simpleShadowLabel) {
+                m_simpleShadowLabel->setColor(shadowOn ? onSurfaceStrong() : softTextColor());
             }
             for (int index = 0; index < SIMPLE_OPT_COUNT; ++index) {
                 bool const on = simple::optionOn(index);
@@ -11944,6 +11999,8 @@ finally {
             "sin partículas moneda", "sin partículas estrella", "sin partículas portal", "sin partículas pad", "sin partículas orbe",
             "sin partículas muerte", "sin fx checkpoint", "sin fx completar", "ocultar cuadrícula", "ocultar borde",
         };
+        spamSetText(m_simpleShadowLabel, es ? (shadowOn ? "shadow mode (no permitido en niveles): sí" : "shadow mode (no permitido en niveles): no")
+                                            : (shadowOn ? "shadow mode (not allowed on levels): on" : "shadow mode (not allowed on levels): off"), 0.52f, SPAM_COL_W * 4.f + SPAM_COL_GAP * 3.f - 16.f);
         spamSetText(m_simpleMasterLabel, es ? (master ? "modo simple: on" : "modo simple: off")
                                             : (master ? "simple mode: on" : "simple mode: off"), 0.62f, SPAM_COL_W * 2.f - 16.f);
         spamSetText(m_simpleBulkLabels[0], es ? "todo menos wave" : "all but wave", 0.54f, SPAM_COL_W - 12.f);
@@ -11997,6 +12054,7 @@ finally {
         bool const es = uiSpanish();
         bool const master = bismuth::masterOn();
         int const ratio = bismuth::ratio();
+        int const shown = bismuth::effectiveRatio();
         bool on[BISMUTH_TILE_COUNT] = {};
         on[0] = master;
         on[2] = bismuth::optionOn(bismuth::Opt::Divide);
@@ -12006,7 +12064,11 @@ finally {
         on[6] = bismuth::optionOn(bismuth::Opt::Cull);
         on[7] = bismuth::optionOn(bismuth::Opt::Patches);
         on[8] = bismuth::optionOn(bismuth::Opt::Dedupe);
-        std::string signature = fmt::format("{}|{}|{}", es, master, ratio);
+        on[11] = bismuth::optionOn(bismuth::Opt::Glow);
+        on[12] = bismuth::optionOn(bismuth::Opt::AutoRatio);
+        on[13] = bismuth::optionOn(bismuth::Opt::Thin);
+        on[14] = bismuth::optionOn(bismuth::Opt::Freeze);
+        std::string signature = fmt::format("{}|{}|{}|{}", es, master, ratio, shown);
         for (int index = 0; index < BISMUTH_TILE_COUNT; ++index) {
             signature += on[index] ? '1' : '0';
         }
@@ -12040,21 +12102,25 @@ finally {
         spamSetText(m_bismuthLabels[0], es ? (master ? "bismuth (beta): on" : "bismuth (beta): off")
                                            : (master ? "bismuth (beta): on" : "bismuth (beta): off"), 0.62f, labelWidth);
         spamSetText(m_bismuthLabels[1], es ? "restablecer" : "reset", 0.56f, labelWidth);
-        spamSetText(m_bismuthLabels[2], fmt::format("draw divide {}x: {}", ratio, state(on[2])), 0.52f, labelWidth);
+        spamSetText(m_bismuthLabels[2], fmt::format("draw divide {}x: {}", shown, state(on[2])), 0.52f, labelWidth);
         spamSetText(m_bismuthLabels[3], fmt::format("{}: {}", es ? "solo si hay lag" : "only when slow", state(on[3])), 0.52f, labelWidth);
         spamSetText(m_bismuthLabels[4], fmt::format("{}: {}", es ? "desbloquear fps" : "unlock fps", state(on[4])), 0.52f, labelWidth);
         spamSetText(m_bismuthLabels[5], fmt::format("{}: {}", es ? "recorte de efectos" : "trim effects", state(on[5])), 0.52f, labelWidth);
         spamSetText(m_bismuthLabels[6], fmt::format("{}: {}", es ? "culling agresivo" : "hard culling", state(on[6])), 0.52f, labelWidth);
         spamSetText(m_bismuthLabels[7], fmt::format("{}: {}", es ? "jugador nítido" : "sharp player", state(on[7])), 0.52f, labelWidth);
-        spamSetText(m_bismuthLabels[8], fmt::format("{}: {}", es ? "quitar duplicados" : "remove duplicates", state(on[8])), 0.52f, SPAM_COL_W * 4.f);
+        spamSetText(m_bismuthLabels[8], fmt::format("{}: {}", es ? "quitar duplicados" : "remove duplicates", state(on[8])), 0.52f, labelWidth);
+        spamSetText(m_bismuthLabels[11], fmt::format("{}: {}", es ? "sin glow" : "no glow", state(on[11])), 0.52f, labelWidth);
+        spamSetText(m_bismuthLabels[12], fmt::format("{}: {}", es ? "ratio auto" : "auto ratio", state(on[12])), 0.52f, labelWidth);
+        spamSetText(m_bismuthLabels[13], fmt::format("{}: {}", es ? "partículas finas" : "thin particles", state(on[13])), 0.52f, labelWidth);
+        spamSetText(m_bismuthLabels[14], fmt::format("{}: {}", es ? "congelar partículas lejanas" : "freeze far particles", state(on[14])), 0.52f, SPAM_COL_W * 4.f);
         spamSetText(m_bismuthLabels[9], fmt::format("- draw ratio ({}x)", ratio), 0.56f, labelWidth);
         spamSetText(m_bismuthLabels[10], fmt::format("+ draw ratio ({}x)", ratio), 0.56f, labelWidth);
 
         int const active = bismuth::optionsOnCount();
         std::string line1;
         if (master) {
-            line1 = es ? fmt::format("bismuth (beta) activo: {} de {} opciones, dibuja 1 de cada {} frames", active, bismuth::OPT_COUNT, ratio)
-                       : fmt::format("bismuth (beta) is on: {} of {} options, it draws 1 of every {} frames", active, bismuth::OPT_COUNT, ratio);
+            line1 = es ? fmt::format("bismuth (beta) activo: {} de {} opciones, dibuja 1 de cada {} frames", active, bismuth::OPT_COUNT, shown)
+                       : fmt::format("bismuth (beta) is on: {} of {} options, it draws 1 of every {} frames", active, bismuth::OPT_COUNT, shown);
         }
         else {
             line1 = es ? "bismuth (beta) apagado: actívalo arriba para aplicar las opciones elegidas"
@@ -12169,28 +12235,28 @@ finally {
         names[16] = std::string(es ? "menús sin partículas: " : "no menu particles: ") + onOff(on[16]);
         names[17] = std::string(es ? "sin destellos: " : "no shine: ") + onOff(on[17]);
         names[18] = std::string(es ? "sin anillos de orbes: " : "no orb rings: ") + onOff(on[18]);
-        names[19] = std::string(es ? "sin rastro de araña: " : "no spider dash: ") + onOff(on[19]);
-        names[20] = std::string(es ? "sin estela de onda: " : "no wave trail: ") + onOff(on[20]);
+        names[19] = std::string(es ? "sin rastro de spider: " : "no spider dash: ") + onOff(on[19]);
+        names[20] = std::string(es ? "sin estela de wave: " : "no wave trail: ") + onOff(on[20]);
         names[21] = std::string(es ? "sin barra de progreso: " : "no progress bar: ") + onOff(on[21]);
         names[22] = std::string(es ? "sin círculos del jugador: " : "no player circles: ") + onOff(on[22]);
         names[23] = std::string(es ? "sin círculo de escala: " : "no scale circle: ") + onOff(on[23]);
         names[24] = std::string(es ? "sin rebote de pads: " : "no bump effect: ") + onOff(on[24]);
         names[25] = std::string(es ? "sin efecto de aparición: " : "no spawn effect: ") + onOff(on[25]);
         names[26] = std::string(es ? "sin efecto de victoria: " : "no complete effect: ") + onOff(on[26]);
-        names[27] = std::string(es ? "sin estela dardo: " : "no dart streak: ") + onOff(on[27]);
+        names[27] = std::string(es ? "sin estela de salida wave: " : "no dart streak: ") + onOff(on[27]);
         names[28] = std::string(es ? "sin estela de desvanecer: " : "no fade streak: ") + onOff(on[28]);
-        names[29] = std::string(es ? "sin carrera de araña: " : "no spider run: ") + onOff(on[29]);
+        names[29] = std::string(es ? "sin carrera de spider: " : "no spider run: ") + onOff(on[29]);
         values[22] = es ? "menos círculos al cambiar" : "fewer circles on switches";
-        values[23] = es ? "sin onda de escala" : "no scale pulse";
+        values[23] = es ? "sin pulso de escala" : "no scale pulse";
         values[24] = es ? "sin chispas al rebotar" : "no sparks on bumps";
         values[25] = es ? "sin animación al aparecer" : "no spawn animation";
         values[26] = es ? "sin animación al ganar" : "no win animation";
-        values[27] = es ? "menos dibujo en la onda" : "less wave drawing";
+        values[27] = es ? "menos dibujo en el wave" : "less wave drawing";
         values[28] = es ? "menos estelas al soltar" : "fewer streaks on release";
-        values[29] = es ? "menos animación de araña" : "less spider animation";
+        values[29] = es ? "menos animación de spider" : "less spider animation";
         values[17] = es ? "menos efectos al dibujar" : "fewer effects to draw";
         values[18] = es ? "sin pulsos en orbes" : "no pulses on orbs";
-        values[19] = es ? "menos dibujo de la araña" : "less spider drawing";
+        values[19] = es ? "menos dibujo del spider" : "less spider drawing";
         values[20] = es ? "menos vértices por cuadro" : "fewer vertices per frame";
         values[21] = es ? "oculta barra y porcentaje" : "hides bar and percentage";
         values[11] = es ? "se aplica al reiniciar el nivel" : "applies on level restart";
@@ -12383,8 +12449,9 @@ finally {
                                      : "none of this touches the game logic or the wave trail. every module works alone";
         std::string warning = line3;
         if (m_capOpen) {
-            line1 = " ";
-            line2 = es ? "elige el máximo de fps para desbloquear fps" : "choose the frame limit for unlock fps";
+            line1 = es ? "locker de fps (10 a 99999):" : "fps locker (10 to 99999):";
+            line2 = es ? fmt::format("elige el máximo de fps o escribe el tuyo. ahora: {}", cap > 0 ? fmt::format("{}", cap) : std::string(cap == 0 ? "sin límite" : "agresivo"))
+                       : fmt::format("choose the frame limit or type your own. now: {}", cap > 0 ? fmt::format("{}", cap) : std::string(cap == 0 ? "no limit" : "extreme"));
             warning = m_capArmed
                 ? std::string(es ? "cuidado: puede calentar el equipo. toca agresivo otra vez" : "warning: your device may heat up. tap extreme again")
                 : (cap == afterdav::unlock::CAP_AGGRESSIVE
@@ -13278,7 +13345,7 @@ finally {
         FLAlertLayer::create(
             tr2("help", "ayuda").c_str(),
             tr2(
-                "AfterDav v6.0.1\n\n"
+                "AfterDav v6.0.3\n\n"
                 "F6 - cycle stages\n"
                 "F9 - open panel\n"
                 "F7 - toggle spam\n\n"
@@ -13294,7 +13361,7 @@ finally {
                 "14 Boost modules: No Glow, Ground, Middleground, Death FX,\n"
                 "Shake, Menu Particles, Background, No Particles, No Trails,\n"
                 "Shine, Orb Rings, Spider Dash, Wave Trail, Progress Bar",
-                "AfterDav v6.0.1\n\n"
+                "AfterDav v6.0.3\n\n"
                 "F6 - cambiar etapa\n"
                 "F9 - abrir panel\n"
                 "F7 - alternar spam\n\n"
@@ -13309,7 +13376,7 @@ finally {
                 "Asistencia wave: escala 0-1200 ticks\n\n"
                 "14 módulos Boost: Sin Brillo, Suelo, Intermedio, Muerte FX,\n"
                 "Temblor, Partículas Menú, Fondo, Sin Partículas, Sin Estelas,\n"
-                "Destellos, Anillos, Rastro Araña, Estela Onda, Barra Progreso"
+                "Destellos, Anillos, Rastro Spider, Estela Wave, Barra Progreso"
             ).c_str(),
             "OK"
         )->show();
@@ -14400,9 +14467,13 @@ finally {
 
     void AfterdavOverlay::animTick(float dt) {
         if (!m_isOpen) {
+            if (m_capInput && m_capInput->isVisible()) {
+                m_capInput->setVisible(false);
+            }
             return;
         }
         dt = std::min(dt, 0.05f);
+        applyCapPending();
         syncCard();
 
         if (!getUIGlass() && bgBlurOn()) {
@@ -14484,6 +14555,35 @@ finally {
 #endif
         }
         m_editingRow = -1;
+    }
+
+    void AfterdavOverlay::onCapInput(std::string const& text) {
+        if (m_capSuppress || text.empty()) {
+            return;
+        }
+        long long const raw = std::atoll(text.c_str());
+        m_capPending = static_cast<int>(std::clamp<long long>(raw, 0, afterdav::unlock::CAP_CUSTOM_MAX));
+        m_capPendingAt = std::chrono::steady_clock::now();
+    }
+
+    void AfterdavOverlay::applyCapPending() {
+        if (m_capPending <= 0) {
+            return;
+        }
+        if (std::chrono::steady_clock::now() - m_capPendingAt < std::chrono::milliseconds(900)) {
+            return;
+        }
+        int const value = std::clamp(m_capPending, afterdav::unlock::CAP_CUSTOM_MIN, afterdav::unlock::CAP_CUSTOM_MAX);
+        m_capPending = 0;
+        m_capArmed = false;
+        afterdav::unlock::setCap(value);
+        say("unlock fps limit {}", value);
+        m_boostSignature.clear();
+        if (m_capInput) {
+            m_capSuppress = true;
+            locSet(m_capInput, fmt::format("{}", value));
+            m_capSuppress = false;
+        }
     }
 
     void AfterdavOverlay::onTickInput(int row, std::string const& text) {
@@ -14692,6 +14792,10 @@ finally {
                     if (stageSlot) { *stageSlot = which; }
                     return HitTarget::SimpleBulk;
                 }
+            }
+            if (simpleShadowRect().containsPoint(point)) {
+                if (stageSlot) { *stageSlot = SIMPLE_OPT_COUNT; }
+                return HitTarget::SimpleOpt;
             }
             for (int index = 0; index < SIMPLE_OPT_COUNT; ++index) {
                 if (simpleOptRect(index).containsPoint(point)) {
@@ -15244,6 +15348,14 @@ finally {
                     simple::setNone();
                 }
             }
+            else if (slot == SIMPLE_OPT_COUNT) {
+                bool const next = !shadow::on();
+                shadow::set(next);
+                say("shadow mode {}", next ? "on" : "off");
+                if (next) {
+                    showShadowWarning();
+                }
+            }
             else if (slot >= 0 && slot < SIMPLE_OPT_COUNT) {
                 simple::setOption(slot, !simple::optionOn(slot));
             }
@@ -15272,6 +15384,10 @@ finally {
                 case 6: bismuth::setOption(bismuth::Opt::Cull, !bismuth::optionOn(bismuth::Opt::Cull)); break;
                 case 7: bismuth::setOption(bismuth::Opt::Patches, !bismuth::optionOn(bismuth::Opt::Patches)); break;
                 case 8: bismuth::setOption(bismuth::Opt::Dedupe, !bismuth::optionOn(bismuth::Opt::Dedupe)); break;
+                case 11: bismuth::setOption(bismuth::Opt::Glow, !bismuth::optionOn(bismuth::Opt::Glow)); break;
+                case 12: bismuth::setOption(bismuth::Opt::AutoRatio, !bismuth::optionOn(bismuth::Opt::AutoRatio)); fps::reset(); break;
+                case 13: bismuth::setOption(bismuth::Opt::Thin, !bismuth::optionOn(bismuth::Opt::Thin)); break;
+                case 14: bismuth::setOption(bismuth::Opt::Freeze, !bismuth::optionOn(bismuth::Opt::Freeze)); break;
                 case 9: bismuth::setRatio(bismuth::ratio() - 1); fps::reset(); break;
                 case 10: bismuth::setRatio(bismuth::ratio() + 1); fps::reset(); break;
                 default: break;
@@ -20281,6 +20397,10 @@ static float smoothAssistDelta(float dt) {
 
 class $modify(BufScheduler, CCScheduler) {
     void update(float dt) {
+        if (afterdav::bismuth::insideSkip()) {
+            CCScheduler::update(dt);
+            return;
+        }
         CCScheduler::update(smoothAssistDelta(afterdav::bismuth::adjustDelta(dt)));
     }
 };

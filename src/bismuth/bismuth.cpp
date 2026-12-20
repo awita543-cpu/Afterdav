@@ -32,8 +32,12 @@ constexpr char const* KEYS[OPT_COUNT] = {
     "bismuth-cull",
     "bismuth-patches",
     "bismuth-dedupe",
+    "bismuth-glow",
+    "bismuth-auto",
+    "bismuth-thin",
+    "bismuth-freeze",
 };
-constexpr bool DEFAULTS[OPT_COUNT] = { true, true, true, false, true, false, false };
+constexpr bool DEFAULTS[OPT_COUNT] = { true, true, true, false, true, false, false, false, false, false, false };
 constexpr int DEFAULT_RATIO = 3;
 constexpr unsigned RELOAD_FRAMES = 20;
 
@@ -42,6 +46,11 @@ using Clock = std::chrono::steady_clock;
 constexpr double SKIP_LIMIT_SECONDS = 0.05;
 constexpr double ITERATION_LIMIT_SECONDS = 0.25;
 
+constexpr double COST_FLOOR = 0.000001;
+constexpr double COST_BLEND = 0.1;
+constexpr double AUTO_SHARE = 0.5;
+constexpr unsigned LOOP_CONFIG_MASK = 63u;
+
 struct Loop {
     Clock::time_point last{};
     Clock::time_point lastDraw{};
@@ -49,9 +58,24 @@ struct Loop {
     int counter = 0;
     double pending = 0.0;
     bool inside = false;
+    unsigned configTick = 0;
+    double logicCost = 0.0;
+    double drawCost = 0.0;
 };
 
 Loop loop;
+int autoFactor = DEFAULT_RATIO;
+
+int stepFactor(int current, double draw, double logic) {
+    if (!(logic > COST_FLOOR) || !(draw > 0.0)) {
+        return current;
+    }
+    int const wanted = std::clamp(static_cast<int>(std::ceil(draw / (logic * AUTO_SHARE))), RATIO_MIN, RATIO_MAX);
+    if (wanted > current) {
+        return current + 1;
+    }
+    return wanted < current ? current - 1 : current;
+}
 
 struct Key {
     int id = 0;
@@ -195,6 +219,13 @@ Key keyOf(GameObject* object) {
     return key;
 }
 
+void clearDedupe() {
+    dedupe.removed.clear();
+    dedupe.owner = nullptr;
+    dedupe.count = 0;
+    dedupe.beat = 0;
+}
+
 void buildDedupe(PlayLayer* layer) {
     dedupe.removed.clear();
     dedupe.owner = layer;
@@ -321,6 +352,14 @@ int ratio() {
     return g.ratio;
 }
 
+int effectiveRatio() {
+    ensure();
+    if (g.master && g.options[static_cast<int>(Opt::Divide)] && g.options[static_cast<int>(Opt::AutoRatio)]) {
+        return std::clamp(autoFactor, RATIO_MIN, RATIO_MAX);
+    }
+    return g.ratio;
+}
+
 void setRatio(int value) {
     auto* mod = Mod::get();
     if (mod && mod->hasSetting(KEY_RATIO)) {
@@ -338,6 +377,7 @@ void resetDefaults() {
         mod->setSettingValue<int64_t>(KEY_RATIO, DEFAULT_RATIO);
     }
     reload();
+    resetAuto();
 }
 
 bool divideActive() {
@@ -365,6 +405,52 @@ bool loopDivideActive() {
 #endif
 }
 
+namespace {
+
+bool loopEngaged() {
+    if (!g.loaded || (++loop.configTick & LOOP_CONFIG_MASK) == 0u) {
+        reload();
+    }
+    return g.master && g.options[static_cast<int>(Opt::Divide)];
+}
+
+}
+
+bool insideSkip() {
+    return loop.inside;
+}
+
+void noteDraw(double seconds) {
+    if (!(seconds > 0.0) || seconds > ITERATION_LIMIT_SECONDS) {
+        return;
+    }
+    double const draw = std::max(seconds - loop.logicCost, COST_FLOOR);
+    loop.drawCost += (draw - loop.drawCost) * COST_BLEND;
+    autoFactor = stepFactor(autoFactor, loop.drawCost, loop.logicCost);
+}
+
+void noteSplit(double real, double cheap) {
+    if (!(cheap > COST_FLOOR) || !(real > cheap) || real > ITERATION_LIMIT_SECONDS) {
+        return;
+    }
+    autoFactor = stepFactor(autoFactor, real - cheap, cheap);
+}
+
+bool mobileAutoActive() {
+#ifdef AFTERDAV_BISMUTH_LOOP
+    return false;
+#else
+    ensure();
+    return g.master && g.options[static_cast<int>(Opt::Divide)] && g.options[static_cast<int>(Opt::AutoRatio)];
+#endif
+}
+
+void resetAuto() {
+    autoFactor = DEFAULT_RATIO;
+    loop.logicCost = 0.0;
+    loop.drawCost = 0.0;
+}
+
 bool skipIteration(CCDirector* director) {
     auto const now = Clock::now();
     double const elapsed = loop.started ? std::chrono::duration<double>(now - loop.last).count() : 0.0;
@@ -373,7 +459,7 @@ bool skipIteration(CCDirector* director) {
         loop.started = true;
         loop.lastDraw = now;
     }
-    if (!director || !loopDivideActive()) {
+    if (!director || !loopEngaged()) {
         loop.counter = 0;
         loop.lastDraw = now;
         return false;
@@ -385,7 +471,8 @@ bool skipIteration(CCDirector* director) {
         loop.lastDraw = now;
         return false;
     }
-    int const factor = std::clamp(ratio(), RATIO_MIN, RATIO_MAX);
+    bool const automatic = g.options[static_cast<int>(Opt::AutoRatio)];
+    int const factor = automatic ? std::clamp(autoFactor, RATIO_MIN, RATIO_MAX) : std::clamp(g.ratio, RATIO_MIN, RATIO_MAX);
     bool const overdue = std::chrono::duration<double>(now - loop.lastDraw).count() > SKIP_LIMIT_SECONDS;
     if (++loop.counter >= factor || overdue) {
         loop.counter = 0;
@@ -396,6 +483,10 @@ bool skipIteration(CCDirector* director) {
     director->getScheduler()->update(static_cast<float>(elapsed));
     loop.inside = false;
     loop.pending += elapsed;
+    if (automatic) {
+        double const spent = std::chrono::duration<double>(Clock::now() - now).count();
+        loop.logicCost += (std::max(spent, COST_FLOOR) - loop.logicCost) * COST_BLEND;
+    }
     return true;
 }
 
@@ -410,6 +501,32 @@ float adjustDelta(float dt) {
 
 bool dedupeActive() {
     return engagedWith(Opt::Dedupe);
+}
+
+void resetDedupe() {
+    clearDedupe();
+}
+
+void releaseOwner(PlayLayer* layer) {
+    if (layer && dedupe.owner == layer) {
+        clearDedupe();
+    }
+}
+
+bool glowActive() {
+    return engagedWith(Opt::Glow);
+}
+
+bool autoActive() {
+    return engagedWith(Opt::AutoRatio);
+}
+
+bool thinActive() {
+    return engagedWith(Opt::Thin);
+}
+
+bool freezeActive() {
+    return engagedWith(Opt::Freeze);
 }
 
 int dedupeRemoved() {
@@ -477,12 +594,45 @@ class $modify(BismuthDirector, CCDirector) {
         if (afterdav::bismuth::skipIteration(this)) {
             return;
         }
+        if (afterdav::bismuth::autoActive()) {
+            auto const begin = std::chrono::steady_clock::now();
+            CCDirector::drawScene();
+            afterdav::bismuth::noteDraw(std::chrono::duration<double>(std::chrono::steady_clock::now() - begin).count());
+            return;
+        }
         CCDirector::drawScene();
     }
 };
 #endif
 
 class $modify(BismuthPlayLayer, PlayLayer) {
+    struct Fields {
+        PlayLayer* owner = nullptr;
+
+        ~Fields() {
+            afterdav::bismuth::releaseOwner(owner);
+        }
+    };
+
+    bool init(GJGameLevel* level, bool useReplay, bool dontCreateObjects) {
+        afterdav::bismuth::resetDedupe();
+        afterdav::bismuth::resetAuto();
+        m_fields->owner = this;
+        return PlayLayer::init(level, useReplay, dontCreateObjects);
+    }
+
+    void onQuit() {
+        afterdav::bismuth::resetDedupe();
+        PlayLayer::onQuit();
+    }
+
+    void addObject(GameObject* object) {
+        if (object && afterdav::bismuth::glowActive()) {
+            object->m_hasNoGlow = true;
+        }
+        PlayLayer::addObject(object);
+    }
+
     void resetLevel() {
         PlayLayer::resetLevel();
         afterdav::bismuth::applyDedupe(this);

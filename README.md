@@ -1,4 +1,8 @@
-# DAV MOD 6.0.1
+# DAV MOD 6.0.3
+
+6.0.3: fps locker with any limit up to 99999, four new bismuth options (no glow, auto ratio, thin particles, freeze far particles), draw divide can pass 1000 fps on PC, and fixes for remove duplicates and shadow mode.
+
+6.0.2: new Shadow Mode in simple mode (off by default, with a warning), Spanish names fixed (wave and every vehicle in english, nave for ship), a clearer fps help with bismuth explained, more room between the tiles and a higher draw ratio limit.
 
 6.0.1: bismuth fixes for phones, no bubble when the game mode changes, draw divide pauses itself when it does not help, better remove duplicates, bismuth unlocks the fps by default and the fps limit goes up to 2000.
 
