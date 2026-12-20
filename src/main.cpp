@@ -20,6 +20,7 @@
 #include "turbo/boost.hpp"
 #include "shadow/shadow.hpp"
 #include "versions/versions.hpp"
+#include "assist/timing.hpp"
 #include <Geode/utils/general.hpp>
 #include <Geode/utils/async.hpp>
 #include <Geode/utils/cocos.hpp>
@@ -259,9 +260,18 @@ namespace {
 
     int g_advantageTicks = 0;
     int g_orbWaitDelay = -1;
+    double g_orbSub = 0.0;
     bool g_orbWaitSurvive = false;
     int g_orbWaitResult = -1;
     int g_orbScanFrom = 0;
+    afterdav::timing::DupGuard g_orbPressGuard;
+    afterdav::timing::TickEstimator g_tickEstimator;
+    afterdav::timing::Motion g_motionP1;
+    afterdav::timing::Motion g_motionP2;
+    int g_teleportTick = -1000000;
+    unsigned g_teleportCount = 0;
+    void const* g_lastPortalP1 = nullptr;
+    void const* g_lastPortalP2 = nullptr;
 
     unsigned g_orbSearchFrame = 0;
     double g_orbSearchFrameMs = 0.0;
@@ -488,6 +498,7 @@ namespace {
     struct QueuedInput {
         int ticksRemaining;
         bool isDown;
+        float subTick = 0.f;
     };
 
     struct ObjSnapshot {
@@ -569,7 +580,12 @@ namespace {
         int inputShiftTicks = 0;
 
         float tickLengthSeconds = TICK_DURATION;
-        float tickProgress = 0.f;
+        afterdav::timing::TickClock tickClock;
+        float pressFraction = 0.f;
+        bool cbfSeen = false;
+        bool splitPending = false;
+        bool splitDown = false;
+        float splitSeconds = 0.f;
         int ticksSinceInput = 999;
         int rapidInputTicks = 0;
 
@@ -641,6 +657,7 @@ namespace {
         float firstStepScale = 1.f;
         bool isInRealUpdate = false;
         float tickStartPositionX = 0.f;
+        float tickStartPositionY = 0.f;
         float tickDeltaX = 0.f;
         float tickDeltaDt = 0.f;
         float tickDeltaSpeed = 0.f;
@@ -741,6 +758,19 @@ namespace {
             return ticksAt240Hz;
         }
         return std::max(1, static_cast<int>(std::lround(ticksAt240Hz * stepScale())));
+    }
+
+    bool cbfLoaded() {
+        static int cached = -1;
+        if (cached < 0) {
+            auto* loader = Loader::get();
+            cached = loader && (loader->isModLoaded("syzzi.click_between_frames")) ? 1 : 0;
+        }
+        return cached == 1;
+    }
+
+    bool subTickReady() {
+        return (cbfLoaded() || state.cbfSeen) && state.tickLengthSeconds > 0.0001f;
     }
 
     int activeModeIndex() {
@@ -3289,7 +3319,8 @@ finally {
             double frameDuration = cocosDirector->getDeltaTime() * 1000.0;
             frameInterval = frameInterval > 0.0 ? std::max(frameInterval, BUDGET_REFERENCE_FRAME_MS) : frameInterval;
             if (frameInterval > 0.0 && frameDuration > frameInterval * 1.5 && advantageDisplayTicks() <= SEARCH_SCALE_START_TICKS) {
-                budgetMilliseconds = std::min(budgetMilliseconds, 3.0);
+                double const slowCut = frameDuration > frameInterval * 4.0 ? std::clamp(frameDuration * 0.04, 3.0, 8.0) : 3.0;
+                budgetMilliseconds = std::min(budgetMilliseconds, slowCut);
             }
         }
         if (potatoMode()) {
@@ -16849,17 +16880,19 @@ finally {
             deltaTime = TICK_DURATION;
         }
 
-        bool isFlyingRun = isFlying(player1) || (isDual && player2 && isFlying(player2));
-        bool isSpiderRun = state.spiderSmartEnabled && (player1->m_isSpider || (isSecondPlayer && player2->m_isSpider));
-        bool isUfoRun = state.ufoSmartEnabled && (player1->m_isBird || (isSecondPlayer && player2->m_isBird));
-
-        bool isBallRun = state.ballSmartEnabled && (player1->m_isBall || (isSecondPlayer && player2->m_isBall));
+        int const playerCount = isSecondPlayer ? 2 : 1;
+        bool flyingRun[2] = { isFlying(player1) || (!isSecondPlayer && isDual && player2 && isFlying(player2)), isSecondPlayer && isFlying(player2) };
+        bool spiderRun[2] = { state.spiderSmartEnabled && player1->m_isSpider, isSecondPlayer && state.spiderSmartEnabled && player2->m_isSpider };
+        bool ufoRun[2] = { state.ufoSmartEnabled && player1->m_isBird, isSecondPlayer && state.ufoSmartEnabled && player2->m_isBird };
+        bool ballRun[2] = { state.ballSmartEnabled && player1->m_isBall, isSecondPlayer && state.ballSmartEnabled && player2->m_isBall };
+        bool landedDone[2] = { false, false };
+        int airborneCount[2] = { 0, 0 };
+        int groundedCount[2] = { 0, 0 };
+        PlayerObject* const ghostOf[2] = { state.ghostPlayer1, state.ghostPlayer2 };
         int totalTicks = std::min(delayTicks + horizonTicks, SIMULATION_TICK_CAP);
         double const hardLimitMilliseconds = std::min(state.budgetMilliseconds * 1.6 + 1.0, budgetCeiling() * 1.2);
         bool timedOut = false;
         int survivedTicks = 0;
-        int airborneTicks = 0;
-        int groundedTicks = 0;
         int currentTick = 0;
         bool hasDied = false;
         bool isSafe = false;
@@ -16879,7 +16912,8 @@ finally {
                     }
                 }
             }
-            if (currentTick == delayTicks && !state.skipPressHandling) {
+            bool const splitPress = currentTick == delayTicks && !state.skipPressHandling && state.pressFraction > 0.f;
+            if (currentTick == delayTicks && !state.skipPressHandling && !splitPress) {
                 pressGhost(state.ghostPlayer1, isDown, true);
                 if (isSecondPlayer) {
                     pressGhost(state.ghostPlayer2, isDown, true);
@@ -16904,9 +16938,28 @@ finally {
                 }
             }
             float stepDeltaTime = currentTick == 0 ? deltaTime * state.firstStepScale : deltaTime;
-            advanceGhost(state.ghostPlayer1, stepDeltaTime);
-            if (isSecondPlayer) {
-                advanceGhost(state.ghostPlayer2, stepDeltaTime);
+            if (splitPress) {
+                float const head = stepDeltaTime * state.pressFraction;
+                for (int index = 0; index < playerCount; ++index) {
+                    if (!landedDone[index]) {
+                        advanceGhost(ghostOf[index], head);
+                    }
+                }
+                for (int index = 0; index < playerCount; ++index) {
+                    pressGhost(ghostOf[index], isDown, true);
+                }
+                for (int index = 0; index < playerCount; ++index) {
+                    if (!landedDone[index]) {
+                        advanceGhost(ghostOf[index], stepDeltaTime - head);
+                    }
+                }
+            }
+            else {
+                for (int index = 0; index < playerCount; ++index) {
+                    if (!landedDone[index]) {
+                        advanceGhost(ghostOf[index], stepDeltaTime);
+                    }
+                }
             }
             releaseAutoClicks();
             if (state.hasGhostDied) {
@@ -16914,12 +16967,15 @@ finally {
                 break;
             }
 
-            checkGhost(gameLayer, state.ghostPlayer1, deltaTime);
-            if (!state.hasGhostDied && isSecondPlayer) {
-                checkGhost(gameLayer, state.ghostPlayer2, deltaTime);
+            for (int index = 0; index < playerCount && !state.hasGhostDied; ++index) {
+                if (!landedDone[index]) {
+                    checkGhost(gameLayer, ghostOf[index], deltaTime);
+                }
             }
-            if (!state.hasGhostDied && (ghostHitsHazard(state.ghostPlayer1) || (isSecondPlayer && ghostHitsHazard(state.ghostPlayer2)))) {
-                state.hasGhostDied = true;
+            for (int index = 0; index < playerCount && !state.hasGhostDied; ++index) {
+                if (!landedDone[index] && ghostHitsHazard(ghostOf[index])) {
+                    state.hasGhostDied = true;
+                }
             }
 
             if (state.firstOrbRingObject && state.firstOrbPlayerObject && state.orbCloseSampleTick >= 0) {
@@ -16954,38 +17010,42 @@ finally {
             if (survivedTicks >= stopAtTick) {
                 break;
             }
-            if (isFlyingRun && (!isUfoRun || state.pathPlanning)) {
-                continue;
-            }
             if (state.probeFull) {
                 continue;
             }
 
-            bool isGrounded = state.ghostPlayer1->m_isOnGround && (!isSecondPlayer || state.ghostPlayer2->m_isOnGround);
-            if (isGrounded && airborneTicks > 0) {
-                state.hasBaseTouchedDown = true;
-            }
-            if (!isGrounded) {
-                ++airborneTicks;
-                groundedTicks = 0;
-                continue;
-            }
-
-            if (isSpiderRun) {
-                if (++groundedTicks >= st(SPIDER_LAND_TICKS)) {
-                    isSafe = true;
-                    break;
+            for (int index = 0; index < playerCount; ++index) {
+                if (landedDone[index] || (flyingRun[index] && (!ufoRun[index] || state.pathPlanning))) {
+                    continue;
                 }
-                continue;
+                bool const isGrounded = ghostOf[index]->m_isOnGround;
+                if (isGrounded && airborneCount[index] > 0) {
+                    state.hasBaseTouchedDown = true;
+                }
+                if (!isGrounded) {
+                    ++airborneCount[index];
+                    groundedCount[index] = 0;
+                    continue;
+                }
+                if (spiderRun[index]) {
+                    if (++groundedCount[index] >= st(SPIDER_LAND_TICKS)) {
+                        landedDone[index] = true;
+                    }
+                    continue;
+                }
+                if (airborneCount[index] < st(ballRun[index] ? 2 : 6)) {
+                    continue;
+                }
+                if (groundedCount[index] > st(ballRun[index] ? 8 : 2)) {
+                    landedDone[index] = true;
+                    continue;
+                }
+                ++groundedCount[index];
             }
-            if (airborneTicks < st(isBallRun ? 2 : 6)) {
-                continue;
-            }
-            if (groundedTicks > st(isBallRun ? 8 : 2)) {
+            if (landedDone[0] && (playerCount < 2 || landedDone[1])) {
                 isSafe = true;
                 break;
             }
-            ++groundedTicks;
         }
 
         if ((hasDied || state.hasGhostHitPortal) && currentTick < delayTicks) {
@@ -17012,6 +17072,8 @@ finally {
 
     double clickMs();
 
+    bool orbAheadGeometric(PlayLayer* gameLayer, PlayerObject* player1, PlayerObject* player2, int windowTicks);
+
     void pathWarm(PlayLayer* playLayer, PlayerObject* player) {
         if (state.isSimulating || !playLayer || !player || player->m_isDead) {
             return;
@@ -17025,6 +17087,7 @@ finally {
         state.skipPressHandling = true;
         simulate(playLayer, player, nullptr, false, 0, false, 8, -1, 8, &simulationEnd);
         state.skipPressHandling = false;
+        orbAheadGeometric(playLayer, player, nullptr, 1);
         state.budgetMilliseconds = savedBudget;
         g_simulationTimedOut = false;
     }
@@ -17343,13 +17406,15 @@ finally {
             return;
         }
         bool pressNow = true;
+        double pressSub = 0.0;
         auto* frameDirector = CCDirector::get();
         unsigned const searchFrame = frameDirector ? static_cast<unsigned>(frameDirector->getTotalFrames()) : 0u;
         if (searchFrame != g_orbSearchFrame) {
             g_orbSearchFrame = searchFrame;
             g_orbSearchFrameMs = 0.0;
         }
-        if (touching && g_orbScanFrom > 0 && g_orbSearchFrameMs > BUDGET_REFERENCE_FRAME_MS * 0.5) {
+        double const orbFrameLimitMs = std::max(BUDGET_REFERENCE_FRAME_MS * 0.5, std::min(frameDirector ? static_cast<double>(frameDirector->getDeltaTime()) * 250.0 : 0.0, 60.0));
+        if (touching && g_orbScanFrom > 0 && g_orbSearchFrameMs > orbFrameLimitMs) {
             --g_orbScanFrom;
             pressNow = false;
         }
@@ -17379,18 +17444,23 @@ finally {
             int bestDelay = 0;
             int bestResult = -1;
             int surviveDelay = -1;
+            int surviveRunEnd = -1;
             bool verifiedWait = false;
             bool searchTimedOut = false;
             if (g_orbWaitDelay > 0) {
                 int const target = g_orbWaitDelay - 1;
+                state.pressFraction = isDual ? 0.f : static_cast<float>(g_orbSub);
                 int const result = simulate(gameLayer, player1, player2, isDual, target, true, horizonTicks, releaseAfterTicks, horizonTicks, &simulationEnd);
+                state.pressFraction = 0.f;
                 if (!g_simulationTimedOut && state.pressOrbRingObject && (g_orbWaitSurvive ? result >= horizonTicks : result == g_orbWaitResult)) {
                     verifiedWait = true;
                     g_orbWaitDelay = target;
                     pressNow = target == 0;
+                    pressSub = pressNow && !isDual ? g_orbSub : 0.0;
                 }
                 else {
                     g_orbWaitDelay = -1;
+                    g_orbSub = 0.0;
                     g_simulationTimedOut = false;
                     searchStartTime = std::chrono::steady_clock::now();
                 }
@@ -17410,6 +17480,7 @@ finally {
                 if (state.pressOrbRingObject) {
                     if (result >= horizonTicks) {
                         surviveDelay = delay;
+                        surviveRunEnd = delay;
                         break;
                     }
                     if (result > bestResult) {
@@ -17420,6 +17491,70 @@ finally {
                 if (simulationEnd == SimEnd::StopSearch) {
                     break;
                 }
+            }
+            if (!verifiedWait && !searchTimedOut && surviveDelay > 0) {
+                int const runLimit = std::min(scanTicks, surviveDelay + 2);
+                for (int probeDelay = surviveDelay + 1; probeDelay <= runLimit; ++probeDelay) {
+                    int const probeResult = simulate(gameLayer, player1, player2, isDual, probeDelay, true, horizonTicks, releaseAfterTicks, horizonTicks, &simulationEnd);
+                    if (g_simulationTimedOut || !state.pressOrbRingObject || probeResult < horizonTicks) {
+                        break;
+                    }
+                    surviveRunEnd = probeDelay;
+                }
+                g_simulationTimedOut = false;
+                surviveDelay = afterdav::timing::pickTick({ static_cast<double>(surviveDelay), static_cast<double>(surviveRunEnd) }, surviveDelay).tick;
+            }
+            double foundSub = 0.0;
+            if (!verifiedWait && !searchTimedOut && surviveDelay < 0 && bestResult >= 0 && !isDual && subTickReady()) {
+                auto const probeStart = std::chrono::steady_clock::now();
+                double const probeBudgetMs = std::clamp(state.budgetMilliseconds * 0.5, 0.5, 4.0);
+                bool probeAborted = false;
+                searchStartTime = probeStart;
+                auto orbSafeAt = [&](double delay) {
+                    if (probeAborted) {
+                        return false;
+                    }
+                    if (std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - probeStart).count() > probeBudgetMs) {
+                        probeAborted = true;
+                        return false;
+                    }
+                    int const whole = static_cast<int>(std::floor(delay));
+                    state.pressFraction = static_cast<float>(delay - whole);
+                    SimEnd probeEnd;
+                    g_simulationTimedOut = false;
+                    int const probeResult = simulate(gameLayer, player1, player2, isDual, whole, true, horizonTicks, releaseAfterTicks, horizonTicks, &probeEnd);
+                    state.pressFraction = 0.f;
+                    bool const safe = !g_simulationTimedOut && state.pressOrbRingObject && probeResult >= horizonTicks;
+                    g_simulationTimedOut = false;
+                    return safe;
+                };
+                static constexpr double PROBE_STEPS[] = { 0.5, 0.25, 0.75, 0.125, 0.375, 0.625, 0.875 };
+                double hit = -1.0;
+                for (int base = std::max(0, bestDelay - 1); base <= bestDelay && hit < 0.0 && !probeAborted; ++base) {
+                    for (double step : PROBE_STEPS) {
+                        if (orbSafeAt(base + step)) {
+                            hit = base + step;
+                            break;
+                        }
+                        if (probeAborted) {
+                            break;
+                        }
+                    }
+                }
+                if (hit >= 0.0 && !probeAborted) {
+                    double const floorTick = std::floor(hit);
+                    double const leftEdge = afterdav::timing::bisectEdge(floorTick, hit, 1.0 / 128.0, 7, orbSafeAt, nullptr);
+                    double const rightEdge = afterdav::timing::bisectEdge(floorTick + 1.0, hit, 1.0 / 128.0, 7, orbSafeAt, nullptr);
+                    double const target = afterdav::timing::windowCenter(leftEdge, rightEdge);
+                    int const whole = static_cast<int>(std::floor(target));
+                    double const fraction = afterdav::timing::quantizeFraction(target - whole, 1.0 / 1024.0);
+                    if (!probeAborted && fraction > 0.0 && orbSafeAt(static_cast<double>(whole) + fraction)) {
+                        surviveDelay = whole;
+                        foundSub = fraction;
+                    }
+                }
+                state.pressFraction = 0.f;
+                g_simulationTimedOut = false;
             }
             g_orbScanFrom = !verifiedWait && searchTimedOut && surviveDelay < 0 && bestResult < 0 ? std::max(0, lastDelay - 1) : 0;
             if (!verifiedWait) {
@@ -17436,6 +17571,8 @@ finally {
                 g_orbWaitDelay = waitDelay > 0 ? waitDelay : -1;
                 g_orbWaitSurvive = surviveDelay >= 0;
                 g_orbWaitResult = bestResult;
+                g_orbSub = foundSub;
+                pressSub = pressNow && surviveDelay >= 0 ? foundSub : 0.0;
             }
             g_orbSearchFrameMs += clickMs();
             state.orbClickEnabled = state.assumeOrbHits;
@@ -17453,14 +17590,26 @@ finally {
                 break;
             }
         }
+        if (state.lastPressedRing && !g_orbPressGuard.accept(reinterpret_cast<std::uintptr_t>(state.lastPressedRing), static_cast<std::int64_t>(currentTick), st(3))) {
+            resetPending();
+            return;
+        }
         int const releaseDelayTicks = std::max(2, holdEstimate());
         resetPending();
+        g_orbSub = 0.0;
         if (state.hasAppliedInput) {
             sendButton(gameLayer, false);
         }
-        sendButton(gameLayer, true);
+        if (pressSub > 0.0 && !isDual && !state.splitPending && subTickReady()) {
+            state.splitPending = true;
+            state.splitDown = true;
+            state.splitSeconds = static_cast<float>(pressSub) * state.tickLengthSeconds;
+        }
+        else {
+            sendButton(gameLayer, true);
+        }
         if (!stillHeld) {
-            state.queuedInputs.push_back({ releaseDelayTicks, false });
+            state.queuedInputs.push_back({ releaseDelayTicks, false, 0.f });
         }
     }
 
@@ -18058,8 +18207,8 @@ finally {
         return 0;
     }
 
-    void queueInput(int tickCount, bool isDown) {
-        state.queuedInputs.push_back({ tickCount, isDown });
+    void queueInput(int tickCount, bool isDown, float subTick = 0.f) {
+        state.queuedInputs.push_back({ tickCount, isDown, subTick });
     }
 
     int searchQueuedPress(PlayLayer* gameLayer, PlayerObject* player1, PlayerObject* player2, bool isDual, int earlyTicks, int maxDelayTicks) {
@@ -18107,6 +18256,64 @@ finally {
         }
         g_simulationTimedOut = false;
         return -1;
+    }
+
+    double refineSubTick(PlayLayer* playLayer, PlayerObject* player1, PlayerObject* player2, bool isDual, int& savedTick, bool isDown, int horizonTicks,
+        int releaseAfterTicks, int landingTick, int earlyTicks) {
+        if (isDual || state.skipPressHandling || landingTick <= 0 || savedTick - 1 < std::max(0, earlyTicks) || !subTickReady()) {
+            return 0.0;
+        }
+        using clock = std::chrono::steady_clock;
+        auto const refineStart = clock::now();
+        double const refineBudgetMs = std::clamp(state.budgetMilliseconds * 0.35, 0.4, 3.0);
+        bool aborted = false;
+        int probes = 0;
+        searchStartTime = refineStart;
+        auto safeAt = [&](double delay) {
+            if (aborted) {
+                return false;
+            }
+            if (std::chrono::duration<double, std::milli>(clock::now() - refineStart).count() > refineBudgetMs) {
+                aborted = true;
+                return false;
+            }
+            int const whole = static_cast<int>(std::floor(delay));
+            state.pressFraction = static_cast<float>(delay - whole);
+            SimEnd end;
+            g_simulationTimedOut = false;
+            int const result = simulateOrbs(playLayer, player1, player2, isDual, whole, isDown, horizonTicks, releaseAfterTicks, landingTick, &end);
+            state.pressFraction = 0.f;
+            bool const timedOut = g_simulationTimedOut;
+            g_simulationTimedOut = false;
+            return !timedOut && end != SimEnd::StopSearch && result >= landingTick;
+        };
+        struct FractionReset {
+            ~FractionReset() {
+                state.pressFraction = 0.f;
+            }
+        } fractionResetState;
+
+        double const centerTick = static_cast<double>(savedTick);
+        if (safeAt(centerTick - 1.0) || safeAt(centerTick + 1.0) || aborted) {
+            return 0.0;
+        }
+        constexpr double RESOLUTION = 1.0 / 128.0;
+        double const left = afterdav::timing::bisectEdge(centerTick - 1.0, centerTick, RESOLUTION, 7, safeAt, &probes);
+        double const right = afterdav::timing::bisectEdge(centerTick + 1.0, centerTick, RESOLUTION, 7, safeAt, &probes);
+        if (aborted) {
+            return 0.0;
+        }
+        double target = afterdav::timing::windowCenter(left, right);
+        int whole = static_cast<int>(std::floor(target));
+        double fraction = afterdav::timing::quantizeFraction(target - whole, 1.0 / 1024.0);
+        if (whole < std::max(0, earlyTicks) || fraction <= 0.0) {
+            return 0.0;
+        }
+        if (!safeAt(static_cast<double>(whole) + fraction)) {
+            return 0.0;
+        }
+        savedTick = whole;
+        return fraction;
     }
 
     bool interceptImpl(GJBaseGameLayer* baseGameLayer, bool isDown, bool isFirstPlayer) {
@@ -18172,10 +18379,14 @@ finally {
         if (state.tickDeltaDt > 0.0001f && state.tickLengthSeconds > 0.0001f) {
             tickTravelX *= std::clamp(state.tickLengthSeconds / state.tickDeltaDt, 0.125f, 8.f);
         }
-        if (state.clickBetweenFramesSync && state.isInRealUpdate && player1 && std::abs(tickTravelX) > 0.01f) {
-            midTickFraction = std::clamp((player1->getPosition().x - state.tickStartPositionX) / tickTravelX, 0.f, 0.999f);
+        double const clockFraction = state.tickClock.fraction(static_cast<double>(state.tickLengthSeconds));
+        if (state.clickBetweenFramesSync && !state.isInRealUpdate && clockFraction > 0.0) {
+            midTickFraction = static_cast<float>(afterdav::timing::quantizeFraction(clockFraction, 1.0 / 1024.0));
         }
-        if (currentTick - state.speedChangeTick <= 2) {
+        else if (state.clickBetweenFramesSync && state.isInRealUpdate && player1 && std::abs(tickTravelX) > 0.01f) {
+            midTickFraction = static_cast<float>(afterdav::timing::stepFraction(player1->getPosition().x - state.tickStartPositionX, tickTravelX));
+        }
+        if (currentTick - state.speedChangeTick <= 2 || currentTick - g_teleportTick <= 2) {
             midTickFraction = 0.f;
         }
         state.firstStepScale = 1.f - midTickFraction;
@@ -18187,11 +18398,18 @@ finally {
         int earlyTicks = midTickFraction > 0.f ? 1 : 0;
 
         bool hasShip = player1 && (player1->m_isShip || (player2 && player2->m_isShip));
+        bool const mixedShipDual = hasShip && player2 && player1->m_isShip != player2->m_isShip;
+        if (mixedShipDual && !state.shipBufferEnabled) {
+            hasShip = false;
+        }
         if (!player1 || player1->m_isDead || (hasShip && !state.shipBufferEnabled)) {
             resetPending();
             state.hasAppliedInput = isDown;
             return false;
         }
+        bool const orbModeOk = (!hasShip && !player1->m_isDart && !(player2 && player2->m_isDart))
+            || (!player1->m_isShip && !player1->m_isDart)
+            || (player2 && !player2->m_isShip && !player2->m_isDart);
 
         if (state.orbArmed) {
             if (!isDown) {
@@ -18214,8 +18432,7 @@ finally {
         }
 
         bool const dashingNow = player1->m_isDashing || (player2 && player2->m_isDashing);
-        bool const orbBufferCanHold = state.orbBufferEnabled && state.orbBufferTicks > 0 && !hasShip && !dashingNow
-            && !player1->m_isDart && !(player2 && player2->m_isDart);
+        bool const orbBufferCanHold = state.orbBufferEnabled && state.orbBufferTicks > 0 && orbModeOk && !dashingNow;
         if (isDown && isOrbUnderClick && orbBufferCanHold) {
             resetPending();
             if (state.hasAppliedInput) {
@@ -18246,8 +18463,7 @@ finally {
         bool hasWave = isPlayer1Wave || (player2 && player2->m_isDart);
         bool isMini = (isPlayer1Wave && player1->m_vehicleSize < 1.f) || (player2 && player2->m_isDart && player2->m_vehicleSize < 1.f);
 
-        if (isDown && state.orbBufferEnabled && state.orbBufferTicks > 0 && !dashingNow && !hasWave && !hasShip && !player1->m_isDart &&
-            !(player2 && player2->m_isDart)) {
+        if (isDown && state.orbBufferEnabled && state.orbBufferTicks > 0 && !dashingNow && orbModeOk) {
             if (armOrb(playLayer, player1, player2, isDual, state.orbBufferTicks)) {
                 state.queuedInputs.clear();
                 if (state.hasAppliedInput) {
@@ -18298,9 +18514,25 @@ finally {
 
         if (!state.queuedInputs.empty()) {
             int afterTicks = state.queuedInputs.back().ticksRemaining;
-            bool const plainQueue = isDown && !hasShip && !player1->m_isDart && !player1->m_isRobot && !player1->m_isSpider
-                && !player1->m_isBird && !player1->m_isSwing && !(player2 && (player2->m_isDart || player2->m_isRobot
-                    || player2->m_isSpider || player2->m_isBird || player2->m_isSwing));
+            auto const queueable = [](PlayerObject* queuedPlayer) {
+                if (!queuedPlayer) {
+                    return true;
+                }
+                if (queuedPlayer->m_isShip || queuedPlayer->m_isDart || queuedPlayer->m_isRobot) {
+                    return false;
+                }
+                if (queuedPlayer->m_isSpider) {
+                    return state.spiderSmartEnabled;
+                }
+                if (queuedPlayer->m_isBird) {
+                    return state.ufoSmartEnabled;
+                }
+                if (queuedPlayer->m_isSwing) {
+                    return state.swingSmartEnabled;
+                }
+                return true;
+            };
+            bool const plainQueue = isDown && !hasShip && queueable(player1) && queueable(player2);
             int const queueModeDelay = modeTicksAt(activeModeIndex());
             int const queueMaxDelay = st(queueModeDelay > 0 ? queueModeDelay : state.ticksAllModes);
             if (plainQueue && queueMaxDelay > 0) {
@@ -18342,23 +18574,27 @@ finally {
         }
 
         bool hasFlyer = isFlying(player1) || (player2 && isFlying(player2));
+        bool const mixedDual = hasFlyer && player2 && (!isFlying(player1) || !isFlying(player2));
         int const stageDelayTicks = hasWave ? state.ticksWaveMode : (hasShip ? std::clamp(state.shipMaxDelayTicks, 0, 16) : state.ticksAllModes);
         int const modeDelayTicks = modeTicksAt(activeModeIndex());
         int const baseDelayTicks = modeDelayTicks > 0 ? modeDelayTicks : stageDelayTicks;
-        bool const orbBufferActive = state.orbBufferEnabled && state.orbBufferTicks > 0 && isDown && !hasWave && !hasShip;
+        bool const orbBufferActive = state.orbBufferEnabled && state.orbBufferTicks > 0 && isDown && orbModeOk;
         constexpr int HORIZON_CAP_TICKS = CUSTOM_TICKS_MAX + 48;
         int const reachTicks = std::max(baseDelayTicks, orbBufferActive ? state.orbBufferTicks : 0);
         int groundHorizon = std::clamp(state.groundHorizonTicks, 48, 240);
-        if (!hasFlyer && reachTicks + 48 > groundHorizon) {
+        if ((!hasFlyer || mixedDual) && reachTicks + 48 > groundHorizon) {
             groundHorizon = std::min(reachTicks + 48, HORIZON_CAP_TICKS);
         }
         int flyerHorizon = 48;
         if (hasFlyer && !hasShip && !hasWave && reachTicks > 32) {
             flyerHorizon = std::min(reachTicks + 16, HORIZON_CAP_TICKS);
         }
-        int horizonTicks = st(hasFlyer ? flyerHorizon : groundHorizon);
+        int horizonTicks = st(hasFlyer && !mixedDual ? flyerHorizon : groundHorizon);
         if (hasWave) {
             horizonTicks = fullWaveHorizon(isMini);
+            if (mixedDual) {
+                horizonTicks = std::max(horizonTicks, st(std::min(groundHorizon, 120)));
+            }
             if (baseDelayTicks > 60) {
                 horizonTicks = std::max(horizonTicks, st(std::min(baseDelayTicks + 20, HORIZON_CAP_TICKS)));
             }
@@ -18390,7 +18626,7 @@ finally {
         bool isGrounded = player1->m_isOnGround && (!player2 || player2->m_isOnGround);
         bool const legacyOrbAlignOn = state.orbAlignEnabled && state.smartEnabled && (!isGrounded || state.orbAlignToGround);
         bool const orbAssistOn = orbBufferActive || legacyOrbAlignOn;
-        if (isDown && !hasWave && !hasShip && orbAssistOn) {
+        if (isDown && ((!hasWave && !hasShip) || orbBufferActive) && orbAssistOn) {
             int orbLandingTick = 0;
             int candidateDelay = 0;
             if (candidateDelay <= 0 && legacyOrbAlignOn) {
@@ -18429,7 +18665,7 @@ finally {
                  : isShipInput     ? shipScore(playLayer, player1, player2, isDual, 0, isDown, horizonTicks, horizonTicks, &simulationEnd)
                                  : simulateOrbs(playLayer, player1, player2, isDual, 0, isDown, horizonTicks, releaseAfterTicks, horizonTicks, &simulationEnd);
 
-        std::string tickTagText = midTickFraction > 0.f ? fmt::format(" @{:.2f}", midTickFraction) : std::string();
+        std::string tickTagText = midTickFraction > 0.f ? fmt::format(" @{:.3f}", midTickFraction) : std::string();
         if (g_simulationTimedOut) {
             say("prediction time limit hit, click left alone");
             state.hasAppliedInput = isDown;
@@ -18562,16 +18798,63 @@ finally {
         if (isRobotPress) {
             releaseAfterTicks = robotUsedHoldTicks;
         }
-        say("saved {}{} +{}t ({:g}f)  {}->{}  [max {}]{}", isDown ? "press" : "release", tickTagText, savedTick, savedTick * TICK_DURATION, baseDelay, landingTick, maxDelayTicks,
+        float subTickPress = 0.f;
+        {
+            g_simulationTimedOut = false;
+            subTickPress = static_cast<float>(refineSubTick(playLayer, player1, player2, isDual, savedTick, isDown, horizonTicks, releaseAfterTicks, landingTick, earlyTicks));
+            g_simulationTimedOut = false;
+        }
+        double const shownTicks = static_cast<double>(savedTick) + static_cast<double>(subTickPress);
+        say("saved {}{} +{:g}t ({:g}f)  {}->{}  [max {}]{}", isDown ? "press" : "release", tickTagText, shownTicks, shownTicks * TICK_DURATION, baseDelay, landingTick, maxDelayTicks,
             isCubeStyleWave && isMarginUsed ? std::string("  +margin")
             : isRobotPress ? fmt::format("  hold {}t", robotUsedHoldTicks) : std::string());
         state.inputShiftTicks = savedTick;
-        queueInput(savedTick - earlyTicks, isDown);
+        queueInput(savedTick - earlyTicks, isDown, subTickPress);
         return true;
     }
 
+    bool teleportPortalHit(PlayerObject* playerObject, void const*& lastSeen) {
+        auto const* portal = playerObject->m_lastActivatedPortal;
+        if (portal == lastSeen) {
+            return false;
+        }
+        lastSeen = portal;
+        return portal && portal->m_objectType == GameObjectType::TeleportPortal;
+    }
+
+    void noteTeleport(int playerIndex) {
+        g_teleportTick = currentTick;
+        ++g_teleportCount;
+        g_orbWaitDelay = -1;
+        g_orbScanFrom = 0;
+        g_pathAnchorSet = false;
+        state.ghostHorizontalShift = 0.f;
+        if (playerIndex == 0) {
+            state.lastPressedRing = nullptr;
+            state.lastPressedRingTicks = 0;
+        }
+        if (state.orbArmed) {
+            resetPending();
+        }
+        else if (!state.queuedInputs.empty()) {
+            int const base = std::max(0, state.queuedInputs.front().ticksRemaining);
+            for (auto& queued : state.queuedInputs) {
+                queued.ticksRemaining = std::max(0, queued.ticksRemaining - base);
+            }
+            state.inputShiftTicks = 0;
+            state.releaseShiftTicks = 0;
+        }
+    }
+
     void rearmAssist() {
-        state.tickProgress = 0.f;
+        g_tickEstimator.reset();
+        g_motionP1.reset();
+        g_motionP2.reset();
+        g_teleportTick = -1000000;
+        g_lastPortalP1 = nullptr;
+        g_lastPortalP2 = nullptr;
+        state.tickClock.reset();
+        state.splitPending = false;
         state.isSimulating = false;
         state.isInjecting = false;
         state.retapTick = -1;
@@ -18792,6 +19075,10 @@ finally {
             return;
         }
 
+        if (state.splitPending) {
+            return;
+        }
+
         if (state.orbArmed) {
             deliverArmedOrb(gameLayer, isDual);
             return;
@@ -18807,9 +19094,16 @@ finally {
 
         while (!state.queuedInputs.empty() && state.queuedInputs.front().ticksRemaining <= 0) {
             bool isDown = state.queuedInputs.front().isDown;
+            float const subTick = state.queuedInputs.front().subTick;
             state.queuedInputs.pop_front();
             state.releaseShiftTicks = isDown ? state.inputShiftTicks : 0;
             if (isDown != state.hasAppliedInput) {
+                if (subTick > 0.f && !isDual && !state.splitPending && subTickReady()) {
+                    state.splitPending = true;
+                    state.splitDown = isDown;
+                    state.splitSeconds = subTick * state.tickLengthSeconds;
+                    break;
+                }
                 sendButton(gameLayer, isDown);
             }
         }
@@ -19204,7 +19498,8 @@ class $modify(BufPlayLayer, PlayLayer) {
     bool init(GJGameLevel* gameLevel, bool useReplay, bool dontCreateObjects) {
         dropGhosts();
         clearOrbCache();
-        state.tickProgress = 0.f;
+        state.tickClock.reset();
+        state.splitPending = false;
         if (!PlayLayer::init(gameLevel, useReplay, dontCreateObjects)) {
             return false;
         }
@@ -19212,7 +19507,8 @@ class $modify(BufPlayLayer, PlayLayer) {
     bool init(GJGameLevel* gameLevel, bool dontCreateObjects) {
         dropGhosts();
         clearOrbCache();
-        state.tickProgress = 0.f;
+        state.tickClock.reset();
+        state.splitPending = false;
         if (!PlayLayer::init(gameLevel, dontCreateObjects)) {
             return false;
         }
@@ -19819,11 +20115,17 @@ class $modify(BufPlayerObject, PlayerObject) {
         }
         auto* gameLayer = GameManager::get()->m_playLayer;
         bool startsTick = false;
+        float tickSample = 0.f;
+        float abandonedSample = 0.f;
         if (gameLayer && this == gameLayer->m_player1 && !gameLayer->m_isPaused) {
-            startsTick = state.tickProgress <= 0.f;
-            state.tickProgress += deltaTime;
-            if (!(state.tickLengthSeconds > 0.f) || state.tickProgress >= state.tickLengthSeconds * 0.95f) {
-                state.tickProgress = 0.f;
+            state.tickClock.advance(static_cast<double>(deltaTime), static_cast<double>(state.tickLengthSeconds));
+            startsTick = state.tickClock.startsTick;
+            abandonedSample = static_cast<float>(state.tickClock.abandoned);
+            if (state.tickClock.endsTick) {
+                tickSample = static_cast<float>(state.tickClock.total);
+            }
+            else if (deltaTime > 0.f && state.tickLengthSeconds > 0.f && deltaTime < state.tickLengthSeconds * 0.6f) {
+                state.cbfSeen = true;
             }
         }
         if (startsTick) {
@@ -19848,10 +20150,19 @@ class $modify(BufPlayerObject, PlayerObject) {
         }
 
         bool isFirstPlayer = gameLayer && this == gameLayer->m_player1;
+        bool const isSecondPlayer = gameLayer && !isFirstPlayer && this == gameLayer->m_player2 && gameLayer->m_gameState.m_isDualMode && !gameLayer->m_isPaused;
+        float const velocityStep = std::abs(static_cast<float>(m_yVelocity)) * deltaTime;
+        float secondStartX = 0.f;
+        float secondStartY = 0.f;
+        if (isSecondPlayer) {
+            secondStartX = getPosition().x;
+            secondStartY = getPosition().y;
+        }
         if (isFirstPlayer) {
             sampleFrameGuard();
 
             state.tickStartPositionX = getPosition().x;
+            state.tickStartPositionY = getPosition().y;
             state.tickStartSpeed = m_playerSpeed;
             if (std::abs(m_playerSpeed - state.lastRealSpeed) > 0.001f) {
                 state.lastRealSpeed = m_playerSpeed;
@@ -19859,43 +20170,68 @@ class $modify(BufPlayerObject, PlayerObject) {
             }
             state.isInRealUpdate = true;
         }
-        PlayerObject::update(deltaTime);
+        if (isFirstPlayer && state.splitPending && gameLayer) {
+            if (state.splitSeconds < deltaTime) {
+                float const head = std::max(0.f, state.splitSeconds);
+                if (head > 0.f) {
+                    PlayerObject::update(head);
+                }
+                state.splitPending = false;
+                sendButton(gameLayer, state.splitDown);
+                PlayerObject::update(deltaTime - head);
+            }
+            else {
+                state.splitSeconds -= deltaTime;
+                PlayerObject::update(deltaTime);
+            }
+        }
+        else {
+            PlayerObject::update(deltaTime);
+        }
         if (isFirstPlayer) {
             state.isInRealUpdate = false;
             float deltaX = getPosition().x - state.tickStartPositionX;
             float const average = state.tickLengthSeconds;
             bool const fullStep = !(average > 0.f) || deltaTime >= average * 0.85f;
-            if (fullStep && std::abs(deltaX) > 0.01f) {
+            float const deltaY = m_isSpider ? 0.f : getPosition().y - state.tickStartPositionY;
+            bool const portalHop = teleportPortalHit(this, g_lastPortalP1);
+            bool const jumped = portalHop || g_motionP1.jumped(deltaX, deltaY, velocityStep, state.tickDeltaX);
+            if (jumped) {
+                g_motionP1.reset();
+                noteTeleport(0);
+            }
+            else if (fullStep) {
+                g_motionP1.learn(deltaX, deltaY);
+            }
+            if (fullStep && !jumped && std::abs(deltaX) > 0.01f) {
                 state.tickDeltaX = deltaX;
                 state.tickDeltaSpeed = state.tickStartSpeed;
                 state.tickDeltaDt = deltaTime;
             }
-            if (deltaTime > 0.f) {
-                static float candidate = 0.f;
-                static int streak = 0;
-                if (!(average > 0.f)) {
-                    state.tickLengthSeconds = deltaTime;
-                    streak = 0;
+            for (float const sample : { abandonedSample, tickSample }) {
+                if (!(sample > 0.f)) {
+                    continue;
                 }
-                else if (std::abs(deltaTime - average) < average * 0.03f) {
-                    state.tickLengthSeconds = average * 0.9f + deltaTime * 0.1f;
-                    streak = 0;
+                float const current = state.tickLengthSeconds;
+                auto const tickUpdate = afterdav::timing::trackTick(g_tickEstimator, current, sample);
+                if (tickUpdate.changed && current > 0.f && state.tickDeltaDt > 0.0001f) {
+                    state.tickDeltaX *= std::clamp(tickUpdate.length / state.tickDeltaDt, 0.125f, 8.f);
+                    state.tickDeltaDt = tickUpdate.length;
                 }
-                else if (candidate > 0.f && std::abs(deltaTime - candidate) < candidate * 0.05f) {
-                    if (++streak >= 2) {
-                        state.tickLengthSeconds = deltaTime;
-                        if (state.tickDeltaDt > 0.0001f) {
-                            state.tickDeltaX *= std::clamp(deltaTime / state.tickDeltaDt, 0.125f, 8.f);
-                            state.tickDeltaDt = deltaTime;
-                        }
-                        streak = 0;
-                    }
-                }
-                else {
-                    candidate = deltaTime;
-                    streak = 1;
-                }
+                state.tickLengthSeconds = tickUpdate.length;
                 dvspam::ticksPerSecond = dvspam::TICKS_PER_SECOND * static_cast<double>(stepScale());
+            }
+        }
+        if (isSecondPlayer && deltaTime > 0.f) {
+            float const moveX = getPosition().x - secondStartX;
+            float const moveY = m_isSpider ? 0.f : getPosition().y - secondStartY;
+            bool const portalHop = teleportPortalHit(this, g_lastPortalP2);
+            if (portalHop || g_motionP2.jumped(moveX, moveY, velocityStep, state.tickDeltaX)) {
+                g_motionP2.reset();
+                noteTeleport(1);
+            }
+            else if (afterdav::timing::wholeStep(deltaTime, state.tickLengthSeconds) && deltaTime >= state.tickLengthSeconds * 0.85f) {
+                g_motionP2.learn(moveX, moveY);
             }
         }
         if (gameLayer && !isGhost(this)) {
