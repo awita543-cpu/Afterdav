@@ -276,6 +276,20 @@ namespace {
     unsigned g_orbSearchFrame = 0;
     double g_orbSearchFrameMs = 0.0;
     constexpr double BUDGET_REFERENCE_FRAME_MS = 1000.0 / 60.0;
+    constexpr double WORK_FLOOR_CAP_MS = 36.0;
+    constexpr double WORK_FLOOR_FACTOR = 6.0;
+    double g_simTickMs = 0.0;
+    double g_workFloorMs = 0.0;
+
+    void setWorkFloor(int horizonTicks) {
+        g_workFloorMs = afterdav::timing::workFloorMs(g_simTickMs, horizonTicks, WORK_FLOOR_FACTOR, WORK_FLOOR_CAP_MS);
+    }
+
+    struct WorkFloorReset {
+        ~WorkFloorReset() {
+            g_workFloorMs = 0.0;
+        }
+    };
 
     double g_assistCostMs = 0.0;
     double g_frameEmaMs = 0.0;
@@ -3308,7 +3322,7 @@ finally {
             }
             ceiling = std::min(ceiling, cap);
         }
-        return ceiling;
+        return std::max(ceiling, g_workFloorMs);
     }
 
     void clickBudget() {
@@ -16905,7 +16919,9 @@ finally {
             }
         }
 
+        auto const indexStart = std::chrono::steady_clock::now();
         indexHazards(gameLayer);
+        searchStartTime += std::chrono::steady_clock::now() - indexStart;
         float deltaTime = state.tickLengthSeconds;
         if (!(deltaTime > 0.001f && deltaTime < 2.0f)) {
             deltaTime = TICK_DURATION;
@@ -16927,6 +16943,7 @@ finally {
         int currentTick = 0;
         bool hasDied = false;
         bool isSafe = false;
+        auto const loopStart = std::chrono::steady_clock::now();
 
         for (; currentTick < totalTicks; ++currentTick) {
             state.simulationTick = currentTick;
@@ -17033,6 +17050,10 @@ finally {
                 isSafe = currentTick >= delayTicks;
                 break;
             }
+            if (state.probeFull && state.isProbing && !state.probeOrbCandidates.empty()
+                && currentTick >= state.probeOrbCandidates.front().touchSampleTick + 2) {
+                break;
+            }
 
             if (currentTick < delayTicks) {
                 continue;
@@ -17079,6 +17100,8 @@ finally {
             }
         }
 
+        g_simTickMs = afterdav::timing::foldTickCost(g_simTickMs,
+            std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - loopStart).count(), currentTick);
         if ((hasDied || state.hasGhostHitPortal) && currentTick < delayTicks) {
             *simulationEnd = SimEnd::StopSearch;
         }
@@ -17103,7 +17126,7 @@ finally {
 
     double clickMs();
 
-    bool orbAheadGeometric(PlayLayer* gameLayer, PlayerObject* player1, PlayerObject* player2, int windowTicks);
+    bool orbAheadGeometric(PlayLayer* gameLayer, PlayerObject* player1, PlayerObject* player2, int windowTicks, bool anyMode = false);
 
     void pathWarm(PlayLayer* playLayer, PlayerObject* player) {
         if (state.isSimulating || !playLayer || !player || player->m_isDead) {
@@ -17292,7 +17315,7 @@ finally {
         g_orbCache.clear();
     }
 
-    bool orbAheadGeometric(PlayLayer* gameLayer, PlayerObject* player1, PlayerObject* player2, int windowTicks) {
+    bool orbAheadGeometric(PlayLayer* gameLayer, PlayerObject* player1, PlayerObject* player2, int windowTicks, bool anyMode) {
         if (!gameLayer || !gameLayer->m_objects || !player1) {
             return false;
         }
@@ -17301,11 +17324,11 @@ finally {
         float directions[2] = { 1.f, 1.f };
         for (int index = 0; index < 2; ++index) {
             auto* playerObject = players[index];
-            if (!playerObject || !(playerObject->m_isBird || playerObject->m_isSwing)) {
+            if (!playerObject || !(anyMode || playerObject->m_isBird || playerObject->m_isSwing)) {
                 continue;
             }
             float const speed = std::max(0.3f, std::fabs(playerObject->m_playerSpeed));
-            lookAhead[index] = static_cast<float>(std::clamp(windowTicks, 1, 40)) * 1.4425f * speed + 20.f;
+            lookAhead[index] = static_cast<float>(std::clamp(windowTicks, 1, anyMode ? ORB_BUFFER_MAX : 40)) * 1.4425f * speed + 20.f;
             directions[index] = playerObject->m_isGoingLeft ? -1.f : 1.f;
         }
         unsigned const objectCount = gameLayer->m_objects->count();
@@ -17348,6 +17371,13 @@ finally {
     bool armOrb(PlayLayer* gameLayer, PlayerObject* player1, PlayerObject* player2, bool isDual, int windowTicks) {
         int const windowSimTicks = st(std::clamp(windowTicks, 1, ORB_BUFFER_MAX));
         SimEnd simulationEnd;
+        WorkFloorReset workFloorReset;
+        int const previousAdvantage = g_advantageTicks;
+        double const previousBudget = state.budgetMilliseconds;
+        g_advantageTicks = std::clamp(windowTicks, 0, CUSTOM_TICKS_MAX);
+        setWorkFloor(windowSimTicks + 2);
+        clickBudget();
+        state.budgetMilliseconds = std::max(state.budgetMilliseconds, g_workFloorMs);
         g_orbWaitDelay = -1;
         state.orbClickEnabled = false;
         state.wasOrbTiming = false;
@@ -17363,7 +17393,10 @@ finally {
         state.skipPressHandling = false;
         state.isProbing = false;
         state.orbClickEnabled = state.assumeOrbHits;
+        bool const probeTimedOut = g_simulationTimedOut;
         g_simulationTimedOut = false;
+        g_advantageTicks = previousAdvantage;
+        state.budgetMilliseconds = previousBudget;
 
         ProbeOrb const* nearest = nullptr;
         for (auto const& probe : state.probeOrbCandidates) {
@@ -17373,7 +17406,7 @@ finally {
             }
         }
         if (!nearest) {
-            if (!orbAheadGeometric(gameLayer, player1, player2, windowTicks)) {
+            if (!orbAheadGeometric(gameLayer, player1, player2, windowTicks, probeTimedOut)) {
                 return false;
             }
             state.orbArmed = true;
@@ -17424,6 +17457,7 @@ finally {
     void deliverArmedOrb(PlayLayer* gameLayer, bool isDual) {
         auto* player1 = gameLayer->m_player1;
         auto* player2 = isDual ? gameLayer->m_player2 : nullptr;
+        WorkFloorReset workFloorReset;
         if (!player1 || player1->m_isDead || !state.orbBufferEnabled || state.armedOrbTicks-- <= 0) {
             resetPending();
             return;
@@ -17444,7 +17478,8 @@ finally {
             g_orbSearchFrame = searchFrame;
             g_orbSearchFrameMs = 0.0;
         }
-        double const orbFrameLimitMs = std::max(BUDGET_REFERENCE_FRAME_MS * 0.5, std::min(frameDirector ? static_cast<double>(frameDirector->getDeltaTime()) * 250.0 : 0.0, 60.0));
+        double const orbFrameLimitMs = std::max({ BUDGET_REFERENCE_FRAME_MS * 0.5, std::min(frameDirector ? static_cast<double>(frameDirector->getDeltaTime()) * 250.0 : 0.0, 60.0),
+            afterdav::timing::workFloorMs(g_simTickMs, st(270), WORK_FLOOR_FACTOR, WORK_FLOOR_CAP_MS) * 2.0 });
         if (touching && g_orbScanFrom > 0 && g_orbSearchFrameMs > orbFrameLimitMs) {
             --g_orbScanFrom;
             pressNow = false;
@@ -17456,6 +17491,7 @@ finally {
             int const scanTicks = st(6 + static_cast<int>(std::lround(114.0 * strength)));
             SimEnd simulationEnd;
             g_advantageTicks = std::clamp(state.orbBufferTicks, 0, CUSTOM_TICKS_MAX);
+            setWorkFloor(horizonTicks);
             clickBudget();
             bool touchingDash = false;
             for (auto* touchPlayer : { player1, player2 }) {
@@ -17467,7 +17503,7 @@ finally {
                     }
                 }
             }
-            state.budgetMilliseconds = std::min(state.budgetMilliseconds * (touchingDash ? 1.0 : 1.0 + 1.5 * strength), budgetCeiling());
+            state.budgetMilliseconds = std::max(std::min(state.budgetMilliseconds * (touchingDash ? 1.0 : 1.0 + 1.5 * strength), budgetCeiling()), g_workFloorMs);
             state.firstStepScale = 1.f;
             state.orbClickEnabled = false;
             g_simulationTimedOut = false;
@@ -17592,8 +17628,8 @@ finally {
                 if (surviveDelay >= 0) {
                     pressNow = surviveDelay == 0;
                 }
-                else if (searchTimedOut && bestResult < 0 && state.armedOrbTicks > st(4)) {
-                    pressNow = false;
+                else if (searchTimedOut && bestResult < 0) {
+                    pressNow = true;
                 }
                 else {
                     pressNow = bestDelay == 0;
@@ -18352,6 +18388,7 @@ finally {
             state.hasAppliedInput = isDown;
             return false;
         }
+        WorkFloorReset workFloorReset;
         clickStartTime = std::chrono::steady_clock::now();
         searchStartTime = clickStartTime;
         g_simulationTimedOut = false;
@@ -18642,6 +18679,8 @@ finally {
         else {
             state.budgetMilliseconds *= advantageScale;
         }
+        setWorkFloor(horizonTicks);
+        state.budgetMilliseconds = std::max(state.budgetMilliseconds, g_workFloorMs);
         state.budgetMilliseconds = std::min(state.budgetMilliseconds, budgetCeiling());
         if (maxDelayTicks <= 0 && !orbBufferActive) {
             state.hasAppliedInput = isDown;

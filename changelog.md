@@ -1,3 +1,15 @@
+# 6.1.4
+
+- Fix: The orb buffer scan before the orb ran with the budget of a plain click. The scan that looks for the orb ahead is called before the search window is known, so it used the smallest budget (7 ms at most) to simulate up to 380 ticks. In levels with many objects every simulated tick costs more, the scan ran out of time before reaching the orb, the orb was never found and the early click was not assisted. The scan now sets its own window and budget first, and it stops as soon as the first orb is touched instead of simulating the whole window.
+- Fix: A search that ran out of time while the player was touching an orb postponed the click tick after tick. The contact with an orb lasts only a few ticks, so the press arrived after leaving it and the player died. If the search cannot decide in time the click is now pressed at once, as the player did it, and is never postponed.
+- Fix: The scan for an orb that found nothing because it ran out of time no longer concludes that there is no orb. In that case the physics position of the orbs ahead is checked for every mode, not only for ufo and swing, and the click is held for the orb when one is within reach.
+- Fix: The time of a search is sized by work and no longer by milliseconds. Every simulated tick is timed and the average cost is kept. Each click search reserves the time of about six full runs of its horizon at that cost, up to 36 ms, and never goes below it. Before, a fixed time was split between more expensive ticks in heavy levels, so fewer delays were tried, the search gave up (click left alone) and the assist failed exactly in the levels that need it most. Light levels keep the same time as before.
+- Fix: Slow frames no longer cut the search. The reserve of work holds in the frames where a heavy level drops below the target frame rate, and the orb scan no longer postpones its work in a frame while it is inside that reserve.
+- Fix: Building the hazard index inside a search no longer counts against the time of that search. The index is rebuilt when hazards move or the level changes, and in very big levels that rebuild alone could use the whole budget of the click.
+- Change: The reserve of work applies to the cube, robot, spider, ufo, swing, ship and wave searches and to the orb buffer. The 380 tick limit of the assist, the precision of the picked tick and the sub tick refinement are not changed, and nothing is repeated or clicked automatically.
+- New: Timing helpers for the average cost of a simulated tick and the reserve of work, with unit tests.
+- Build: Version is 6.1.4.
+
 # 6.1.3
 
 - Fix: The prediction of a dual no longer lets one player hide a hazard from the other. A hazard that already touched the real icon on the first tick was marked as harmless for both ghost players, so a saw or spike that only grazed player 2 was ignored for player 1 too. Harmless hazards are now tracked per player and each ghost only uses its own real icon.

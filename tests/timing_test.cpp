@@ -126,6 +126,16 @@ int main() {
         CHECK(right <= 4.62 && 4.62 - right < 1.0 / 128.0 + 1e-9);
         CHECK(windowCenter(edge, right) > 4.0 && windowCenter(edge, right) < 4.1);
     }
+    {
+        CHECK(foldTickCost(0.0, 0.8, 100) > 0.0079 && foldTickCost(0.0, 0.8, 100) < 0.0081);
+        CHECK(foldTickCost(0.01, 5.0, 4) == 0.01);
+        double const folded = foldTickCost(0.01, 2.0, 100);
+        CHECK(folded > 0.01 && folded < 0.02);
+        CHECK(workFloorMs(0.0, 300, 6.0, 36.0) == 0.0);
+        CHECK(workFloorMs(0.01, 100, 6.0, 36.0) > 5.99 && workFloorMs(0.01, 100, 6.0, 36.0) < 6.01);
+        CHECK(workFloorMs(1.0, 300, 6.0, 36.0) == 36.0);
+        CHECK(workFloorMs(0.01, 0, 6.0, 36.0) == 0.0);
+    }
     std::printf(failures ? "tests FAILED: %d\n" : "all timing tests passed\n", failures);
     return failures ? 1 : 0;
 }

@@ -252,4 +252,19 @@ inline double windowCenter(double left, double right) {
     return 0.5 * (left + right);
 }
 
+inline double foldTickCost(double average, double elapsedMs, int ticks) {
+    if (ticks < 8 || !(elapsedMs >= 0.0)) {
+        return average;
+    }
+    double const sample = elapsedMs / static_cast<double>(ticks);
+    return average > 0.0 ? average + (sample - average) * 0.2 : sample;
+}
+
+inline double workFloorMs(double tickMs, int ticks, double factor, double cap) {
+    if (!(tickMs > 0.0) || ticks <= 0) {
+        return 0.0;
+    }
+    return std::clamp(tickMs * static_cast<double>(ticks) * factor, 0.0, cap);
+}
+
 }

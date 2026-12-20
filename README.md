@@ -1,6 +1,6 @@
-# DAV MOD 6.1.3
+# DAV MOD 6.1.4
 
-6.1.3: sub tick click timing with Click Between Frames, exact tick counting when a tick is split, a prediction that judges each player of a dual on its own, hazards that move are followed by the prediction, open wave is assisted, and lighter Bismuth (duplicates and menu checks).
+6.1.4: the assist no longer fails in heavy and decorated levels. Search time is sized by the real cost of each simulated tick, the orb scan finishes before the orb arrives, and a search that runs out of time never drops or delays the click.
 
 6.0.7: Shadow Mode is now a real layout and not a filter: no extra lag, black blocks and hazards over a white background and a visible wave trail.
 
