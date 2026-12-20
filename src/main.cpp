@@ -13345,7 +13345,7 @@ finally {
         FLAlertLayer::create(
             tr2("help", "ayuda").c_str(),
             tr2(
-                "AfterDav v6.0.3\n\n"
+                "AfterDav v6.0.4\n\n"
                 "F6 - cycle stages\n"
                 "F9 - open panel\n"
                 "F7 - toggle spam\n\n"
@@ -13361,7 +13361,7 @@ finally {
                 "14 Boost modules: No Glow, Ground, Middleground, Death FX,\n"
                 "Shake, Menu Particles, Background, No Particles, No Trails,\n"
                 "Shine, Orb Rings, Spider Dash, Wave Trail, Progress Bar",
-                "AfterDav v6.0.3\n\n"
+                "AfterDav v6.0.4\n\n"
                 "F6 - cambiar etapa\n"
                 "F9 - abrir panel\n"
                 "F7 - alternar spam\n\n"

@@ -1,3 +1,10 @@
+# 6.0.4
+
+- Fix: Shadow Mode keeps every decoration hidden. The layout is re-applied each frame only around the camera, so the game can no longer show big black decorations again and cover the whole screen.
+- Fix: Shadow Mode forces every solid block and hazard to be visible, including saws and spikes that the level hides or that were missing at the start.
+- Fix: Shadow Mode lag. Which nodes are drawn with the black shader is now remembered instead of walking the node tree on every draw, the level is no longer swept object by object when the mode is turned on, and the white background no longer reads extra GL state each frame.
+- Build: Version is 6.0.4.
+
 # 6.0.3
 
 - Fix: Shadow Mode no longer shows a black screen. Decoration objects are no longer drawn, because big black decorations covered the whole screen.

@@ -7,7 +7,10 @@
 #include <Geode/modify/CCSpriteBatchNode.hpp>
 #include <Geode/modify/PlayLayer.hpp>
 
+#include <algorithm>
 #include <cstdint>
+#include <unordered_map>
+#include <vector>
 
 using namespace geode::prelude;
 
@@ -18,6 +21,8 @@ namespace {
 constexpr char const* KEY = "shadow-mode";
 constexpr uint32_t RELOAD_FRAMES = 12;
 constexpr uint32_t PROGRAM_CHECK_FRAMES = 90;
+constexpr uint32_t KIND_CACHE_FRAMES = 240;
+constexpr float FORCE_MARGIN = 900.f;
 
 constexpr char const* VERTEX_SOURCE =
     "attribute vec4 a_position;\n"
@@ -52,7 +57,19 @@ struct State {
     unsigned groundCount = 0;
 };
 
+struct Entry {
+    float x;
+    GameObject* object;
+};
+
+struct KindCache {
+    PlayLayer* layer = nullptr;
+    uint32_t cleared = 0;
+    std::unordered_map<CCNode*, uint8_t> kinds;
+};
+
 State g;
+KindCache cache;
 
 uint32_t frameNow() {
     auto* director = CCDirector::sharedDirector();
@@ -118,17 +135,14 @@ bool under(CCNode* node, CCNode* root) {
     return false;
 }
 
-bool ownsObjectBatch(CCNode* node) {
-    auto* layer = PlayLayer::get();
-    return layer && node && (node->getParent() == layer->m_objectLayer || under(node, layer->m_objectLayer));
-}
-
-bool ownsGround(CCNode* node) {
-    auto* layer = PlayLayer::get();
-    if (!layer || !node) {
-        return false;
+uint8_t classify(CCNode* node, PlayLayer* layer) {
+    if (under(node, layer->m_groundLayer) || under(node, layer->m_groundLayer2)) {
+        return 2;
     }
-    return under(node, layer->m_groundLayer) || under(node, layer->m_groundLayer2);
+    if (node->getParent() == layer->m_objectLayer || under(node, layer->m_objectLayer)) {
+        return 1;
+    }
+    return 0;
 }
 
 }
@@ -152,12 +166,24 @@ CCGLProgram* program() {
     return ensureProgram();
 }
 
-bool ownsObjectBatchNode(CCNode* node) {
-    return ownsObjectBatch(node);
-}
-
-bool ownsGroundNode(CCNode* node) {
-    return ownsGround(node);
+unsigned kindOf(CCNode* node) {
+    auto* layer = PlayLayer::get();
+    if (!layer || !node) {
+        return 0;
+    }
+    uint32_t const now = frameNow();
+    if (cache.layer != layer || now - cache.cleared >= KIND_CACHE_FRAMES) {
+        cache.kinds.clear();
+        cache.layer = layer;
+        cache.cleared = now;
+    }
+    auto found = cache.kinds.find(node);
+    if (found != cache.kinds.end()) {
+        return found->second;
+    }
+    uint8_t const kind = classify(node, layer);
+    cache.kinds.emplace(node, kind);
+    return kind;
 }
 
 void countDraw(bool ground) {
@@ -188,18 +214,15 @@ void paint() {
     }
     GLboolean const scissorWas = glIsEnabled(GL_SCISSOR_TEST);
     GLint previousBox[4] = { 0, 0, 0, 0 };
-    glGetIntegerv(GL_SCISSOR_BOX, previousBox);
-    GLfloat previousColor[4] = { 0.f, 0.f, 0.f, 1.f };
-    glGetFloatv(GL_COLOR_CLEAR_VALUE, previousColor);
-    GLboolean previousMask[4] = { GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE };
-    glGetBooleanv(GL_COLOR_WRITEMASK, previousMask);
+    if (scissorWas) {
+        glGetIntegerv(GL_SCISSOR_BOX, previousBox);
+    }
     glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
     glEnable(GL_SCISSOR_TEST);
     glScissor(viewport[0], viewport[1], viewport[2], viewport[3]);
     glClearColor(1.f, 1.f, 1.f, 1.f);
     glClear(GL_COLOR_BUFFER_BIT);
-    glClearColor(previousColor[0], previousColor[1], previousColor[2], previousColor[3]);
-    glColorMask(previousMask[0], previousMask[1], previousMask[2], previousMask[3]);
+    glClearColor(0.f, 0.f, 0.f, 1.f);
     if (scissorWas) {
         glScissor(previousBox[0], previousBox[1], previousBox[2], previousBox[3]);
     }
@@ -220,21 +243,23 @@ void invalidate() {
 
 class $modify(ShadowBatchNode, CCSpriteBatchNode) {
     void draw() {
-        bool const ground = afterdav::shadow::on() && afterdav::shadow::ownsGroundNode(this);
-        if (afterdav::shadow::on() && (ground || afterdav::shadow::ownsObjectBatchNode(this))) {
-            if (auto* program = afterdav::shadow::program()) {
-                afterdav::shadow::countDraw(ground);
-                auto* previous = this->getShaderProgram();
-                if (previous) {
-                    previous->retain();
+        if (afterdav::shadow::on()) {
+            unsigned const kind = afterdav::shadow::kindOf(this);
+            if (kind != 0) {
+                if (auto* program = afterdav::shadow::program()) {
+                    afterdav::shadow::countDraw(kind == 2);
+                    auto* previous = this->getShaderProgram();
+                    if (previous) {
+                        previous->retain();
+                    }
+                    this->setShaderProgram(program);
+                    CCSpriteBatchNode::draw();
+                    this->setShaderProgram(previous);
+                    if (previous) {
+                        previous->release();
+                    }
+                    return;
                 }
-                this->setShaderProgram(program);
-                CCSpriteBatchNode::draw();
-                this->setShaderProgram(previous);
-                if (previous) {
-                    previous->release();
-                }
-                return;
             }
         }
         CCSpriteBatchNode::draw();
@@ -243,7 +268,7 @@ class $modify(ShadowBatchNode, CCSpriteBatchNode) {
 
 class $modify(ShadowSprite, CCSprite) {
     void draw() {
-        if (afterdav::shadow::on() && afterdav::shadow::ownsGroundNode(this)) {
+        if (afterdav::shadow::on() && afterdav::shadow::kindOf(this) == 2) {
             if (auto* program = afterdav::shadow::program()) {
                 afterdav::shadow::countDraw(true);
                 auto* previous = this->getShaderProgram();
@@ -266,13 +291,36 @@ class $modify(ShadowSprite, CCSprite) {
 class $modify(ShadowGameObject, GameObject) {
     void activateObject() {
         GameObject::activateObject();
-        if (this->m_objectType == GameObjectType::Decoration && afterdav::shadow::on()) {
-            this->setVisible(false);
+        if (!afterdav::shadow::on()) {
+            return;
+        }
+        switch (this->m_objectType) {
+            case GameObjectType::Decoration:
+                this->setVisible(false);
+                break;
+            case GameObjectType::Solid:
+            case GameObjectType::Hazard:
+                this->setVisible(true);
+                break;
+            default:
+                break;
         }
     }
 };
 
 class $modify(ShadowPlayLayer, PlayLayer) {
+    struct Fields {
+        bool hidden = false;
+        bool backgroundWas = true;
+        bool middleWas = true;
+        uint32_t shownFrames = 0;
+        unsigned baseObjects = 0;
+        unsigned baseGround = 0;
+        bool reported = false;
+        std::vector<afterdav::shadow::Entry> entries;
+        unsigned built = 0xFFFFFFFFu;
+    };
+
     void sweepDecorations(bool hide) {
         if (!m_objects) {
             return;
@@ -284,15 +332,65 @@ class $modify(ShadowPlayLayer, PlayLayer) {
         }
     }
 
-    struct Fields {
-        bool hidden = false;
-        bool backgroundWas = true;
-        bool middleWas = true;
-        uint32_t shownFrames = 0;
-        unsigned baseObjects = 0;
-        unsigned baseGround = 0;
-        bool reported = false;
-    };
+    void rebuildEntries() {
+        auto* fields = m_fields.self();
+        fields->entries.clear();
+        fields->built = m_objects ? m_objects->count() : 0u;
+        if (!m_objects) {
+            return;
+        }
+        for (auto* object : CCArrayExt<GameObject*>(m_objects)) {
+            if (!object) {
+                continue;
+            }
+            switch (object->m_objectType) {
+                case GameObjectType::Decoration:
+                case GameObjectType::Solid:
+                case GameObjectType::Hazard:
+                    fields->entries.push_back(afterdav::shadow::Entry{ object->getPositionX(), object });
+                    break;
+                default:
+                    break;
+            }
+        }
+        std::sort(fields->entries.begin(), fields->entries.end(), [](afterdav::shadow::Entry const& a, afterdav::shadow::Entry const& b) {
+            return a.x < b.x;
+        });
+    }
+
+    void enforceLayout() {
+        auto* fields = m_fields.self();
+        unsigned const count = m_objects ? m_objects->count() : 0u;
+        if (count != fields->built) {
+            this->rebuildEntries();
+        }
+        if (fields->entries.empty() || !m_objectLayer) {
+            return;
+        }
+        auto* director = CCDirector::sharedDirector();
+        if (!director) {
+            return;
+        }
+        float const width = director->getWinSize().width;
+        float const a = m_objectLayer->convertToNodeSpace(CCPoint(0.f, 0.f)).x;
+        float const b = m_objectLayer->convertToNodeSpace(CCPoint(width, 0.f)).x;
+        float const from = std::min(a, b) - afterdav::shadow::FORCE_MARGIN;
+        float const to = std::max(a, b) + afterdav::shadow::FORCE_MARGIN;
+        auto it = std::lower_bound(fields->entries.begin(), fields->entries.end(), from, [](afterdav::shadow::Entry const& entry, float value) {
+            return entry.x < value;
+        });
+        for (; it != fields->entries.end() && it->x <= to; ++it) {
+            auto* object = it->object;
+            if (object->m_objectType == GameObjectType::Decoration) {
+                if (object->isVisible()) {
+                    object->setVisible(false);
+                }
+            }
+            else if (!object->isVisible()) {
+                object->setVisible(true);
+            }
+        }
+    }
 
     void postUpdate(float dt) {
         PlayLayer::postUpdate(dt);
@@ -319,7 +417,6 @@ class $modify(ShadowPlayLayer, PlayLayer) {
                 fields->backgroundWas = m_background ? m_background->isVisible() : true;
                 fields->middleWas = m_middleground ? m_middleground->isVisible() : true;
                 fields->hidden = true;
-                this->sweepDecorations(true);
             }
             if (m_background && m_background->isVisible()) {
                 m_background->setVisible(false);
@@ -327,6 +424,7 @@ class $modify(ShadowPlayLayer, PlayLayer) {
             if (m_middleground && m_middleground->isVisible()) {
                 m_middleground->setVisible(false);
             }
+            this->enforceLayout();
         }
         else if (fields->hidden) {
             fields->hidden = false;

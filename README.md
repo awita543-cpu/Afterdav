@@ -1,6 +1,6 @@
-# DAV MOD 6.0.3
+# DAV MOD 6.0.4
 
-6.0.3: Shadow Mode shows only the layout in pure black over white, with no decoration and no black screen.
+6.0.4: Shadow Mode forces every obstacle to be visible, keeps decorations hidden and no longer lags.
 
 6.0.2: new Shadow Mode in simple mode, fps locker up to 99999, four new bismuth options, draw divide can pass 1000 fps on PC, bismuth fixes for phones, better remove duplicates, a clearer fps help and Spanish names fixed.
 
@@ -32,7 +32,7 @@
 - speed: the fps tab no longer builds a long text every refresh to know if it changed.
 - code: all comments were removed from the source.
 
-# DAV MOD 6.0.3
+# DAV MOD 6.0.4
 
 5.4.5: bug reports now go to DavStudio on discord. includes the 5.4.4 changes: input buffer engine from 4.6.2 with the 380 tick limit, and credits with only Dav and Ale.
 
@@ -50,15 +50,15 @@
 
 5.3.6: wave clicks and releases that arrive while another click is waiting are now predicted on their own, so the tick saver works in narrow wave spam.
 
-# DAV MOD 6.0.3
+# DAV MOD 6.0.4
 
 5.3.5: wave spam clicks are no longer sent early, they are checked by the buffer like every other click.
 
-# DAV MOD 6.0.3
+# DAV MOD 6.0.4
 
 5.3.4: the buffer now keeps fixing early clicks while you spam. Fast clicks are no longer passed raw, and spam assist clicks go through the same buffer.
 
-# DAV MOD 6.0.3
+# DAV MOD 6.0.4
 
 5.1.5: Full saw hitbox, no long dead clicks in wave and quick taps are kept by the buffer.
 
@@ -74,7 +74,7 @@
 
 5.0.9: red hitboxes (spikes, saws, round hazards) of every size are now helped in wave, ship, ufo and swing. Max stage no longer dies on early clicks in wave and ship, and big delay windows no longer stall the frame.
 
-# DAV MOD 6.0.3
+# DAV MOD 6.0.4
 
 Frame extrapolation, dynamic resolution, particle budget and auto lite: fps modules for heavy levels on every platform. 4.3.1 adds a movable FPS and temperature HUD when mini mode is shrunk to 70% or less. 4.2.7 fixes crashes when picking a color and when opening Simple Mode, makes disable terminal/logs work, fixes the click sounds menu crash and the missing sound files, and fixes the color picker layout. 4.2.5 fixes language cycling (EN/ES only) in mini mode and versions page. 4.2.3 adds terminal disable option, 10 new FPS Turbo modules (shadows, post-processing, bloom, lens flare, motion blur, ambient occlusion, reflections, water, fog, clouds), 10 Simple Mode options, 14 new themes, improved culling, mini mode FPS/resolution/temp display, help button, removes Russian (font issues). 4.2.0 adds 40 new click sounds, spam CPS up to 200, 10 FPS Turbo modules, wave assist scaled 0–380 ticks, mobile optimizations, redesigned Versions page.
 
