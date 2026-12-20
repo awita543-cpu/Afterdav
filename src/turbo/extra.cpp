@@ -93,18 +93,18 @@ void refreshConfig(bool force) {
         : 4;
     if (afterdav::bismuth::trimActive()) {
         g.thin = true;
-        g.thinPercent = std::min(g.thinPercent, 60);
+        g.thinPercent = std::min(g.thinPercent, 45);
     }
     if (afterdav::bismuth::thinActive()) {
         g.thin = true;
-        g.thinPercent = std::min(g.thinPercent, 50);
+        g.thinPercent = std::min(g.thinPercent, 40);
     }
     if (afterdav::bismuth::freezeActive()) {
         g.freeze = true;
     }
     if (afterdav::bismuth::cullActive()) {
         g.freeze = true;
-        g.freezeMargin = std::clamp(std::min(g.freezeMargin, 150), FREEZE_MIN, FREEZE_MAX);
+        g.freezeMargin = std::clamp(std::min(g.freezeMargin, 120), FREEZE_MIN, FREEZE_MAX);
     }
 }
 

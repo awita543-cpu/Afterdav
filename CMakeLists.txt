@@ -11,7 +11,7 @@ if (APPLE)
 endif()
 set(CMAKE_CXX_VISIBILITY_PRESET hidden)
 
-project(Afterdav VERSION 6.0.4)
+project(Afterdav VERSION 6.0.6)
 
 file(GLOB_RECURSE SOURCES CONFIGURE_DEPENDS src/*.cpp)
 
@@ -24,7 +24,7 @@ set_target_properties(${PROJECT_NAME} PROPERTIES CXX_SCAN_FOR_MODULES OFF)
 if (CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
     target_compile_options(${PROJECT_NAME} PRIVATE /bigobj /Gy /utf-8 /O2 /Oi /Gw /GF /Zc:inline)
 elseif (CMAKE_CXX_COMPILER_ID MATCHES "Clang")
-    target_compile_options(${PROJECT_NAME} PRIVATE -O3 -fno-math-errno -fomit-frame-pointer -fvisibility-inlines-hidden -ffunction-sections -fdata-sections)
+    target_compile_options(${PROJECT_NAME} PRIVATE -O3 -fno-math-errno -fno-stack-protector -fomit-frame-pointer -fvisibility-inlines-hidden -ffunction-sections -fdata-sections)
     if (ANDROID)
         target_compile_options(${PROJECT_NAME} PRIVATE -fno-plt)
     endif()

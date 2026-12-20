@@ -9,7 +9,7 @@ class PlayLayer;
 namespace afterdav::bismuth {
 
 inline constexpr int RATIO_MIN = 2;
-inline constexpr int RATIO_MAX = 12;
+inline constexpr int RATIO_MAX = 24;
 inline constexpr int OPT_COUNT = 11;
 
 enum class Opt {

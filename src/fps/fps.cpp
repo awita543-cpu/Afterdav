@@ -64,6 +64,8 @@ constexpr int AUTO_INTERVAL = 6;
 constexpr int FUTILE_LIMIT = 90;
 constexpr int FUTILE_PAUSE = 600;
 constexpr double FUTILE_RATIO = 0.8;
+constexpr int VIEWPORT_REFRESH = 30;
+constexpr int SCISSOR_REFRESH = 30;
 
 char const* const QUAD_VERTEX =
     "attribute vec4 a_position;\n"
@@ -185,6 +187,13 @@ struct State {
     int pauseExtrap = 0;
     unsigned sceneKids = 0;
     float share = 0.f;
+    bool boost = false;
+    GLint vp[4] = { 0, 0, 0, 0 };
+    int vpAge = 0;
+    bool scissorKnown = false;
+    GLboolean scissorOn = GL_FALSE;
+    GLint scissorBox[4] = { 0, 0, 0, 0 };
+    int scissorAge = 0;
 
     bool dynWanted = false;
     int dynFloor = 50;
@@ -211,6 +220,42 @@ struct State {
 };
 
 State g;
+
+struct UniformState {
+    GLuint program = 0;
+    bool fresh = true;
+    float alpha = -1.f;
+    float scaleU = -1.f;
+    float scaleV = -1.f;
+    float texW = -1.f;
+    float texH = -1.f;
+    float shiftU = 1e9f;
+    float shiftV = 1e9f;
+    float feather = -1.f;
+    float box[4] = { 1e9f, 1e9f, 1e9f, 1e9f };
+};
+
+UniformState g_uniforms;
+
+float maxShift() {
+    return g.boost ? 0.3f : EXTRAP_MAX_SHIFT;
+}
+
+float maxPlayerJump() {
+    return g.boost ? 48.f : EXTRAP_MAX_PLAYER_JUMP;
+}
+
+int settleFrames() {
+    return g.boost ? 6 : SETTLE_FRAMES;
+}
+
+double futileRatio() {
+    return g.boost ? 0.95 : FUTILE_RATIO;
+}
+
+int futileLimit() {
+    return g.boost ? 240 : FUTILE_LIMIT;
+}
 
 void note(std::string const& text) {
     if (text == g.lastNote) {
@@ -267,7 +312,9 @@ void refreshConfig(bool force) {
         ? std::clamp(static_cast<int>(mod->getSettingValue<int64_t>(KEY_DYNAMIC_FLOOR)), DYNAMIC_FLOOR_MIN, DYNAMIC_FLOOR_MAX)
         : 50;
     g.autoRatio = false;
+    g.boost = false;
     if (afterdav::bismuth::cachedDivideActive()) {
+        g.boost = true;
         g.autoRatio = afterdav::bismuth::mobileAutoActive();
         g.extrapWanted = true;
         g.extrapRatio = std::clamp(afterdav::bismuth::effectiveRatio(), afterdav::bismuth::RATIO_MIN, afterdav::bismuth::RATIO_MAX);
@@ -275,7 +322,7 @@ void refreshConfig(bool force) {
     }
     if (afterdav::bismuth::mobileLite()) {
         g.dynWanted = true;
-        g.dynFloor = std::min(g.dynFloor, 45);
+        g.dynFloor = std::min(g.dynFloor, 35);
     }
 }
 
@@ -337,6 +384,7 @@ bool ensureProgram() {
         return false;
     }
     g.program = program;
+    g_uniforms = UniformState{};
     g.uniformTexture = glGetUniformLocation(program, "u_texture");
     g.uniformAlpha = glGetUniformLocation(program, "u_alpha");
     g.uniformScale = glGetUniformLocation(program, "u_scale");
@@ -646,6 +694,7 @@ bool ensureTarget(CCDirector* director, CCEGLView* view, int percent, bool light
 }
 
 void forgetProgram() {
+    g_uniforms = UniformState{};
     g.program = 0;
     g.uniformTexture = -1;
     g.uniformAlpha = -1;
@@ -673,15 +722,46 @@ void drawTarget(float alpha, bool smooth, float shiftU = 0.f, float shiftV = 0.f
     glBindBuffer(GL_ARRAY_BUFFER, 0);
     glUseProgram(g.program);
     ccGLUseProgram(g.program);
-    glUniform1i(g.uniformTexture, 0);
-    glUniform1f(g.uniformAlpha, alpha);
-    glUniform2f(g.uniformScale, g.frameU, g.frameV);
-    glUniform2f(g.uniformShift, shiftU, shiftV);
-    glUniform4f(g.uniformBounds,
-        0.5f / g.texW, 0.5f / g.texH,
-        std::max(0.5f / g.texW, g.frameU - 0.5f / g.texW), std::max(0.5f / g.texH, g.frameV - 0.5f / g.texH));
-    glUniform1f(g.uniformFeather, box ? feather : 0.f);
-    glUniform4f(g.uniformBox, box ? box[0] : 0.f, box ? box[1] : 0.f, box ? box[2] : 0.f, box ? box[3] : 0.f);
+    UniformState& u = g_uniforms;
+    if (u.program != g.program) {
+        u = UniformState{};
+        u.program = g.program;
+    }
+    if (u.fresh) {
+        glUniform1i(g.uniformTexture, 0);
+        u.fresh = false;
+    }
+    if (u.alpha != alpha) {
+        glUniform1f(g.uniformAlpha, alpha);
+        u.alpha = alpha;
+    }
+    if (u.scaleU != g.frameU || u.scaleV != g.frameV || u.texW != g.texW || u.texH != g.texH) {
+        glUniform2f(g.uniformScale, g.frameU, g.frameV);
+        glUniform4f(g.uniformBounds,
+            0.5f / g.texW, 0.5f / g.texH,
+            std::max(0.5f / g.texW, g.frameU - 0.5f / g.texW), std::max(0.5f / g.texH, g.frameV - 0.5f / g.texH));
+        u.scaleU = g.frameU;
+        u.scaleV = g.frameV;
+        u.texW = g.texW;
+        u.texH = g.texH;
+    }
+    if (u.shiftU != shiftU || u.shiftV != shiftV) {
+        glUniform2f(g.uniformShift, shiftU, shiftV);
+        u.shiftU = shiftU;
+        u.shiftV = shiftV;
+    }
+    float const featherValue = box ? feather : 0.f;
+    if (u.feather != featherValue) {
+        glUniform1f(g.uniformFeather, featherValue);
+        u.feather = featherValue;
+    }
+    float const boxValue[4] = { box ? box[0] : 0.f, box ? box[1] : 0.f, box ? box[2] : 0.f, box ? box[3] : 0.f };
+    if (u.box[0] != boxValue[0] || u.box[1] != boxValue[1] || u.box[2] != boxValue[2] || u.box[3] != boxValue[3]) {
+        glUniform4f(g.uniformBox, boxValue[0], boxValue[1], boxValue[2], boxValue[3]);
+        for (int index = 0; index < 4; ++index) {
+            u.box[index] = boxValue[index];
+        }
+    }
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, texture->getName());
     ccGLBindTexture2D(texture->getName());
@@ -935,13 +1015,13 @@ bool playerJumped(CCSize const& win) {
         float scale = 1.f;
         playerTraits(slot, flip, spider, radius, mode, scale);
         if (mode != g.playerMode[slot] || std::abs(scale - g.playerScale[slot]) > 0.001f) {
-            g.settle = SETTLE_FRAMES;
+            g.settle = settleFrames();
             return true;
         }
         if (flip != g.playerFlip[slot] || spider != g.playerSpider[slot]) {
             return true;
         }
-        float const limit = spider ? EXTRAP_MAX_PLAYER_JUMP * 0.5f : EXTRAP_MAX_PLAYER_JUMP;
+        float const limit = spider ? maxPlayerJump() * 0.5f : maxPlayerJump();
         if (std::abs(now.x - g.playerAt[slot].x) > limit || std::abs(now.y - g.playerAt[slot].y) > limit) {
             return true;
         }
@@ -955,9 +1035,14 @@ void drawHudPatches(CCSize const& win, GLint const* viewport) {
     }
     float const scaleX = static_cast<float>(viewport[2]) / win.width;
     float const scaleY = static_cast<float>(viewport[3]) / win.height;
-    GLboolean const scissorWas = glIsEnabled(GL_SCISSOR_TEST);
-    GLint previousBox[4] = { 0, 0, 0, 0 };
-    glGetIntegerv(GL_SCISSOR_BOX, previousBox);
+    if (!g.boost || !g.scissorKnown || ++g.scissorAge >= SCISSOR_REFRESH) {
+        g.scissorAge = 0;
+        g.scissorOn = glIsEnabled(GL_SCISSOR_TEST);
+        glGetIntegerv(GL_SCISSOR_BOX, g.scissorBox);
+        g.scissorKnown = true;
+    }
+    GLboolean const scissorWas = g.scissorOn;
+    GLint previousBox[4] = { g.scissorBox[0], g.scissorBox[1], g.scissorBox[2], g.scissorBox[3] };
     glEnable(GL_SCISSOR_TEST);
     for (int index = 0; index < g.hudCount; ++index) {
         float const* box = g.hudBox[index];
@@ -1219,8 +1304,8 @@ void tickFrame() {
         }
         else if (g.extraSeen && g.share > 0.2f) {
             double const real = turbo::frameReal();
-            if (real > 0.0 && g.extraCost > real * FUTILE_RATIO) {
-                if (++g.futile >= FUTILE_LIMIT) {
+            if (real > 0.0 && g.extraCost > real * futileRatio()) {
+                if (++g.futile >= futileLimit()) {
                     g.futile = 0;
                     g.pauseExtrap = FUTILE_PAUSE;
                     g.extraSeen = false;
@@ -1276,14 +1361,17 @@ bool extrapolate(CCNode* scene) {
     if (win.width < 1.f || win.height < 1.f) {
         return false;
     }
-    GLint viewport[4] = { 0, 0, 0, 0 };
-    glGetIntegerv(GL_VIEWPORT, viewport);
+    if (!g.boost || g.vp[2] <= 0 || g.vp[3] <= 0 || ++g.vpAge >= VIEWPORT_REFRESH) {
+        g.vpAge = 0;
+        glGetIntegerv(GL_VIEWPORT, g.vp);
+    }
+    GLint viewport[4] = { g.vp[0], g.vp[1], g.vp[2], g.vp[3] };
     if (viewport[2] <= 0 || viewport[3] <= 0) {
         return false;
     }
     float const rawU = -(current.x - g.camAtFrame.x) / win.width;
     float const rawV = -(current.y - g.camAtFrame.y) / win.height;
-    if (std::abs(rawU) > EXTRAP_MAX_SHIFT || std::abs(rawV) > EXTRAP_MAX_SHIFT) {
+    if (std::abs(rawU) > maxShift() || std::abs(rawV) > maxShift()) {
         return false;
     }
     if (!cameraSteady() || playerJumped(win)) {
@@ -1329,6 +1417,8 @@ void markStale() {
     g.verify = true;
     g.windowKnown = false;
     g.seenFrame = false;
+    g.vp[2] = 0;
+    g.scissorKnown = false;
 }
 
 void enterBackground() {

@@ -1,3 +1,17 @@
+# 6.0.6
+
+- New: Bismuth on phones can reuse up to 23 of every 24 frames instead of drawing them. The draw ratio goes from 12x up to 24x and phones now start at 8x instead of 4x. The first launch of this version re-applies the phone defaults once.
+- Change: Auto ratio on phones aims higher and climbs faster. It now moves toward the wanted ratio in big steps instead of one step at a time, and it divides harder because it only counts 35% of the game logic time as room.
+- Change: The reused frames of Bismuth tolerate more movement. The icon may move up to 48 units and the camera up to 30% of the screen between drawn frames before a full frame is forced, and the settle time after a mode change goes from 20 to 6 frames. Before, phones fell back to full frames far too often.
+- Change: Bismuth no longer pauses the reused frames when they cost almost as much as a full frame. The limit goes from 80% to 95% of a full frame and it needs 240 slow frames in a row instead of 90 before it pauses.
+- Change: The reused frame is drawn with less work for the GPU driver. The shader values that did not change are not sent again, the screen size and the scissor box are read from a cache instead of asking the driver on every frame, and the blur and scaling pass keeps its state between frames.
+- Change: Trim effects on phones now lowers the dynamic resolution down to 35% instead of 45% and keeps 45% of the particles instead of 60%. Thin particles keeps 40% instead of 50% and hard culling freezes particles from 120 units outside the screen instead of 150.
+- Change: Unlock fps on Android sets the swap interval once and refreshes it every 60 frames instead of on every frame in extreme mode, which saves a driver call per frame at very high rates.
+- Change: The help of the fps tab says draw ratio goes from 2x to 24x and explains the phone improvements.
+- Build: The mod is built without stack protector checks, which saves a little work in every function.
+- Build: Help timing, delays, stages, spam assist and path assist are exactly the same as 6.0.5.
+- Build: Version is 6.0.6.
+
 # 6.0.5
 
 - Fix: Shadow Mode shows every obstacle. Some blocks and hazards stayed white because their layer blends by adding color, and black added to white changes nothing. Every layer and sprite of the level is now drawn with a fixed blend, so those obstacles come out black.

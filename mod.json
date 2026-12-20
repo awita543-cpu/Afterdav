@@ -8,7 +8,7 @@
   },
   "id": "after.dav",
   "name": "DavMod",
-  "version": "6.0.5",
+  "version": "6.0.6",
   "developer": "DavStudio",
   "description": "a predictive input assist with spam assist, path assist, a clean control panel in english and spanish, built in help, optional interface sounds, extra fps modules and bismuth (beta) with draw divide.",
   "tags": [
@@ -1463,10 +1463,10 @@
     "bismuth-ratio": {
       "type": "int",
       "name": "draw ratio",
-      "description": "one frame is drawn for every this many frames. 2 doubles the drawing speed at most and 12 multiplies it by twelve. higher also means more visible ghosting",
+      "description": "one frame is drawn for every this many frames. 2 doubles the drawing speed at most and 24 multiplies it by twenty four. higher also means more visible ghosting. phones start at 8",
       "default": 3,
       "min": 2,
-      "max": 12,
+      "max": 24,
       "control": {
         "slider": true,
         "arrows": true,

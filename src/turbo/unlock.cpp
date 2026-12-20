@@ -316,7 +316,7 @@ void beginFrame() {
     EGLDisplay const display = eglGetCurrentDisplay();
     double const current = director->getAnimationInterval();
     if (wanted) {
-        if (display != EGL_NO_DISPLAY && (!g_applied || limit == CAP_AGGRESSIVE || ++g_swapTick >= SWAP_REFRESH)) {
+        if (display != EGL_NO_DISPLAY && (!g_applied || ++g_swapTick >= SWAP_REFRESH)) {
             g_swapTick = 0;
             eglSwapInterval(display, 0);
         }

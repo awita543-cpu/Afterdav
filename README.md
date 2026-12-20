@@ -1,4 +1,6 @@
-# DAV MOD 6.0.5
+# DAV MOD 6.0.6
+
+6.0.6: Bismuth gives many more fps on phones: draw ratio up to 24x, a faster auto ratio, reused frames that rarely fall back to full frames and a lighter draw for the GPU driver.
 
 6.0.5: Shadow Mode now shows the obstacles that stayed white and Bismuth gives many more fps on phones.
 

@@ -39,14 +39,14 @@ constexpr char const* KEYS[OPT_COUNT] = {
 };
 #if defined(GEODE_IS_ANDROID) || defined(GEODE_IS_IOS)
 constexpr bool DEFAULTS[OPT_COUNT] = { true, true, true, true, true, false, true, true, true, true, true };
-constexpr int DEFAULT_RATIO = 4;
+constexpr int DEFAULT_RATIO = 8;
 constexpr bool MOBILE = true;
 #else
 constexpr bool DEFAULTS[OPT_COUNT] = { true, true, true, false, true, false, false, false, false, false, false };
 constexpr int DEFAULT_RATIO = 3;
 constexpr bool MOBILE = false;
 #endif
-constexpr char const* KEY_TUNED = "bismuth-tuned-605";
+constexpr char const* KEY_TUNED = "bismuth-tuned-606";
 constexpr unsigned RELOAD_FRAMES = 20;
 
 using Clock = std::chrono::steady_clock;
@@ -56,7 +56,7 @@ constexpr double ITERATION_LIMIT_SECONDS = 0.25;
 
 constexpr double COST_FLOOR = 0.000001;
 constexpr double COST_BLEND = 0.1;
-constexpr double AUTO_SHARE = 0.5;
+constexpr double AUTO_SHARE = MOBILE ? 0.35 : 0.5;
 constexpr unsigned LOOP_CONFIG_MASK = 63u;
 
 struct Loop {
@@ -80,7 +80,7 @@ int stepFactor(int current, double draw, double logic) {
     }
     int const wanted = std::clamp(static_cast<int>(std::ceil(draw / (logic * AUTO_SHARE))), RATIO_MIN, RATIO_MAX);
     if (wanted > current) {
-        return current + 1;
+        return current + std::max(1, (wanted - current) / 2);
     }
     return wanted < current ? current - 1 : current;
 }
