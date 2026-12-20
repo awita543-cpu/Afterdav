@@ -1,8 +1,6 @@
-# DAV MOD 6.1.6
+# DAV MOD 6.1.3
 
-6.1.6: sub tick click timing with Click Between Frames, exact tick counting when a tick is split, and a prediction that judges each player of a dual on its own.
-
-6.1.5: more reliable click timing at very low and very high fps, better teleport detection with portals and dual support for cube with ship or wave.
+6.1.3: sub tick click timing with Click Between Frames, exact tick counting when a tick is split, a prediction that judges each player of a dual on its own, hazards that move are followed by the prediction, open wave is assisted, and lighter Bismuth (duplicates and menu checks).
 
 6.0.7: Shadow Mode is now a real layout and not a filter: no extra lag, black blocks and hazards over a white background and a visible wave trail.
 

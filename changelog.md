@@ -1,45 +1,26 @@
-# 6.1.6
+# 6.1.3
 
-- New: The exact moment of a click inside a tick is now captured from the time of the split physics steps instead of the player position. The tick clock adds the length of every sub step in double precision, so the position of a click is kept to 1/1024 of a tick and no longer depends on the float precision of the player position at large x. The old position estimate is only used when the click arrives inside a physics update.
-- Fix: A tick split in two by Click Between Frames is now counted as one tick. Before, when the first part was at least 60% of the tick, the remainder counted as a second tick and every queued delay was shortened by one tick. Splits in any number of parts are accumulated until the tick is complete, and pieces that do not belong together are still counted as separate ticks at uneven frame rates.
-- Fix: The tick length estimator is fed with whole ticks and with the pieces that were really whole ticks, not with every sub step, so frequent clicks no longer pull the estimated tick length down.
+- Fix: The prediction of a dual no longer lets one player hide a hazard from the other. A hazard that already touched the real icon on the first tick was marked as harmless for both ghost players, so a saw or spike that only grazed player 2 was ignored for player 1 too. Harmless hazards are now tracked per player and each ghost only uses its own real icon.
+- Fix: The hazard index of the prediction follows hazards that move. It was built once and sorted by the starting x, so saws and spikes moved by move triggers (common in custom levels and layouts) could leave the search window and stop being checked. A slice of the index is now compared with the real positions every frame and the index is rebuilt, at most once every 12 frames, when a hazard drifted more than 150 units. The search window grew by the same margin.
+- Fix: Open wave is assisted. The wave looked ahead only about 65 ticks, so when the free space was larger than that the plain click survived the whole horizon and the assist stepped aside, even if a saw, spike or ceiling was just beyond it. When the plain click survives the horizon the wave now looks up to three times further, inside half of the click time budget, and uses that longer horizon for the search if the click dies there. If that extra look runs out of time the click is left as before.
+- Change: The hazard checks of the prediction, the harmless hazard set and the hazard index share one key per player, so they cannot disagree in a dual.
+- Change: Bismuth remove duplicates builds its table with 64 bit hashes instead of the whole key, verifies the key only when two hashes match, and reserves a bounded amount of memory, so it uses much less memory and time on big levels. The cheap checks of every object run before the slow type check.
+- Change: Bismuth keeps the removed duplicates hidden only around the player (2600 units) instead of walking the whole list every other frame. The list is sorted once when it is built.
+- Change: The menu check of the frame reuse (pause, end level and alert layers) is cached for 4 frames and is refreshed at once when the scene or the level layer gets or loses a child. Before, every reused frame cast every child of the scene to find a menu.
+- New: Timing helpers for press windows, a click duplicate guard and adaptive teleport detection.
+- New: The exact moment of a click inside a tick is captured from the time of the split physics steps instead of the player position. The tick clock adds the length of every sub step in double precision, so the position of a click is kept to 1/1024 of a tick and no longer depends on the float precision of the player position at large x. The old position estimate is only used when the click arrives inside a physics update.
 - New: Sub tick presses. When Click Between Frames is loaded, or sub steps were seen, a press that has a window smaller than two ticks is refined in fractions of a tick. The prediction bisects both edges of the safe window down to 1/128 of a tick, presses in the middle of it and verifies the result before saving it. Wide windows keep the whole tick pick and only pay two extra checks.
 - New: The press is executed where it was predicted. The physics update of the player is split at the predicted fraction, the click is sent and the rest of the update runs. The simulation does exactly the same split on the ghost player, so the prediction and the real press share the same timing.
 - New: The orb buffer looks for a sub tick press when no whole tick survives. It probes the fractions around the closest tick, finds both edges of the window, presses in the middle and keeps the fraction while it waits for the orb.
-- Change: Sub tick refinement is limited by its own time budget, only runs when the plain search found a narrow window, and is skipped in duals. Without Click Between Frames the assist keeps its whole tick precision. The precision of a click cannot be better than the input the game receives.
-- Change: A dual is judged player by player. Each player has its own landing check, its own ground and air counters, its own mode flags for spider, ufo, ball and flying vehicles, and a player that already landed is no longer advanced or checked. Before, one flying player stopped the landing check of the other and both had to touch the ground on the same tick.
-- Change: The click is still shared by both players, as the game sends it, so a dual press is delivered on a whole tick.
-- Build: Unit tests for the tick clock, the fraction rounding and the window edge search.
-- Build: Version is 6.1.6.
-
-# 6.1.5
-
-- Fix: Ticks are no longer lost at very high or uneven frame rates. A physics update now always counts as a tick unless it is clearly a sub step (shorter than 60% of the tick). Before, an update that was between 60% and 95% of the tick length was merged with the next one, so delayed clicks arrived late.
-- Change: The tick length is estimated from the median of the last 7 updates instead of waiting for two matching frames, so it settles faster after an fps change and ignores single hitches.
-- Change: Teleport detection no longer depends only on the fixed 48 unit threshold. It learns the normal movement of each axis, uses the vertical speed of the player, and also reacts when a teleport portal becomes the last activated portal. It runs for player 1 and for player 2 in a dual. The spider dash is not counted as a teleport.
-- Fix: After a teleport the orb wait, the orb scan, the last pressed orb and the path assist anchor are dropped, and a queued input is delivered without its old delay instead of being cut. Before, the old trajectory kept steering clicks after a portal.
-- Fix: The mid tick click position is ignored when the player moved more than a step and a quarter, so a click during a teleport or a hitch no longer shortens the first simulated step to almost nothing. It is also ignored for 2 ticks after a teleport.
-- Change: In a dual with a flying player and a ground player (cube with ship, ufo or swing, and wave with cube), the prediction uses the ground horizon so the ground player is checked until it lands. Wave with cube never looks less ahead than the wave search did before. Single player searches are unchanged.
-- Change: The second click save now also works in ufo, swing and spider when their smart option is on, so the buffer follows the same rule in every tap mode. Ship, wave and robot are unchanged.
-- Change: The orb list is built when the level warms up, so the first orb click of a level no longer pays for scanning every object.
-- Change: Below about 15 fps the click search time is allowed to grow with the frame time, up to 8 ms, instead of being cut to 3 ms.
-- Change: The teleport and tick state are cleared when the assist is re armed.
-- New: Unit tests for the tick estimator, the sub step rule, the mid tick fraction check and the adaptive teleport detector.
-- Build: Version is 6.1.5.
-
-# 6.1.4
-
-- Change: The orb buffer no longer shuts off in a dual where one player is a ship or a wave and the other is not. The player that can use orbs keeps the orb buffer, and with the ship buffer off a ship and cube dual is assisted again for the cube.
-- Change: When the orb scan finds a safe tick that has to wait, it checks the next two ticks and presses on the middle of the safe run instead of its first edge.
-- Change: The orb search time allowed per frame grows with the frame time, so low fps no longer starves the scan and delays the press.
-- Fix: A teleport is detected from the player position jump. The pending orb wait and scan are dropped, and the jump is no longer used as the distance per tick for mid tick clicks.
-- Change: A second press on the same orb within 3 ticks is ignored.
-- Change: The timing helpers keep only what the assist uses. Unit tests cover tick picking, the duplicate guard and teleport detection.
-- Build: Version is 6.1.4.
-
-# 6.1.3
-
-- New: Timing helpers for press windows, a click duplicate guard and teleport detection, with unit tests.
+- Fix: A tick split in two by Click Between Frames is counted as one tick. Splits in any number of parts are accumulated until the tick is complete, and pieces that do not belong together are still counted as separate ticks at uneven frame rates.
+- Fix: Ticks are no longer lost at very high or uneven frame rates. A physics update counts as a tick unless it is clearly a sub step (shorter than 60% of the tick).
+- Fix: The tick length estimator is fed with whole ticks only, so frequent clicks no longer pull the estimated tick length down. It uses the median of the last 7 updates.
+- Change: Teleport detection learns the normal movement of each axis, uses the vertical speed of the player and reacts to teleport portals, for player 1 and for player 2 in a dual. After a teleport the orb wait, the orb scan, the last pressed orb and the path assist anchor are dropped and the mid tick click position is ignored for 2 ticks.
+- Change: A dual is judged player by player, with its own landing check, ground and air counters and mode flags for each player. The click is still shared, so a dual press is delivered on a whole tick. Dual with a flying player and a ground player uses the ground horizon.
+- Change: The orb buffer no longer shuts off in a dual where one player is a ship or a wave and the other is not. When the orb scan finds a safe tick that has to wait it presses on the middle of the safe run, a second press on the same orb within 3 ticks is ignored, the orb list is built when the level warms up and the orb search time grows with the frame time (up to 8 ms below 15 fps).
+- Change: The second click save also works in ufo, swing and spider when their smart option is on.
+- Change: Sub tick refinement has its own time budget, only runs when the plain search found a narrow window and is skipped in duals.
+- Build: Unit tests for the tick clock, the tick estimator, the sub step rule, the fraction rounding, the window edge search, tick picking, the duplicate guard, the mid tick fraction check and the adaptive teleport detector.
 - Build: Version is 6.1.3.
 
 # 6.1.2

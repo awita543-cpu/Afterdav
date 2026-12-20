@@ -158,6 +158,7 @@ struct Dedupe {
 Dedupe dedupe;
 
 constexpr int SPAWN_TRIGGER_IDS[] = { 1268, 1912, 2068, 3607 };
+constexpr float DEDUPE_WINDOW = 2600.f;
 
 struct Targets {
     std::unordered_set<int> groups;
@@ -221,10 +222,13 @@ bool eligible(GameObject* object, Targets const& targets) {
         default:
             return false;
     }
-    if (typeinfo_cast<EffectGameObject*>(object)) {
+    if (object->m_isDisabled || object->m_isGroupDisabled || object->m_isNoTouch) {
         return false;
     }
-    return groupsFree(object, targets) && !object->m_isDisabled && !object->m_isGroupDisabled && !object->m_isNoTouch;
+    if (!groupsFree(object, targets)) {
+        return false;
+    }
+    return typeinfo_cast<EffectGameObject*>(object) == nullptr;
 }
 
 Key keyOf(GameObject* object) {
@@ -260,18 +264,25 @@ void buildDedupe(PlayLayer* layer) {
         return;
     }
     Targets const targets = collectTargets(layer);
-    std::unordered_map<Key, GameObject*, KeyHash> seen;
-    seen.reserve(dedupe.count);
+    std::unordered_map<size_t, GameObject*> seen;
+    seen.reserve(std::min<size_t>(dedupe.count, 65536u));
+    KeyHash const hasher;
     for (auto* object : CCArrayExt<GameObject*>(layer->m_objects)) {
         if (!eligible(object, targets)) {
             continue;
         }
-        auto const [slot, inserted] = seen.try_emplace(keyOf(object), object);
+        Key const key = keyOf(object);
+        auto const [slot, inserted] = seen.try_emplace(hasher(key), object);
         if (!inserted) {
-            dedupe.removed.push_back(slot->second);
-            slot->second = object;
+            if (keyOf(slot->second) == key) {
+                dedupe.removed.push_back(slot->second);
+                slot->second = object;
+            }
         }
     }
+    std::sort(dedupe.removed.begin(), dedupe.removed.end(), [](GameObject* left, GameObject* right) {
+        return left->getPositionX() < right->getPositionX();
+    });
 }
 
 struct Cache {
@@ -666,7 +677,15 @@ void keepDedupe(PlayLayer* layer) {
     if ((++dedupe.beat & 1u) != 0u) {
         return;
     }
-    for (auto* object : dedupe.removed) {
+    float const anchor = layer->m_player1 ? layer->m_player1->getPositionX() : 0.f;
+    auto first = std::lower_bound(dedupe.removed.begin(), dedupe.removed.end(), anchor - DEDUPE_WINDOW,
+        [](GameObject* object, float value) { return object->getPositionX() < value; });
+    float const limit = anchor + DEDUPE_WINDOW;
+    for (; first != dedupe.removed.end(); ++first) {
+        auto* object = *first;
+        if (object->getPositionX() > limit) {
+            break;
+        }
         if (object->isVisible()) {
             object->setVisible(false);
         }

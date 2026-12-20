@@ -621,7 +621,7 @@ namespace {
         bool ignoreTouchingObjects = true;
         bool hasRealRectangle = false;
         CCRect realRectanglePlayer1, realRectanglePlayer2;
-        std::unordered_set<GameObject*> harmlessObjects;
+        std::unordered_set<uintptr_t> harmlessObjects;
         std::unordered_set<uintptr_t> speedPortalsDone;
         bool pathPlanning = false;
         bool pathPortals = false;
@@ -16759,6 +16759,9 @@ finally {
 
     PlayLayer* g_hazardOwner = nullptr;
     unsigned g_hazardCount = 0;
+    unsigned g_hazardBuildFrame = 0;
+    unsigned g_hazardSyncFrame = 0;
+    size_t g_hazardSyncCursor = 0;
     struct GhostHazard {
         float x;
         float reach;
@@ -16766,15 +16769,42 @@ finally {
     };
     std::vector<GhostHazard> g_hazards;
     constexpr float HAZARD_REACH_X = 600.f;
+    constexpr float HAZARD_DRIFT_SLACK = 150.f;
+    constexpr size_t HAZARD_SYNC_SLICE = 256;
+    constexpr unsigned HAZARD_REBUILD_GAP_FRAMES = 12;
+
+    uintptr_t harmlessKey(GameObject* gameObject, PlayerObject* ghost) {
+        return reinterpret_cast<uintptr_t>(gameObject) + (ghost == state.ghostPlayer2 ? 1u : 0u);
+    }
 
     void indexHazards(PlayLayer* gameLayer) {
         if (!gameLayer || !gameLayer->m_objects) {
             return;
         }
         unsigned const count = gameLayer->m_objects->count();
-        if (g_hazardOwner == gameLayer && g_hazardCount == count) {
+        auto* const hazardDirector = CCDirector::get();
+        unsigned const hazardFrame = hazardDirector ? static_cast<unsigned>(hazardDirector->getTotalFrames()) : 0u;
+        bool rebuild = g_hazardOwner != gameLayer || g_hazardCount != count;
+        if (!rebuild && hazardFrame != g_hazardSyncFrame) {
+            g_hazardSyncFrame = hazardFrame;
+            size_t const total = g_hazards.size();
+            size_t const slice = std::min(total, HAZARD_SYNC_SLICE);
+            for (size_t step = 0; step < slice; ++step) {
+                if (g_hazardSyncCursor >= total) {
+                    g_hazardSyncCursor = 0;
+                }
+                auto const& entry = g_hazards[g_hazardSyncCursor++];
+                if (std::fabs(entry.object->getPositionX() - entry.x) > HAZARD_DRIFT_SLACK && hazardFrame - g_hazardBuildFrame >= HAZARD_REBUILD_GAP_FRAMES) {
+                    rebuild = true;
+                    break;
+                }
+            }
+        }
+        if (!rebuild) {
             return;
         }
+        g_hazardBuildFrame = hazardFrame;
+        g_hazardSyncCursor = 0;
         g_hazards.clear();
         for (auto* gameObject : CCArrayExt<GameObject*>(gameLayer->m_objects)) {
             if (gameObject && (gameObject->m_objectType == GameObjectType::Hazard || gameObject->m_objectType == GameObjectType::AnimatedHazard)) {
@@ -16793,9 +16823,10 @@ finally {
         CCRect const full = ghost->getObjectRect();
         CCRect const box = CCRect(full.origin.x + 0.5f, full.origin.y + 0.5f, full.size.width - 1.f, full.size.height - 1.f);
         float const x = box.getMidX();
-        auto it = std::lower_bound(g_hazards.begin(), g_hazards.end(), x - HAZARD_REACH_X,
+        float const windowReach = HAZARD_REACH_X + HAZARD_DRIFT_SLACK;
+        auto it = std::lower_bound(g_hazards.begin(), g_hazards.end(), x - windowReach,
             [](GhostHazard const& entry, float value) { return entry.x < value; });
-        for (; it != g_hazards.end() && it->x <= x + HAZARD_REACH_X; ++it) {
+        for (; it != g_hazards.end() && it->x <= x + windowReach; ++it) {
             auto* gameObject = it->object;
             if (std::fabs(gameObject->getPositionX() - x) > it->reach) {
                 continue;
@@ -16803,7 +16834,7 @@ finally {
             if (gameObject->m_isDisabled || gameObject->m_isGroupDisabled || gameObject->m_isNoTouch) {
                 continue;
             }
-            if (!state.harmlessObjects.empty() && state.harmlessObjects.contains(gameObject)) {
+            if (!state.harmlessObjects.empty() && state.harmlessObjects.contains(harmlessKey(gameObject, ghost))) {
                 continue;
             }
             if (objectTouchesRect(gameObject, box)) {
@@ -18671,6 +18702,20 @@ finally {
             state.hasAppliedInput = isDown;
             return false;
         }
+        if (isCubeStyleWave && baseDelay >= horizonTicks && !g_simulationTimedOut && clickMs() < state.budgetMilliseconds * 0.5) {
+            int const openHorizon = std::min(horizonTicks * 3, std::max(horizonTicks, st(HORIZON_CAP_TICKS)));
+            if (openHorizon > horizonTicks) {
+                SimEnd openEnd;
+                int const openBase = waveScore(playLayer, player1, player2, isDual, 0, isDown, openHorizon, openHorizon, &openEnd);
+                if (g_simulationTimedOut) {
+                    g_simulationTimedOut = false;
+                }
+                else if (openBase < openHorizon) {
+                    horizonTicks = openHorizon;
+                    baseDelay = openBase;
+                }
+            }
+        }
         if (baseDelay >= horizonTicks) {
             state.hasAppliedInput = isDown;
             return false;
@@ -20477,7 +20522,8 @@ class $modify(BufBaseGameLayer, GJBaseGameLayer) {
                     continue;
                 }
                 if (state.hasRealRectangle && (typeBitMask & HAZARD_OBJECT_TYPES)) {
-                    if (!state.harmlessObjects.empty() && state.harmlessObjects.contains(gameObject)) {
+                    uintptr_t const hazardKey = harmlessKey(gameObject, playerObject);
+                    if (!state.harmlessObjects.empty() && state.harmlessObjects.contains(hazardKey)) {
                         if (!hasCore) {
                             ghostCore = lethalCore(playerObject->getObjectRect(), isFlying(playerObject));
                             hasCore = true;
@@ -20487,8 +20533,8 @@ class $modify(BufBaseGameLayer, GJBaseGameLayer) {
                         }
                     }
                     if (state.simulationTick <= 1) {
-                        if (objectTouchesRect(gameObject, state.realRectanglePlayer1) || objectTouchesRect(gameObject, state.realRectanglePlayer2)) {
-                            state.harmlessObjects.insert(gameObject);
+                        if (objectTouchesRect(gameObject, playerObject == state.ghostPlayer2 ? state.realRectanglePlayer2 : state.realRectanglePlayer1)) {
+                            state.harmlessObjects.insert(hazardKey);
                             continue;
                         }
                     }
@@ -20552,7 +20598,7 @@ class $modify(BufBaseGameLayer, GJBaseGameLayer) {
                 if (!hasType(HAZARD_OBJECT_TYPES, gameObject)) {
                     continue;
                 }
-                if (!state.harmlessObjects.empty() && state.harmlessObjects.contains(gameObject)) {
+                if (!state.harmlessObjects.empty() && state.harmlessObjects.contains(harmlessKey(gameObject, playerObject))) {
                     continue;
                 }
                 if (objectTouchesRect(gameObject, ghostBox)) {

@@ -418,7 +418,7 @@ bool ensureProgram() {
     return true;
 }
 
-bool menuOpen(CCNode* scene, PlayLayer* playLayer) {
+bool menuOpenScan(CCNode* scene, PlayLayer* playLayer) {
     if (auto* children = scene->getChildren()) {
         for (auto* child : CCArrayExt<CCNode*>(children)) {
             if (child && (typeinfo_cast<PauseLayer*>(child) || typeinfo_cast<EndLevelLayer*>(child)
@@ -435,6 +435,31 @@ bool menuOpen(CCNode* scene, PlayLayer* playLayer) {
         }
     }
     return false;
+}
+
+bool menuOpen(CCNode* scene, PlayLayer* playLayer) {
+    constexpr unsigned MENU_SCAN_FRAMES = 4;
+    static CCNode* cachedScene = nullptr;
+    static PlayLayer* cachedLayer = nullptr;
+    static unsigned cachedSceneKids = 0;
+    static unsigned cachedLayerKids = 0;
+    static unsigned cachedFrame = 0;
+    static bool cachedResult = false;
+    auto* director = CCDirector::sharedDirector();
+    unsigned const frame = director ? static_cast<unsigned>(director->getTotalFrames()) : 0u;
+    unsigned const sceneKids = scene->getChildrenCount();
+    unsigned const layerKids = playLayer->getChildrenCount();
+    if (cachedScene == scene && cachedLayer == playLayer && cachedSceneKids == sceneKids && cachedLayerKids == layerKids
+        && frame - cachedFrame < MENU_SCAN_FRAMES) {
+        return cachedResult;
+    }
+    cachedScene = scene;
+    cachedLayer = playLayer;
+    cachedSceneKids = sceneKids;
+    cachedLayerKids = layerKids;
+    cachedFrame = frame;
+    cachedResult = menuOpenScan(scene, playLayer);
+    return cachedResult;
 }
 
 bool gameplayActive(CCNode* scene) {
