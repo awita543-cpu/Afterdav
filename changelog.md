@@ -1,3 +1,10 @@
+# 6.1.1
+
+- Change: Present cost is measured in the director draw hook as the time of the frame that is not scene drawing.
+- Change: Reused frames draw the full screen quad with blending disabled and restore it at the end of the pass; the GL state cache is only used inside a pass and is invalidated on stale, background, abort and release.
+- Change: The player check of reused frames no longer computes the patch radius.
+- Build: Version is 6.1.1.
+
 # 6.1.0
 
 - Change: Reused frames skip redundant OpenGL state setup (program, buffer, texture, blend, vertex attributes) inside a presentation pass.

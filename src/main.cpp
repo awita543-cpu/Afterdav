@@ -12149,8 +12149,8 @@ finally {
             : "draw divide: logic and input run on every loop turn, drawing only happens every few turns. on phones the last frame is reused and the progress bar stays still";
         auto const& diag = bismuth::diag();
         std::string const line3 = es
-            ? fmt::format("beta: duplicados quitados: {}. completos {} reutilizados {} lógica {:.2f}ms dibujo {:.2f}ms", bismuth::dedupeRemoved(), diag.full, diag.reused, diag.logicMs, diag.drawMs)
-            : fmt::format("beta: duplicates removed: {}. full {} reused {} logic {:.2f}ms draw {:.2f}ms", bismuth::dedupeRemoved(), diag.full, diag.reused, diag.logicMs, diag.drawMs);
+            ? fmt::format("beta: duplicados quitados: {}. completos {} reutilizados {} lógica {:.2f}ms dibujo {:.2f}ms presentación {:.2f}ms", bismuth::dedupeRemoved(), diag.full, diag.reused, diag.logicMs, diag.drawMs, diag.presentMs)
+            : fmt::format("beta: duplicates removed: {}. full {} reused {} logic {:.2f}ms draw {:.2f}ms present {:.2f}ms", bismuth::dedupeRemoved(), diag.full, diag.reused, diag.logicMs, diag.drawMs, diag.presentMs);
         spamSetText(m_bismuthInfoLabels[0], line1, 0.44f, SPAM_INNER_W - 4.f);
         spamSetText(m_bismuthInfoLabels[1], line2, 0.44f, SPAM_INNER_W - 4.f);
         spamSetText(m_bismuthInfoLabels[2], line3, 0.44f, SPAM_INNER_W - 4.f);

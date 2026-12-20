@@ -238,6 +238,8 @@ struct UniformState {
 UniformState g_uniforms;
 
 struct PassState {
+    bool active = false;
+    bool blendOff = false;
     bool warm = false;
     GLuint texture = 0;
     int blend = -1;
@@ -245,6 +247,18 @@ struct PassState {
 };
 
 PassState g_pass;
+
+void endPass() {
+    if (g_pass.blendOff) {
+        glEnable(GL_BLEND);
+        g_pass.blendOff = false;
+    }
+    g_pass.active = false;
+    g_pass.warm = false;
+    g_pass.texture = 0;
+    g_pass.blend = -1;
+    g_pass.program = 0;
+}
 
 float maxShift() {
     return g.boost ? 0.3f : EXTRAP_MAX_SHIFT;
@@ -620,6 +634,7 @@ bool adoptPooled(int width, int height, bool light) {
 }
 
 void releaseTarget() {
+    endPass();
     if (g.target) {
         g.target->release();
         g.target = nullptr;
@@ -636,6 +651,7 @@ void releaseTarget() {
 }
 
 void abortPass() {
+    endPass();
     g.drawing = false;
     g.haveFrame = false;
     if (g.target) {
@@ -728,7 +744,7 @@ void drawTarget(float alpha, bool smooth, float shiftU = 0.f, float shiftV = 0.f
         }
         g.smooth = wantSmooth;
     }
-    bool const warm = g_pass.warm && g_pass.program == g.program;
+    bool const warm = g_pass.active && g_pass.warm && g_pass.program == g.program;
     if (!warm) {
         glBindBuffer(GL_ARRAY_BUFFER, 0);
         glUseProgram(g.program);
@@ -787,8 +803,16 @@ void drawTarget(float alpha, bool smooth, float shiftU = 0.f, float shiftV = 0.f
         if (blend == 0) {
             glBlendFunc(GL_ONE, GL_ZERO);
             ccGLBlendFunc(GL_ONE, GL_ZERO);
+            if (g_pass.active && !g_pass.blendOff) {
+                glDisable(GL_BLEND);
+                g_pass.blendOff = true;
+            }
         }
         else {
+            if (g_pass.blendOff) {
+                glEnable(GL_BLEND);
+                g_pass.blendOff = false;
+            }
             glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
             ccGLBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
         }
@@ -801,7 +825,7 @@ void drawTarget(float alpha, bool smooth, float shiftU = 0.f, float shiftV = 0.f
         glVertexAttribPointer(kCCVertexAttrib_Position, 2, GL_FLOAT, GL_FALSE, 0, quad);
         glVertexAttribPointer(kCCVertexAttrib_TexCoords, 2, GL_FLOAT, GL_FALSE, 0, uvs);
     }
-    g_pass.warm = true;
+    g_pass.warm = g_pass.active;
     glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
 }
 
@@ -827,7 +851,7 @@ bool playerPoint(int slot, CCPoint& out) {
     return std::isfinite(out.x) && std::isfinite(out.y);
 }
 
-void playerTraits(int slot, bool& flip, bool& spider, float& radius, int& mode, float& scale) {
+void playerTraits(int slot, bool& flip, bool& spider, float& radius, int& mode, float& scale, bool withRadius = true) {
     flip = false;
     spider = false;
     radius = 30.f;
@@ -847,6 +871,9 @@ void playerTraits(int slot, bool& flip, bool& spider, float& radius, int& mode, 
         | (player->m_isDart ? 8 : 0) | (player->m_isRobot ? 16 : 0) | (player->m_isSpider ? 32 : 0)
         | (player->m_isSwing ? 64 : 0);
     scale = player->getScale();
+    if (!withRadius) {
+        return;
+    }
     CCSize const size = player->getScaledContentSize();
     float const body = std::max(size.width, size.height);
     if (std::isfinite(body) && body > 0.f) {
@@ -1037,7 +1064,7 @@ bool playerJumped(CCSize const& win) {
         float radius = 0.f;
         int mode = 0;
         float scale = 1.f;
-        playerTraits(slot, flip, spider, radius, mode, scale);
+        playerTraits(slot, flip, spider, radius, mode, scale, false);
         if (mode != g.playerMode[slot] || std::abs(scale - g.playerScale[slot]) > 0.001f) {
             g.settle = settleFrames();
             return true;
@@ -1416,10 +1443,11 @@ bool extrapolate(CCNode* scene) {
     float const shiftU = snapShift(rawU, static_cast<float>(viewport[2]));
     float const shiftV = snapShift(rawV, static_cast<float>(viewport[3]));
 
-    g_pass.warm = false;
+    endPass();
+    g_pass.active = true;
     drawFiltered(shiftU, shiftV);
     drawHudPatches(win, viewport);
-    g_pass.warm = false;
+    endPass();
     if (g.uiSplit) {
         if (auto* ui = PlayLayer::get() ? PlayLayer::get()->m_uiLayer : nullptr) {
             if (ui->getParent() && ui->isVisible()) {
@@ -1452,6 +1480,7 @@ void reset() {
 }
 
 void markStale() {
+    endPass();
     afterdav::shadow::invalidate();
     g.verify = true;
     g.windowKnown = false;
@@ -1461,6 +1490,7 @@ void markStale() {
 }
 
 void enterBackground() {
+    endPass();
     if (g.drawing) {
         abortPass();
     }
@@ -1473,6 +1503,7 @@ void enterBackground() {
 }
 
 void enterForeground() {
+    endPass();
     afterdav::shadow::invalidate();
     g.drawing = false;
     if (g.hidden) {
@@ -1742,18 +1773,22 @@ class $modify(FpsNode, CCNode) {
             CCNode::visit();
             return;
         }
+        auto const started = std::chrono::steady_clock::now();
         afterdav::fps::tickFrame();
         if (afterdav::fps::extrapolate(this)) {
+            afterdav::bismuth::noteVisit(std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count());
             return;
         }
         if (afterdav::fps::begin(this)) {
             afterdav::shadow::paint();
             CCNode::visit();
             afterdav::fps::finish(this);
-            return;
         }
-        afterdav::shadow::paint();
-        CCNode::visit();
+        else {
+            afterdav::shadow::paint();
+            CCNode::visit();
+        }
+        afterdav::bismuth::noteVisit(std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count());
     }
 };
 

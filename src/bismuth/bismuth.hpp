@@ -88,12 +88,16 @@ struct Diag {
     double drawMs = 0.0;
     double logicMs = 0.0;
     double extraMs = 0.0;
+    double presentMs = 0.0;
     float forcedRate = 0.f;
 };
 
 void noteReuse();
 void noteForced(Reason reason);
 void notePresent(double seconds);
+void noteVisit(double seconds);
+void beginPresent();
+void endPresent();
 Diag const& diag();
 char const* reasonName(Reason reason);
 

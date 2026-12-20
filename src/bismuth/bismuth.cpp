@@ -12,8 +12,8 @@
 
 #if defined(GEODE_IS_WINDOWS) || defined(GEODE_IS_MACOS)
 #define AFTERDAV_BISMUTH_LOOP 1
-#include <Geode/modify/CCDirector.hpp>
 #endif
+#include <Geode/modify/CCDirector.hpp>
 #include <Geode/modify/PlayLayer.hpp>
 
 using namespace geode::prelude;
@@ -76,6 +76,8 @@ int autoFactor = DEFAULT_RATIO;
 
 Diag diagState;
 double presentCost = 0.0;
+double visitCost = 0.0;
+Clock::time_point presentStart{};
 double jitter = 0.0;
 
 int stepFactor(int current, double draw, double logic) {
@@ -84,7 +86,8 @@ int stepFactor(int current, double draw, double logic) {
     }
     double const unstable = std::clamp(jitter / std::max(draw, COST_FLOOR), 0.0, 1.0);
     double const share = AUTO_SHARE * (1.0 + unstable * 0.5) * (1.0 + static_cast<double>(diagState.forcedRate));
-    double const total = draw + presentCost;
+    double const total = draw;
+    diagState.presentMs = presentCost * 1000.0;
     int const wanted = std::clamp(static_cast<int>(std::ceil(total / (logic * share))), RATIO_MIN, RATIO_MAX);
     diagState.drawMs = draw * 1000.0;
     diagState.logicMs = logic * 1000.0;
@@ -491,6 +494,20 @@ void noteForced(Reason reason) {
     diagState.forcedRate += (1.f - diagState.forcedRate) * 0.01f;
 }
 
+void noteVisit(double seconds) {
+    visitCost += seconds;
+}
+
+void beginPresent() {
+    visitCost = 0.0;
+    presentStart = Clock::now();
+}
+
+void endPresent() {
+    double const total = std::chrono::duration<double>(Clock::now() - presentStart).count();
+    notePresent(total - visitCost);
+}
+
 void notePresent(double seconds) {
     if (seconds > 0.0 && seconds < ITERATION_LIMIT_SECONDS) {
         presentCost += (seconds - presentCost) * COST_BLEND;
@@ -675,22 +692,26 @@ bool patchesActive() {
 
 }
 
-#ifdef AFTERDAV_BISMUTH_LOOP
 class $modify(BismuthDirector, CCDirector) {
     void drawScene() {
+#ifdef AFTERDAV_BISMUTH_LOOP
         if (afterdav::bismuth::skipIteration(this)) {
             return;
         }
         if (afterdav::bismuth::autoActive()) {
             auto const begin = std::chrono::steady_clock::now();
+            afterdav::bismuth::beginPresent();
             CCDirector::drawScene();
+            afterdav::bismuth::endPresent();
             afterdav::bismuth::noteDraw(std::chrono::duration<double>(std::chrono::steady_clock::now() - begin).count());
             return;
         }
+#endif
+        afterdav::bismuth::beginPresent();
         CCDirector::drawScene();
+        afterdav::bismuth::endPresent();
     }
 };
-#endif
 
 class $modify(BismuthPlayLayer, PlayLayer) {
     struct Fields {
