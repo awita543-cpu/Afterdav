@@ -176,6 +176,37 @@ unsigned groundDraws() {
     return g.groundCount;
 }
 
+void paint() {
+    if (!on() || !PlayLayer::get()) {
+        return;
+    }
+    GLint viewport[4] = { 0, 0, 0, 0 };
+    glGetIntegerv(GL_VIEWPORT, viewport);
+    if (viewport[2] <= 0 || viewport[3] <= 0) {
+        return;
+    }
+    GLboolean const scissorWas = glIsEnabled(GL_SCISSOR_TEST);
+    GLint previousBox[4] = { 0, 0, 0, 0 };
+    glGetIntegerv(GL_SCISSOR_BOX, previousBox);
+    GLfloat previousColor[4] = { 0.f, 0.f, 0.f, 1.f };
+    glGetFloatv(GL_COLOR_CLEAR_VALUE, previousColor);
+    GLboolean previousMask[4] = { GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE };
+    glGetBooleanv(GL_COLOR_WRITEMASK, previousMask);
+    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+    glEnable(GL_SCISSOR_TEST);
+    glScissor(viewport[0], viewport[1], viewport[2], viewport[3]);
+    glClearColor(1.f, 1.f, 1.f, 1.f);
+    glClear(GL_COLOR_BUFFER_BIT);
+    glClearColor(previousColor[0], previousColor[1], previousColor[2], previousColor[3]);
+    glColorMask(previousMask[0], previousMask[1], previousMask[2], previousMask[3]);
+    if (scissorWas) {
+        glScissor(previousBox[0], previousBox[1], previousBox[2], previousBox[3]);
+    }
+    else {
+        glDisable(GL_SCISSOR_TEST);
+    }
+}
+
 void invalidate() {
 #if defined(GEODE_IS_ANDROID) || defined(GEODE_IS_IOS)
     g.program = nullptr;
@@ -233,7 +264,6 @@ class $modify(ShadowSprite, CCSprite) {
 
 class $modify(ShadowPlayLayer, PlayLayer) {
     struct Fields {
-        CCLayerColor* cover = nullptr;
         bool hidden = false;
         bool backgroundWas = true;
         bool middleWas = true;
@@ -248,17 +278,6 @@ class $modify(ShadowPlayLayer, PlayLayer) {
         auto* fields = m_fields.self();
         bool const active = afterdav::shadow::on();
         if (active) {
-            if (!fields->cover) {
-                fields->cover = CCLayerColor::create(ccc4(255, 255, 255, 255));
-                if (fields->cover) {
-                    fields->cover->setZOrder(-9999);
-                    fields->cover->ignoreAnchorPointForPosition(true);
-                    this->addChild(fields->cover);
-                }
-            }
-            if (fields->cover && !fields->cover->isVisible()) {
-                fields->cover->setVisible(true);
-            }
             if (fields->shownFrames == 0) {
                 fields->baseObjects = afterdav::shadow::objectDraws();
                 fields->baseGround = afterdav::shadow::groundDraws();
@@ -290,9 +309,6 @@ class $modify(ShadowPlayLayer, PlayLayer) {
         else if (fields->hidden) {
             fields->hidden = false;
             fields->shownFrames = 0;
-            if (fields->cover) {
-                fields->cover->setVisible(false);
-            }
             if (m_background) {
                 m_background->setVisible(fields->backgroundWas);
             }

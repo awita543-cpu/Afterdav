@@ -1614,10 +1614,12 @@ class $modify(FpsNode, CCNode) {
             return;
         }
         if (afterdav::fps::begin(this)) {
+            afterdav::shadow::paint();
             CCNode::visit();
             afterdav::fps::finish(this);
             return;
         }
+        afterdav::shadow::paint();
         CCNode::visit();
     }
 };

@@ -13,6 +13,7 @@ cocos2d::CCGLProgram* program();
 bool ownsObjectBatchNode(cocos2d::CCNode* node);
 bool ownsGroundNode(cocos2d::CCNode* node);
 void invalidate();
+void paint();
 void countDraw(bool ground);
 unsigned objectDraws();
 unsigned groundDraws();

@@ -1,31 +1,4 @@
-# 6.0.3
-
-- New: FPS locker. In the gear of the boost page there is now a box where you type any frame limit from 10 to 99999 (up to 5 digits). It applies when you stop typing. The presets and extreme mode stay.
-- New: Bismuth gets four options with their own button and their explanation in the ? help: No glow, Auto ratio, Thin particles and Freeze far particles.
-- Change: The loop of the game is no longer capped at 2000 turns per second while the fps are unlocked, so draw divide can pass 1000 fps on PC. The limit of unlock fps goes up to 99999.
-- Change: Draw divide does less work on the turns it skips: the settings are read once every 64 turns and the scheduler hook does no extra work inside a skipped turn.
-- Fix: Remove duplicates kept pointers to objects of the previous level and could write on freed memory when a new level reused the same address. The list is now cleared when a level starts and when it is left.
-- Fix: The scaling pass of the fps module and the blur pass no longer leave vertex data on the stack bound after drawing.
-- Fix: Shadow Mode checks its shader every 90 frames instead of on every draw, forgets it when the app comes back to the foreground, and also paints batched ground sprites black.
-- Change: Auto ratio now works on Android and iOS. It measures a full frame against a reused frame and picks the draw ratio from that. On PC it aims for drawing to take about half as long as the game logic, so it divides harder than before and reaches more fps.
-- Fix: Remove duplicates forgets its list when the level layer is destroyed, not only when a level starts or is left, so it can never touch an object that was already freed.
-- Fix: Unlock fps on Android no longer restores a wrong frame interval after cool mode was active.
-- New: Shadow Mode writes one line in the log after 3 seconds of a level saying if the ground went through the black shader on that device.
-- Build: Version is 6.0.3.
-
 # 6.0.2
-
-- New: Shadow Mode in the simple mode page. It draws the level as solid black silhouettes on a pure white background. It is off by default and shows a warning when you turn it on: beating levels with it on is not allowed.
-- New: Shadow Mode does not change any object, color or trigger. Level objects and the ground are drawn with a black shader and the background is covered in white, so turning it off brings everything back at once without restarting the level. Particles are hidden while it is on.
-- Change: The help of the fps tab is rewritten with a title for each part, a blank line between them and colors. It now explains Bismuth and every one of its options, Shadow Mode and Boost.
-- Change: More space between the tiles of the simple mode and bismuth pages.
-- Change: The draw ratio of Bismuth goes up to 12x.
-- Fix: Spanish names. Wave is always called wave and every vehicle keeps its english name. The ship is called nave. Spider is no longer called araña and the wave trail is no longer called onda or dardo.
-- Fix: Every comment was removed from the source code.
-- Change: Help timing, delays, stages, spam assist and path assist are exactly the same as 6.0.1.
-- Build: Version is 6.0.2.
-
-# 6.0.1
 
 - Fix: The cropped bubble around the icon is gone. Draw Divide on Android and iOS no longer redraws a box around the player, and a full frame is drawn sooner when the icon moves, so nothing looks cut out in any vehicle. Sharp player is off by default.
 - Fix: Bismuth no longer shows a bubble when the player goes into a ship, ufo, ball, wave, robot, spider or swing part, or changes size. On Android and iOS those frames are drawn fully and the screen settles for a few frames before dividing again.
@@ -36,8 +9,25 @@
 - Change: Uncap loop is on by default in Bismuth, so turning Bismuth on unlocks the frame rate to the maximum without turning on unlock fps.
 - Change: Unlock fps and its limits work while Bismuth is on. Choosing a limit in the gear menu uses that limit instead of the maximum, with no need to turn Bismuth off.
 - Change: The unlock fps limit now goes up to 2000 and the extreme mode uses 2000 fps instead of 1000.
+- New: Shadow Mode in the simple mode page. It draws the level as solid black silhouettes on a pure white background. It is off by default and shows a warning when you turn it on: beating levels with it on is not allowed.
+- New: Shadow Mode does not change any object, color or trigger. Level objects and the ground are drawn with a black shader and the background is covered in white, so turning it off brings everything back at once without restarting the level. Particles are hidden while it is on.
+- Change: The help of the fps tab is rewritten with a title for each part, a blank line between them and colors. It now explains Bismuth and every one of its options, Shadow Mode and Boost.
+- Change: More space between the tiles of the simple mode and bismuth pages.
+- Change: The draw ratio of Bismuth goes up to 12x.
+- Fix: Spanish names. Wave is always called wave and every vehicle keeps its english name. The ship is called nave. Spider is no longer called araña and the wave trail is no longer called onda or dardo.
+- New: FPS locker. In the gear of the boost page there is now a box where you type any frame limit from 10 to 99999 (up to 5 digits). It applies when you stop typing. The presets and extreme mode stay.
+- New: Bismuth gets four options with their own button and their explanation in the ? help: No glow, Auto ratio, Thin particles and Freeze far particles.
+- Change: The loop of the game is no longer capped at 2000 turns per second while the fps are unlocked, so draw divide can pass 1000 fps on PC. The limit of unlock fps goes up to 99999.
+- Change: Draw divide does less work on the turns it skips: the settings are read once every 64 turns and the scheduler hook does no extra work inside a skipped turn.
+- Fix: Remove duplicates kept pointers to objects of the previous level and could write on freed memory when a new level reused the same address. The list is now cleared when a level starts and when it is left.
+- Fix: The scaling pass of the fps module and the blur pass no longer leave vertex data on the stack bound after drawing.
+- Change: Auto ratio now works on Android and iOS. It measures a full frame against a reused frame and picks the draw ratio from that. On PC it aims for drawing to take about half as long as the game logic, so it divides harder than before and reaches more fps.
+- Fix: Remove duplicates forgets its list when the level layer is destroyed, not only when a level starts or is left, so it can never touch an object that was already freed.
+- Fix: Unlock fps on Android no longer restores a wrong frame interval after cool mode was active.
+- New: Shadow Mode writes one line in the log after 3 seconds of a level saying if the ground went through the black shader on that device.
+- Fix: Shadow Mode no longer flashes black. The white background is now painted straight into the frame instead of a layer, so it follows Bismuth and draw divide on every frame and no longer shows black or half white screens.
 - Change: Help timing, delays, stages, spam assist and path assist are exactly the same as 6.0.0.
-- Build: Version is 6.0.1.
+- Build: Version is 6.0.2.
 
 # 6.0.0
 
