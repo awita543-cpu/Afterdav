@@ -237,6 +237,15 @@ struct UniformState {
 
 UniformState g_uniforms;
 
+struct PassState {
+    bool warm = false;
+    GLuint texture = 0;
+    int blend = -1;
+    GLuint program = 0;
+};
+
+PassState g_pass;
+
 float maxShift() {
     return g.boost ? 0.3f : EXTRAP_MAX_SHIFT;
 }
@@ -719,9 +728,13 @@ void drawTarget(float alpha, bool smooth, float shiftU = 0.f, float shiftV = 0.f
         }
         g.smooth = wantSmooth;
     }
-    glBindBuffer(GL_ARRAY_BUFFER, 0);
-    glUseProgram(g.program);
-    ccGLUseProgram(g.program);
+    bool const warm = g_pass.warm && g_pass.program == g.program;
+    if (!warm) {
+        glBindBuffer(GL_ARRAY_BUFFER, 0);
+        glUseProgram(g.program);
+        ccGLUseProgram(g.program);
+        g_pass.program = g.program;
+    }
     UniformState& u = g_uniforms;
     if (u.program != g.program) {
         u = UniformState{};
@@ -762,22 +775,33 @@ void drawTarget(float alpha, bool smooth, float shiftU = 0.f, float shiftV = 0.f
             u.box[index] = boxValue[index];
         }
     }
-    glActiveTexture(GL_TEXTURE0);
-    glBindTexture(GL_TEXTURE_2D, texture->getName());
-    ccGLBindTexture2D(texture->getName());
-    if (alpha >= 1.f && !(box && feather > 0.f)) {
-        glBlendFunc(GL_ONE, GL_ZERO);
-        ccGLBlendFunc(GL_ONE, GL_ZERO);
+    GLuint const name = texture->getName();
+    if (!warm || g_pass.texture != name) {
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, name);
+        ccGLBindTexture2D(name);
+        g_pass.texture = name;
     }
-    else {
-        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-        ccGLBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    int const blend = (alpha >= 1.f && !(box && feather > 0.f)) ? 0 : 1;
+    if (!warm || g_pass.blend != blend) {
+        if (blend == 0) {
+            glBlendFunc(GL_ONE, GL_ZERO);
+            ccGLBlendFunc(GL_ONE, GL_ZERO);
+        }
+        else {
+            glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+            ccGLBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+        }
+        g_pass.blend = blend;
     }
-    ccGLEnableVertexAttribs(kCCVertexAttribFlag_Position | kCCVertexAttribFlag_TexCoords);
     static constexpr GLfloat quad[8] = { -1.f, -1.f, 1.f, -1.f, -1.f, 1.f, 1.f, 1.f };
     static constexpr GLfloat uvs[8] = { 0.f, 0.f, 1.f, 0.f, 0.f, 1.f, 1.f, 1.f };
-    glVertexAttribPointer(kCCVertexAttrib_Position, 2, GL_FLOAT, GL_FALSE, 0, quad);
-    glVertexAttribPointer(kCCVertexAttrib_TexCoords, 2, GL_FLOAT, GL_FALSE, 0, uvs);
+    if (!warm) {
+        ccGLEnableVertexAttribs(kCCVertexAttribFlag_Position | kCCVertexAttribFlag_TexCoords);
+        glVertexAttribPointer(kCCVertexAttrib_Position, 2, GL_FLOAT, GL_FALSE, 0, quad);
+        glVertexAttribPointer(kCCVertexAttrib_TexCoords, 2, GL_FLOAT, GL_FALSE, 0, uvs);
+    }
+    g_pass.warm = true;
     glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
 }
 
@@ -1327,9 +1351,11 @@ void tickFrame() {
 
 bool extrapolate(CCNode* scene) {
     if (!scene || !g.extrapWanted || !g.configLoaded || g.disabled || g.suspended > 0 || g.drawing) {
+        afterdav::bismuth::noteForced(afterdav::bismuth::Reason::Disabled);
         return false;
     }
     if (!g.target || !g.haveFrame || g.verify || !g.windowKnown || !g.camKnown || !g.program) {
+        afterdav::bismuth::noteForced(afterdav::bismuth::Reason::NoFrame);
         return false;
     }
     if (g.extrapRun >= liveRatio() - 1) {
@@ -1337,20 +1363,24 @@ bool extrapolate(CCNode* scene) {
     }
     if (g.pauseExtrap > 0) {
         g.extrapRun = 0;
+        afterdav::bismuth::noteForced(afterdav::bismuth::Reason::Pause);
         return false;
     }
     if (g.settle > 0) {
         --g.settle;
         g.extrapRun = 0;
+        afterdav::bismuth::noteForced(afterdav::bismuth::Reason::Settle);
         return false;
     }
     if (g.extrapAuto && !turbo::pressureReal()) {
         g.extrapRun = 0;
+        afterdav::bismuth::noteForced(afterdav::bismuth::Reason::Pressure);
         return false;
     }
     auto* director = CCDirector::sharedDirector();
     if (!director || !gameplayActive(scene) || scene->getChildrenCount() != g.sceneKids) {
         g.haveFrame = false;
+        afterdav::bismuth::noteForced(afterdav::bismuth::Reason::Scene);
         return false;
     }
     CCPoint current = CCPointZero;
@@ -1372,16 +1402,24 @@ bool extrapolate(CCNode* scene) {
     float const rawU = -(current.x - g.camAtFrame.x) / win.width;
     float const rawV = -(current.y - g.camAtFrame.y) / win.height;
     if (std::abs(rawU) > maxShift() || std::abs(rawV) > maxShift()) {
+        afterdav::bismuth::noteForced(afterdav::bismuth::Reason::Shift);
         return false;
     }
-    if (!cameraSteady() || playerJumped(win)) {
+    if (!cameraSteady()) {
+        afterdav::bismuth::noteForced(afterdav::bismuth::Reason::Camera);
+        return false;
+    }
+    if (playerJumped(win)) {
+        afterdav::bismuth::noteForced(afterdav::bismuth::Reason::Player);
         return false;
     }
     float const shiftU = snapShift(rawU, static_cast<float>(viewport[2]));
     float const shiftV = snapShift(rawV, static_cast<float>(viewport[3]));
 
+    g_pass.warm = false;
     drawFiltered(shiftU, shiftV);
     drawHudPatches(win, viewport);
+    g_pass.warm = false;
     if (g.uiSplit) {
         if (auto* ui = PlayLayer::get() ? PlayLayer::get()->m_uiLayer : nullptr) {
             if (ui->getParent() && ui->isVisible()) {
@@ -1396,6 +1434,7 @@ bool extrapolate(CCNode* scene) {
     }
     ++g.extrapRun;
     g.lastReal = false;
+    afterdav::bismuth::noteReuse();
     return true;
 }
 

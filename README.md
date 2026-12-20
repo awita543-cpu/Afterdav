@@ -1,4 +1,4 @@
-# DAV MOD 6.0.7
+# DAV MOD 6.1.0
 
 6.0.7: Shadow Mode is now a real layout and not a filter: no extra lag, black blocks and hazards over a white background and a visible wave trail.
 

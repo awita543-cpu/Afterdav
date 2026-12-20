@@ -68,4 +68,33 @@ bool thinActive();
 bool freezeActive();
 int dedupeRemoved();
 
+enum class Reason {
+    Disabled,
+    NoFrame,
+    Settle,
+    Pressure,
+    Pause,
+    Camera,
+    Player,
+    Shift,
+    Scene,
+    Count,
+};
+
+struct Diag {
+    unsigned long long full = 0;
+    unsigned long long reused = 0;
+    unsigned long long forced[static_cast<int>(Reason::Count)] = {};
+    double drawMs = 0.0;
+    double logicMs = 0.0;
+    double extraMs = 0.0;
+    float forcedRate = 0.f;
+};
+
+void noteReuse();
+void noteForced(Reason reason);
+void notePresent(double seconds);
+Diag const& diag();
+char const* reasonName(Reason reason);
+
 }

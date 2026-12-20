@@ -74,15 +74,30 @@ struct Loop {
 Loop loop;
 int autoFactor = DEFAULT_RATIO;
 
+Diag diagState;
+double presentCost = 0.0;
+double jitter = 0.0;
+
 int stepFactor(int current, double draw, double logic) {
     if (!(logic > COST_FLOOR) || !(draw > 0.0)) {
         return current;
     }
-    int const wanted = std::clamp(static_cast<int>(std::ceil(draw / (logic * AUTO_SHARE))), RATIO_MIN, RATIO_MAX);
+    double const unstable = std::clamp(jitter / std::max(draw, COST_FLOOR), 0.0, 1.0);
+    double const share = AUTO_SHARE * (1.0 + unstable * 0.5) * (1.0 + static_cast<double>(diagState.forcedRate));
+    double const total = draw + presentCost;
+    int const wanted = std::clamp(static_cast<int>(std::ceil(total / (logic * share))), RATIO_MIN, RATIO_MAX);
+    diagState.drawMs = draw * 1000.0;
+    diagState.logicMs = logic * 1000.0;
     if (wanted > current) {
+        if (diagState.forcedRate > 0.35f || unstable > 0.6) {
+            return current;
+        }
         return current + std::max(1, (wanted - current) / 2);
     }
-    return wanted < current ? current - 1 : current;
+    if (wanted < current) {
+        return diagState.forcedRate > 0.35f ? std::max(RATIO_MIN, current - 2) : current - 1;
+    }
+    return current;
 }
 
 struct Key {
@@ -448,7 +463,9 @@ void noteDraw(double seconds) {
         return;
     }
     double const draw = std::max(seconds - loop.logicCost, COST_FLOOR);
+    jitter += (std::abs(draw - loop.drawCost) - jitter) * COST_BLEND;
     loop.drawCost += (draw - loop.drawCost) * COST_BLEND;
+    ++diagState.full;
     autoFactor = stepFactor(autoFactor, loop.drawCost, loop.logicCost);
 }
 
@@ -456,7 +473,47 @@ void noteSplit(double real, double cheap) {
     if (!(cheap > COST_FLOOR) || !(real > cheap) || real > ITERATION_LIMIT_SECONDS) {
         return;
     }
+    diagState.extraMs = cheap * 1000.0;
     autoFactor = stepFactor(autoFactor, real - cheap, cheap);
+}
+
+void noteReuse() {
+    ++diagState.reused;
+    diagState.forcedRate -= diagState.forcedRate * 0.01f;
+}
+
+void noteForced(Reason reason) {
+    int const index = static_cast<int>(reason);
+    if (index < 0 || index >= static_cast<int>(Reason::Count)) {
+        return;
+    }
+    ++diagState.forced[index];
+    diagState.forcedRate += (1.f - diagState.forcedRate) * 0.01f;
+}
+
+void notePresent(double seconds) {
+    if (seconds > 0.0 && seconds < ITERATION_LIMIT_SECONDS) {
+        presentCost += (seconds - presentCost) * COST_BLEND;
+    }
+}
+
+Diag const& diag() {
+    return diagState;
+}
+
+char const* reasonName(Reason reason) {
+    switch (reason) {
+        case Reason::Disabled: return "off";
+        case Reason::NoFrame: return "no-frame";
+        case Reason::Settle: return "settle";
+        case Reason::Pressure: return "pressure";
+        case Reason::Pause: return "pause";
+        case Reason::Camera: return "camera";
+        case Reason::Player: return "player";
+        case Reason::Shift: return "shift";
+        case Reason::Scene: return "scene";
+        default: return "";
+    }
 }
 
 bool mobileAutoActive() {
@@ -470,6 +527,9 @@ bool mobileAutoActive() {
 
 void resetAuto() {
     autoFactor = DEFAULT_RATIO;
+    jitter = 0.0;
+    presentCost = 0.0;
+    diagState = Diag{};
     loop.logicCost = 0.0;
     loop.drawCost = 0.0;
 }

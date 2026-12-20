@@ -12147,9 +12147,10 @@ finally {
         std::string const line2 = es
             ? "draw divide: la lógica y el input corren cada vuelta del loop, el dibujo solo cada cierto número. en celular se reutiliza el último frame y la barra de progreso se queda quieta"
             : "draw divide: logic and input run on every loop turn, drawing only happens every few turns. on phones the last frame is reused and the progress bar stays still";
+        auto const& diag = bismuth::diag();
         std::string const line3 = es
-            ? fmt::format("beta: duplicados idénticos quitados en este nivel: {}. aplica al reiniciar el nivel", bismuth::dedupeRemoved())
-            : fmt::format("beta: identical duplicates removed in this level: {}. applies when the level restarts", bismuth::dedupeRemoved());
+            ? fmt::format("beta: duplicados quitados: {}. completos {} reutilizados {} lógica {:.2f}ms dibujo {:.2f}ms", bismuth::dedupeRemoved(), diag.full, diag.reused, diag.logicMs, diag.drawMs)
+            : fmt::format("beta: duplicates removed: {}. full {} reused {} logic {:.2f}ms draw {:.2f}ms", bismuth::dedupeRemoved(), diag.full, diag.reused, diag.logicMs, diag.drawMs);
         spamSetText(m_bismuthInfoLabels[0], line1, 0.44f, SPAM_INNER_W - 4.f);
         spamSetText(m_bismuthInfoLabels[1], line2, 0.44f, SPAM_INNER_W - 4.f);
         spamSetText(m_bismuthInfoLabels[2], line3, 0.44f, SPAM_INNER_W - 4.f);

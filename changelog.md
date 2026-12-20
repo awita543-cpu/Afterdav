@@ -1,3 +1,10 @@
+# 6.1.0
+
+- Change: Reused frames skip redundant OpenGL state setup (program, buffer, texture, blend, vertex attributes) inside a presentation pass.
+- Change: Auto ratio now accounts for presentation cost, cost jitter and the rate of forced full frames.
+- New: Lightweight diagnostics for full frames, reused frames, logic and draw cost, and reasons for forced full frames.
+- Build: Version is 6.1.0.
+
 # 6.0.7
 
 - Change: Shadow Mode is now a real layout and not a filter. Before, every batch of sprites was drawn with a black shader that was swapped in and out on every draw call and the screen was cleared on every frame, so the decorations still existed on top of the layout and cost frames.
