@@ -614,11 +614,11 @@ class $modify(BismuthPlayLayer, PlayLayer) {
         }
     };
 
-    bool init(GJGameLevel* level, bool useReplay, bool dontCreateObjects) {
+    bool init(GJGameLevel* level, bool dontCreateObjects) {
         afterdav::bismuth::resetDedupe();
         afterdav::bismuth::resetAuto();
         m_fields->owner = this;
-        return PlayLayer::init(level, useReplay, dontCreateObjects);
+        return PlayLayer::init(level, dontCreateObjects);
     }
 
     void onQuit() {
