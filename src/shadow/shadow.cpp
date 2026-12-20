@@ -17,7 +17,6 @@ namespace {
 constexpr char const* KEY = "shadow-mode";
 constexpr uint32_t RELOAD_FRAMES = 12;
 constexpr uint32_t PROGRAM_CHECK_FRAMES = 90;
-constexpr uint32_t REPORT_FRAMES = 180;
 
 constexpr char const* VERTEX_SOURCE =
     "attribute vec4 a_position;\n"
@@ -265,7 +264,7 @@ class $modify(ShadowPlayLayer, PlayLayer) {
                 fields->baseGround = afterdav::shadow::groundDraws();
                 fields->reported = false;
             }
-            if (!fields->reported && ++fields->shownFrames >= REPORT_FRAMES) {
+            if (!fields->reported && ++fields->shownFrames >= 180u) {
                 fields->reported = true;
                 unsigned const objects = afterdav::shadow::objectDraws() - fields->baseObjects;
                 unsigned const ground = afterdav::shadow::groundDraws() - fields->baseGround;

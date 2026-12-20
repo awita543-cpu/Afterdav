@@ -614,12 +614,21 @@ class $modify(BismuthPlayLayer, PlayLayer) {
         }
     };
 
+#if GEODE_COMP_GD_VERSION >= 22090
     bool init(GJGameLevel* level, bool dontCreateObjects) {
         afterdav::bismuth::resetDedupe();
         afterdav::bismuth::resetAuto();
         m_fields->owner = this;
         return PlayLayer::init(level, dontCreateObjects);
     }
+#else
+    bool init(GJGameLevel* level, bool useReplay, bool dontCreateObjects) {
+        afterdav::bismuth::resetDedupe();
+        afterdav::bismuth::resetAuto();
+        m_fields->owner = this;
+        return PlayLayer::init(level, useReplay, dontCreateObjects);
+    }
+#endif
 
     void onQuit() {
         afterdav::bismuth::resetDedupe();
