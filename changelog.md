@@ -1,3 +1,10 @@
+# 6.0.3
+
+- Fix: Shadow Mode no longer shows a black screen. Decoration objects are no longer drawn, because big black decorations covered the whole screen.
+- Change: Shadow Mode now shows only the layout: every object with a hitbox, portals, pads and orbs in pure black over a pure white background, with no decoration.
+- Fix: The white background of Shadow Mode is painted straight into the frame, so it stays steady with Bismuth and draw divide.
+- Build: Version is 6.0.3.
+
 # 6.0.2
 
 - Fix: The cropped bubble around the icon is gone. Draw Divide on Android and iOS no longer redraws a box around the player, and a full frame is drawn sooner when the icon moves, so nothing looks cut out in any vehicle. Sharp player is off by default.
@@ -25,7 +32,6 @@
 - Fix: Remove duplicates forgets its list when the level layer is destroyed, not only when a level starts or is left, so it can never touch an object that was already freed.
 - Fix: Unlock fps on Android no longer restores a wrong frame interval after cool mode was active.
 - New: Shadow Mode writes one line in the log after 3 seconds of a level saying if the ground went through the black shader on that device.
-- Fix: Shadow Mode no longer flashes black. The white background is now painted straight into the frame instead of a layer, so it follows Bismuth and draw divide on every frame and no longer shows black or half white screens.
 - Change: Help timing, delays, stages, spam assist and path assist are exactly the same as 6.0.0.
 - Build: Version is 6.0.2.
 

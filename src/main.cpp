@@ -4135,8 +4135,8 @@ finally {
         bool const es = uiSpanish();
         FLAlertLayer::create(
             es ? "advertencia" : "warning",
-            es ? "shadow mode cambia el nivel a siluetas negras sobre fondo blanco.\nesto podría no estar permitido: pasarte niveles con esta opción activada no está permitido.\nsi lo haces, esas son tus consecuencias."
-               : "shadow mode turns the level into black silhouettes on a white background.\nthis may not be allowed: beating levels with this option on is not allowed.\nif you do it, those are your consequences.",
+            es ? "shadow mode deja solo el layout del nivel: obstáculos negros puros sobre fondo blanco, sin decoración.\nesto podría no estar permitido: pasarte niveles con esta opción activada no está permitido.\nsi lo haces, esas son tus consecuencias."
+               : "shadow mode keeps only the layout of the level: pure black obstacles on a white background, with no decoration.\nthis may not be allowed: beating levels with this option on is not allowed.\nif you do it, those are your consequences.",
             es ? "entendido" : "ok i understand")->show();
     }
 
@@ -13345,7 +13345,7 @@ finally {
         FLAlertLayer::create(
             tr2("help", "ayuda").c_str(),
             tr2(
-                "AfterDav v6.0.2\n\n"
+                "AfterDav v6.0.3\n\n"
                 "F6 - cycle stages\n"
                 "F9 - open panel\n"
                 "F7 - toggle spam\n\n"
@@ -13361,7 +13361,7 @@ finally {
                 "14 Boost modules: No Glow, Ground, Middleground, Death FX,\n"
                 "Shake, Menu Particles, Background, No Particles, No Trails,\n"
                 "Shine, Orb Rings, Spider Dash, Wave Trail, Progress Bar",
-                "AfterDav v6.0.2\n\n"
+                "AfterDav v6.0.3\n\n"
                 "F6 - cambiar etapa\n"
                 "F9 - abrir panel\n"
                 "F7 - alternar spam\n\n"

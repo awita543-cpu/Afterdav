@@ -3,6 +3,7 @@
 #include <Geode/Geode.hpp>
 #include <Geode/cocos/platform/CCGL.h>
 #include <Geode/modify/CCSprite.hpp>
+#include <Geode/modify/GameObject.hpp>
 #include <Geode/modify/CCSpriteBatchNode.hpp>
 #include <Geode/modify/PlayLayer.hpp>
 
@@ -262,7 +263,27 @@ class $modify(ShadowSprite, CCSprite) {
     }
 };
 
+class $modify(ShadowGameObject, GameObject) {
+    void activateObject() {
+        GameObject::activateObject();
+        if (this->m_objectType == GameObjectType::Decoration && afterdav::shadow::on()) {
+            this->setVisible(false);
+        }
+    }
+};
+
 class $modify(ShadowPlayLayer, PlayLayer) {
+    void sweepDecorations(bool hide) {
+        if (!m_objects) {
+            return;
+        }
+        for (auto* object : CCArrayExt<GameObject*>(m_objects)) {
+            if (object && object->m_objectType == GameObjectType::Decoration) {
+                object->setVisible(!hide);
+            }
+        }
+    }
+
     struct Fields {
         bool hidden = false;
         bool backgroundWas = true;
@@ -298,6 +319,7 @@ class $modify(ShadowPlayLayer, PlayLayer) {
                 fields->backgroundWas = m_background ? m_background->isVisible() : true;
                 fields->middleWas = m_middleground ? m_middleground->isVisible() : true;
                 fields->hidden = true;
+                this->sweepDecorations(true);
             }
             if (m_background && m_background->isVisible()) {
                 m_background->setVisible(false);
@@ -309,6 +331,7 @@ class $modify(ShadowPlayLayer, PlayLayer) {
         else if (fields->hidden) {
             fields->hidden = false;
             fields->shownFrames = 0;
+            this->sweepDecorations(false);
             if (m_background) {
                 m_background->setVisible(fields->backgroundWas);
             }
