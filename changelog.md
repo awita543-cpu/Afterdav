@@ -1,3 +1,13 @@
+# 6.1.5
+
+- Fix: Lag spikes and screen stutter introduced in 6.1.4 are gone. The orb scan that looks for an orb ahead of an early click ran to its full 380 tick window on every click, also on clicks with no orb anywhere near. With the reserve of work added in 6.1.4 that full run could take tens of milliseconds, so ordinary jumps stalled the frame. The scan is now skipped when no orb and no teleport portal can be reached inside the window at the fastest speed and the dash speed in the game. A click that could not have found an orb gets the same answer as before and costs nothing.
+- Fix: The reserve of work is shared inside a frame. The time already spent by assist searches in the current frame is taken off the reserve of the next search of that frame, which keeps at least a quarter of it. A click, the orb scan of the same tick and the next search no longer add up to one long frame.
+- Change: The cap of the reserve of work went from 36 ms to 24 ms and the orb scan postpones its work inside a frame after one reserve instead of two. A search that is still running when the reserve ends is resumed on the next tick, as before.
+- Change: The hazard index rebuild reads a cached list of the hazards of the level instead of walking every object of the level. The list is built once per level and is cleared with the other caches, so moving hazards no longer pay the full walk of a big level each time the index is rebuilt.
+- Change: The orb list and the teleport portal list share one cache that is built once per level.
+- Build: The 6.1.4 fixes are kept: orb detection with its own window and budget, the click that is never postponed when the search runs out of time, the cost sized by work and the 380 tick limit. The precision of the search is not changed.
+- Build: Version is 6.1.5.
+
 # 6.1.4
 
 - Fix: The orb buffer scan before the orb ran with the budget of a plain click. The scan that looks for the orb ahead is called before the search window is known, so it used the smallest budget (7 ms at most) to simulate up to 380 ticks. In levels with many objects every simulated tick costs more, the scan ran out of time before reaching the orb, the orb was never found and the early click was not assisted. The scan now sets its own window and budget first, and it stops as soon as the first orb is touched instead of simulating the whole window.

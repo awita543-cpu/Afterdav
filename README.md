@@ -1,6 +1,6 @@
-# DAV MOD 6.1.4
+# DAV MOD 6.1.5
 
-6.1.4: the assist no longer fails in heavy and decorated levels. Search time is sized by the real cost of each simulated tick, the orb scan finishes before the orb arrives, and a search that runs out of time never drops or delays the click.
+6.1.5: the orb and cube assist of 6.1.4 without the extra lag. Clicks far from any orb skip the orb scan, the time reserve is shared inside a frame and capped lower, and the hazard index rebuilds from a cached list.
 
 6.0.7: Shadow Mode is now a real layout and not a filter: no extra lag, black blocks and hazards over a white background and a visible wave trail.
 

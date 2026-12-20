@@ -276,18 +276,45 @@ namespace {
     unsigned g_orbSearchFrame = 0;
     double g_orbSearchFrameMs = 0.0;
     constexpr double BUDGET_REFERENCE_FRAME_MS = 1000.0 / 60.0;
-    constexpr double WORK_FLOOR_CAP_MS = 36.0;
+    constexpr double WORK_FLOOR_CAP_MS = 24.0;
     constexpr double WORK_FLOOR_FACTOR = 6.0;
     double g_simTickMs = 0.0;
     double g_workFloorMs = 0.0;
 
+    unsigned g_floorFrame = 0;
+    double g_floorSpentMs = 0.0;
+    int g_floorDepth = 0;
+
+    unsigned floorFrameNow() {
+        auto* frameDirector = CCDirector::get();
+        return frameDirector ? static_cast<unsigned>(frameDirector->getTotalFrames()) : 0u;
+    }
+
+    void floorSyncFrame() {
+        unsigned const frame = floorFrameNow();
+        if (frame != g_floorFrame) {
+            g_floorFrame = frame;
+            g_floorSpentMs = 0.0;
+        }
+    }
+
     void setWorkFloor(int horizonTicks) {
-        g_workFloorMs = afterdav::timing::workFloorMs(g_simTickMs, horizonTicks, WORK_FLOOR_FACTOR, WORK_FLOOR_CAP_MS);
+        floorSyncFrame();
+        double const full = afterdav::timing::workFloorMs(g_simTickMs, horizonTicks, WORK_FLOOR_FACTOR, WORK_FLOOR_CAP_MS);
+        g_workFloorMs = std::max(full * 0.25, full - g_floorSpentMs);
     }
 
     struct WorkFloorReset {
+        std::chrono::steady_clock::time_point begin = std::chrono::steady_clock::now();
+        WorkFloorReset() {
+            ++g_floorDepth;
+        }
         ~WorkFloorReset() {
             g_workFloorMs = 0.0;
+            if (--g_floorDepth == 0) {
+                floorSyncFrame();
+                g_floorSpentMs += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - begin).count();
+            }
         }
     };
 
@@ -16782,6 +16809,9 @@ finally {
         GameObject* object;
     };
     std::vector<GhostHazard> g_hazards;
+    std::vector<GameObject*> g_hazardObjects;
+    PlayLayer* g_hazardObjectsOwner = nullptr;
+    unsigned g_hazardObjectsCount = 0;
     constexpr float HAZARD_REACH_X = 600.f;
     constexpr float HAZARD_DRIFT_SLACK = 150.f;
     constexpr size_t HAZARD_SYNC_SLICE = 256;
@@ -16820,8 +16850,19 @@ finally {
         g_hazardBuildFrame = hazardFrame;
         g_hazardSyncCursor = 0;
         g_hazards.clear();
-        for (auto* gameObject : CCArrayExt<GameObject*>(gameLayer->m_objects)) {
-            if (gameObject && (gameObject->m_objectType == GameObjectType::Hazard || gameObject->m_objectType == GameObjectType::AnimatedHazard)) {
+        if (g_hazardObjectsOwner != gameLayer || g_hazardObjectsCount != count) {
+            g_hazardObjects.clear();
+            for (auto* gameObject : CCArrayExt<GameObject*>(gameLayer->m_objects)) {
+                if (gameObject && (gameObject->m_objectType == GameObjectType::Hazard || gameObject->m_objectType == GameObjectType::AnimatedHazard)) {
+                    g_hazardObjects.push_back(gameObject);
+                }
+            }
+            g_hazardObjectsOwner = gameLayer;
+            g_hazardObjectsCount = count;
+        }
+        g_hazards.reserve(g_hazardObjects.size());
+        for (auto* gameObject : g_hazardObjects) {
+            {
                 CCRect const& bounds = gameObject->getObjectRect();
                 float const scale = std::max(std::fabs(gameObject->getScaleX()), std::fabs(gameObject->getScaleY()));
                 float const reach = 90.f + 2.f * std::max(bounds.size.width, bounds.size.height) + 2.f * std::max(0.f, gameObject->m_objectRadius) * scale;
@@ -17306,13 +17347,74 @@ finally {
     PlayLayer* g_orbCacheOwner = nullptr;
     unsigned g_orbCacheCount = 0;
     std::vector<RingObject*> g_orbCache;
+    std::vector<GameObject*> g_teleportCache;
 
     void clearOrbCache() {
         g_hazardOwner = nullptr;
         g_hazards.clear();
+        g_hazardObjectsOwner = nullptr;
+        g_hazardObjects.clear();
+        g_teleportCache.clear();
         g_orbCacheOwner = nullptr;
         g_orbCacheCount = 0;
         g_orbCache.clear();
+    }
+
+    void refreshOrbCache(PlayLayer* gameLayer) {
+        unsigned const objectCount = gameLayer->m_objects->count();
+        if (g_orbCacheOwner == gameLayer && g_orbCacheCount == objectCount) {
+            return;
+        }
+        constexpr uint64_t ORB_ONLY_TYPES =
+            typeBit(GameObjectType::YellowJumpRing) | typeBit(GameObjectType::PinkJumpRing) | typeBit(GameObjectType::RedJumpRing) |
+            typeBit(GameObjectType::GravityRing) | typeBit(GameObjectType::GreenRing) | typeBit(GameObjectType::DropRing) |
+            typeBit(GameObjectType::CustomRing) | typeBit(GameObjectType::DashRing) | typeBit(GameObjectType::GravityDashRing) |
+            typeBit(GameObjectType::SpiderOrb);
+        g_orbCache.clear();
+        g_teleportCache.clear();
+        for (auto* gameObject : CCArrayExt<GameObject*>(gameLayer->m_objects)) {
+            if (!gameObject) {
+                continue;
+            }
+            if (gameObject->m_objectType == GameObjectType::TeleportPortal) {
+                g_teleportCache.push_back(gameObject);
+                continue;
+            }
+            if (!(ORB_ONLY_TYPES & typeBit(gameObject->m_objectType))) {
+                continue;
+            }
+            if (auto* ringObject = typeinfo_cast<RingObject*>(gameObject)) {
+                g_orbCache.push_back(ringObject);
+            }
+        }
+        g_orbCacheOwner = gameLayer;
+        g_orbCacheCount = objectCount;
+    }
+
+    bool orbWithinReach(PlayLayer* gameLayer, PlayerObject* player1, PlayerObject* player2, int windowSimTicks) {
+        if (!gameLayer || !gameLayer->m_objects || !player1) {
+            return true;
+        }
+        refreshOrbCache(gameLayer);
+        float const tickLength = state.tickLengthSeconds > 0.0001f && state.tickLengthSeconds < 1.f ? state.tickLengthSeconds : 1.f / 240.f;
+        float const reach = static_cast<float>(windowSimTicks + 2) * 1000.f * tickLength + 150.f;
+        for (auto* playerObject : { player1, player2 }) {
+            if (!playerObject) {
+                continue;
+            }
+            float const playerX = playerObject->getPositionX();
+            for (auto* teleport : g_teleportCache) {
+                if (std::fabs(teleport->getPositionX() - playerX) <= reach) {
+                    return true;
+                }
+            }
+            for (auto* ringObject : g_orbCache) {
+                if (std::fabs(ringObject->getPositionX() - playerX) <= reach) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     bool orbAheadGeometric(PlayLayer* gameLayer, PlayerObject* player1, PlayerObject* player2, int windowTicks, bool anyMode) {
@@ -17331,25 +17433,7 @@ finally {
             lookAhead[index] = static_cast<float>(std::clamp(windowTicks, 1, anyMode ? ORB_BUFFER_MAX : 40)) * 1.4425f * speed + 20.f;
             directions[index] = playerObject->m_isGoingLeft ? -1.f : 1.f;
         }
-        unsigned const objectCount = gameLayer->m_objects->count();
-        if (g_orbCacheOwner != gameLayer || g_orbCacheCount != objectCount) {
-            constexpr uint64_t ORB_ONLY_TYPES =
-                typeBit(GameObjectType::YellowJumpRing) | typeBit(GameObjectType::PinkJumpRing) | typeBit(GameObjectType::RedJumpRing) |
-                typeBit(GameObjectType::GravityRing) | typeBit(GameObjectType::GreenRing) | typeBit(GameObjectType::DropRing) |
-                typeBit(GameObjectType::CustomRing) | typeBit(GameObjectType::DashRing) | typeBit(GameObjectType::GravityDashRing) |
-                typeBit(GameObjectType::SpiderOrb);
-            g_orbCache.clear();
-            for (auto* gameObject : CCArrayExt<GameObject*>(gameLayer->m_objects)) {
-                if (!gameObject || !(ORB_ONLY_TYPES & typeBit(gameObject->m_objectType))) {
-                    continue;
-                }
-                if (auto* ringObject = typeinfo_cast<RingObject*>(gameObject)) {
-                    g_orbCache.push_back(ringObject);
-                }
-            }
-            g_orbCacheOwner = gameLayer;
-            g_orbCacheCount = objectCount;
-        }
+        refreshOrbCache(gameLayer);
         for (auto* ringObject : g_orbCache) {
             CCPoint const ringPosition = ringObject->getPosition();
             for (int index = 0; index < 2; ++index) {
@@ -17370,6 +17454,9 @@ finally {
 
     bool armOrb(PlayLayer* gameLayer, PlayerObject* player1, PlayerObject* player2, bool isDual, int windowTicks) {
         int const windowSimTicks = st(std::clamp(windowTicks, 1, ORB_BUFFER_MAX));
+        if (!orbWithinReach(gameLayer, player1, player2, windowSimTicks)) {
+            return false;
+        }
         SimEnd simulationEnd;
         WorkFloorReset workFloorReset;
         int const previousAdvantage = g_advantageTicks;
@@ -17479,7 +17566,7 @@ finally {
             g_orbSearchFrameMs = 0.0;
         }
         double const orbFrameLimitMs = std::max({ BUDGET_REFERENCE_FRAME_MS * 0.5, std::min(frameDirector ? static_cast<double>(frameDirector->getDeltaTime()) * 250.0 : 0.0, 60.0),
-            afterdav::timing::workFloorMs(g_simTickMs, st(270), WORK_FLOOR_FACTOR, WORK_FLOOR_CAP_MS) * 2.0 });
+            afterdav::timing::workFloorMs(g_simTickMs, st(270), WORK_FLOOR_FACTOR, WORK_FLOOR_CAP_MS) });
         if (touching && g_orbScanFrom > 0 && g_orbSearchFrameMs > orbFrameLimitMs) {
             --g_orbScanFrom;
             pressNow = false;
