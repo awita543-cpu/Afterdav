@@ -1,4 +1,6 @@
-# DAV MOD 6.0.6
+# DAV MOD 6.0.7
+
+6.0.7: Shadow Mode is now a real layout and not a filter: no extra lag, black blocks and hazards over a white background and a visible wave trail.
 
 6.0.6: Bismuth gives many more fps on phones: draw ratio up to 24x, a faster auto ratio, reused frames that rarely fall back to full frames and a lighter draw for the GPU driver.
 

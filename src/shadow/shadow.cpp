@@ -2,14 +2,12 @@
 
 #include <Geode/Geode.hpp>
 #include <Geode/cocos/platform/CCGL.h>
-#include <Geode/modify/CCSprite.hpp>
 #include <Geode/modify/GameObject.hpp>
-#include <Geode/modify/CCSpriteBatchNode.hpp>
 #include <Geode/modify/PlayLayer.hpp>
 
 #include <algorithm>
 #include <cstdint>
-#include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 using namespace geode::prelude;
@@ -21,8 +19,9 @@ namespace {
 constexpr char const* KEY = "shadow-mode";
 constexpr uint32_t RELOAD_FRAMES = 12;
 constexpr uint32_t PROGRAM_CHECK_FRAMES = 90;
-constexpr uint32_t KIND_CACHE_FRAMES = 240;
-constexpr float FORCE_MARGIN = 900.f;
+constexpr float FORCE_MARGIN = 450.f;
+constexpr float BACKDROP_PAD = 200.f;
+constexpr uint32_t TICK_MASK = 7u;
 
 constexpr char const* VERTEX_SOURCE =
     "attribute vec4 a_position;\n"
@@ -53,23 +52,9 @@ struct State {
     bool failed = false;
     bool verify = true;
     uint32_t checked = 0;
-    unsigned objectCount = 0;
-    unsigned groundCount = 0;
-};
-
-struct Entry {
-    float x;
-    GameObject* object;
-};
-
-struct KindCache {
-    PlayLayer* layer = nullptr;
-    uint32_t cleared = 0;
-    std::unordered_map<CCNode*, uint8_t> kinds;
 };
 
 State g;
-KindCache cache;
 
 uint32_t frameNow() {
     auto* director = CCDirector::sharedDirector();
@@ -122,32 +107,17 @@ CCGLProgram* ensureProgram() {
     return g.program;
 }
 
-bool under(CCNode* node, CCNode* root) {
-    if (!node || !root) {
-        return false;
-    }
-    int depth = 0;
-    for (auto* parent = node->getParent(); parent && depth < 12; parent = parent->getParent(), ++depth) {
-        if (parent == root) {
-            return true;
-        }
-    }
-    return false;
-}
+struct Entry {
+    float x;
+    GameObject* object;
+};
 
-uint8_t classify(CCNode* node, PlayLayer* layer) {
-    if (under(node, layer->m_groundLayer) || under(node, layer->m_groundLayer2)) {
-        return 2;
-    }
-    if (node->getParent() == layer->m_objectLayer || under(node, layer->m_objectLayer)) {
-        return 1;
-    }
-    return 0;
-}
-
-}
-
-ccBlendFunc const FORCED_BLEND = { GL_ONE, GL_ONE_MINUS_SRC_ALPHA };
+struct Saved {
+    Ref<CCNode> node;
+    Ref<CCGLProgram> program;
+    ccBlendFunc blend = { GL_ONE, GL_ONE_MINUS_SRC_ALPHA };
+    bool blendKnown = false;
+};
 
 bool solidKind(GameObjectType type) {
     switch (type) {
@@ -159,6 +129,8 @@ bool solidKind(GameObjectType type) {
         default:
             return false;
     }
+}
+
 }
 
 bool on() {
@@ -180,82 +152,6 @@ CCGLProgram* program() {
     return ensureProgram();
 }
 
-unsigned kindOf(CCNode* node) {
-    auto* layer = PlayLayer::get();
-    if (!layer || !node) {
-        return 0;
-    }
-    uint32_t const now = frameNow();
-    if (cache.layer != layer || now - cache.cleared >= KIND_CACHE_FRAMES) {
-        cache.kinds.clear();
-        cache.layer = layer;
-        cache.cleared = now;
-    }
-    auto found = cache.kinds.find(node);
-    if (found != cache.kinds.end()) {
-        return found->second;
-    }
-    uint8_t const kind = classify(node, layer);
-    cache.kinds.emplace(node, kind);
-    return kind;
-}
-
-unsigned spriteKind(CCSprite* sprite) {
-    unsigned const kind = kindOf(sprite);
-    if (kind == 2) {
-        return 2;
-    }
-    if (kind == 1 && typeinfo_cast<GameObject*>(sprite) && !typeinfo_cast<PlayerObject*>(sprite)) {
-        return 1;
-    }
-    return 0;
-}
-
-void countDraw(bool ground) {
-    if (ground) {
-        ++g.groundCount;
-    }
-    else {
-        ++g.objectCount;
-    }
-}
-
-unsigned objectDraws() {
-    return g.objectCount;
-}
-
-unsigned groundDraws() {
-    return g.groundCount;
-}
-
-void paint() {
-    if (!on() || !PlayLayer::get()) {
-        return;
-    }
-    GLint viewport[4] = { 0, 0, 0, 0 };
-    glGetIntegerv(GL_VIEWPORT, viewport);
-    if (viewport[2] <= 0 || viewport[3] <= 0) {
-        return;
-    }
-    GLboolean const scissorWas = glIsEnabled(GL_SCISSOR_TEST);
-    GLint previousBox[4] = { 0, 0, 0, 0 };
-    if (scissorWas) {
-        glGetIntegerv(GL_SCISSOR_BOX, previousBox);
-    }
-    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
-    glEnable(GL_SCISSOR_TEST);
-    glScissor(viewport[0], viewport[1], viewport[2], viewport[3]);
-    glClearColor(1.f, 1.f, 1.f, 1.f);
-    glClear(GL_COLOR_BUFFER_BIT);
-    glClearColor(0.f, 0.f, 0.f, 1.f);
-    if (scissorWas) {
-        glScissor(previousBox[0], previousBox[1], previousBox[2], previousBox[3]);
-    }
-    else {
-        glDisable(GL_SCISSOR_TEST);
-    }
-}
-
 void invalidate() {
 #if defined(GEODE_IS_ANDROID) || defined(GEODE_IS_IOS)
     g.program = nullptr;
@@ -264,60 +160,10 @@ void invalidate() {
     g.verify = true;
 }
 
+void paint() {
 }
 
-class $modify(ShadowBatchNode, CCSpriteBatchNode) {
-    void draw() {
-        if (afterdav::shadow::on()) {
-            unsigned const kind = afterdav::shadow::kindOf(this);
-            if (kind != 0) {
-                if (auto* program = afterdav::shadow::program()) {
-                    afterdav::shadow::countDraw(kind == 2);
-                    auto* previous = this->getShaderProgram();
-                    if (previous) {
-                        previous->retain();
-                    }
-                    ccBlendFunc const blend = this->getBlendFunc();
-                    this->setShaderProgram(program);
-                    this->setBlendFunc(afterdav::shadow::FORCED_BLEND);
-                    CCSpriteBatchNode::draw();
-                    this->setBlendFunc(blend);
-                    this->setShaderProgram(previous);
-                    if (previous) {
-                        previous->release();
-                    }
-                    return;
-                }
-            }
-        }
-        CCSpriteBatchNode::draw();
-    }
-};
-
-class $modify(ShadowSprite, CCSprite) {
-    void draw() {
-        if (afterdav::shadow::on() && afterdav::shadow::spriteKind(this) != 0) {
-            if (auto* program = afterdav::shadow::program()) {
-                afterdav::shadow::countDraw(afterdav::shadow::kindOf(this) == 2);
-                auto* previous = this->getShaderProgram();
-                if (previous) {
-                    previous->retain();
-                }
-                ccBlendFunc const blend = this->getBlendFunc();
-                this->setShaderProgram(program);
-                this->setBlendFunc(afterdav::shadow::FORCED_BLEND);
-                CCSprite::draw();
-                this->setBlendFunc(blend);
-                this->setShaderProgram(previous);
-                if (previous) {
-                    previous->release();
-                }
-                return;
-            }
-        }
-        CCSprite::draw();
-    }
-};
+}
 
 class $modify(ShadowGameObject, GameObject) {
     void activateObject() {
@@ -336,24 +182,98 @@ class $modify(ShadowGameObject, GameObject) {
 
 class $modify(ShadowPlayLayer, PlayLayer) {
     struct Fields {
-        bool hidden = false;
+        bool applied = false;
+        CCGLProgram* used = nullptr;
+        Ref<CCLayerColor> backdrop;
+        std::vector<afterdav::shadow::Saved> saved;
+        std::unordered_set<CCNode*> known;
         bool backgroundWas = true;
         bool middleWas = true;
-        uint32_t shownFrames = 0;
-        unsigned baseObjects = 0;
-        unsigned baseGround = 0;
-        bool reported = false;
+        unsigned objectKids = 0;
+        uint32_t beat = 0;
         std::vector<afterdav::shadow::Entry> entries;
         unsigned built = 0xFFFFFFFFu;
+        HardStreak* trail[2] = { nullptr, nullptr };
+        ccBlendFunc trailBlend[2] = { { GL_SRC_ALPHA, GL_ONE }, { GL_SRC_ALPHA, GL_ONE } };
     };
+
+    void retarget(CCNode* node, CCGLProgram* program) {
+        auto* fields = m_fields.self();
+        if (!node || node->getShaderProgram() == program) {
+            return;
+        }
+        auto* batch = typeinfo_cast<CCSpriteBatchNode*>(node);
+        auto* sprite = batch ? nullptr : typeinfo_cast<CCSprite*>(node);
+        if (!batch && !sprite) {
+            return;
+        }
+        if (fields->known.insert(node).second) {
+            afterdav::shadow::Saved entry;
+            entry.node = node;
+            entry.program = node->getShaderProgram();
+            if (batch) {
+                entry.blend = batch->getBlendFunc();
+                entry.blendKnown = true;
+            }
+            else {
+                entry.blend = sprite->getBlendFunc();
+                entry.blendKnown = true;
+            }
+            fields->saved.push_back(std::move(entry));
+        }
+        ccBlendFunc const forced = { GL_ONE, GL_ONE_MINUS_SRC_ALPHA };
+        node->setShaderProgram(program);
+        if (batch) {
+            batch->setBlendFunc(forced);
+        }
+        else {
+            sprite->setBlendFunc(forced);
+        }
+    }
+
+    void walk(CCNode* root, CCGLProgram* program, int depth, bool inObject) {
+        if (!root || depth > 3) {
+            return;
+        }
+        auto* children = root->getChildren();
+        if (!children) {
+            return;
+        }
+        for (auto* child : CCArrayExt<CCNode*>(children)) {
+            if (!child || typeinfo_cast<PlayerObject*>(child)) {
+                continue;
+            }
+            if (typeinfo_cast<CCSpriteBatchNode*>(child)) {
+                this->retarget(child, program);
+                continue;
+            }
+            bool const object = typeinfo_cast<GameObject*>(child) != nullptr;
+            if (typeinfo_cast<CCSprite*>(child)) {
+                if (object || inObject) {
+                    this->retarget(child, program);
+                    this->walk(child, program, depth + 1, true);
+                }
+                continue;
+            }
+            if (depth < 2 && !typeinfo_cast<HardStreak*>(child)) {
+                this->walk(child, program, depth + 1, inObject);
+            }
+        }
+    }
 
     void sweepDecorations(bool hide) {
         if (!m_objects) {
             return;
         }
         for (auto* object : CCArrayExt<GameObject*>(m_objects)) {
-            if (object && object->m_objectType == GameObjectType::Decoration) {
+            if (!object) {
+                continue;
+            }
+            if (object->m_objectType == GameObjectType::Decoration) {
                 object->setVisible(!hide);
+            }
+            else if (hide && afterdav::shadow::solidKind(object->m_objectType)) {
+                object->setVisible(true);
             }
         }
     }
@@ -412,31 +332,139 @@ class $modify(ShadowPlayLayer, PlayLayer) {
         }
     }
 
+    void shapeTrails() {
+        auto* fields = m_fields.self();
+        PlayerObject* players[2] = { m_player1, m_player2 };
+        ccBlendFunc const wanted = { GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA };
+        for (int slot = 0; slot < 2; ++slot) {
+            auto* player = players[slot];
+            auto* trail = player ? player->m_waveTrail : nullptr;
+            if (!trail) {
+                continue;
+            }
+            if (fields->trail[slot] != trail) {
+                fields->trail[slot] = trail;
+                fields->trailBlend[slot] = trail->getBlendFunc();
+            }
+            ccBlendFunc const current = trail->getBlendFunc();
+            if (current.src != wanted.src || current.dst != wanted.dst) {
+                trail->setBlendFunc(wanted);
+            }
+        }
+    }
+
+    void restoreTrails() {
+        auto* fields = m_fields.self();
+        PlayerObject* players[2] = { m_player1, m_player2 };
+        for (int slot = 0; slot < 2; ++slot) {
+            auto* player = players[slot];
+            auto* trail = player ? player->m_waveTrail : nullptr;
+            if (trail && trail == fields->trail[slot]) {
+                trail->setBlendFunc(fields->trailBlend[slot]);
+            }
+            fields->trail[slot] = nullptr;
+        }
+    }
+
+    void applyShadow() {
+        auto* fields = m_fields.self();
+        auto* program = afterdav::shadow::program();
+        if (!program) {
+            return;
+        }
+        auto* director = CCDirector::sharedDirector();
+        if (!director) {
+            return;
+        }
+        if (!fields->backdrop) {
+            CCSize const win = director->getWinSize();
+            auto* layer = CCLayerColor::create(ccc4(255, 255, 255, 255),
+                win.width + afterdav::shadow::BACKDROP_PAD * 2.f, win.height + afterdav::shadow::BACKDROP_PAD * 2.f);
+            layer->setPosition(CCPoint(-afterdav::shadow::BACKDROP_PAD, -afterdav::shadow::BACKDROP_PAD));
+            fields->backdrop = layer;
+        }
+        if (!fields->backdrop->getParent()) {
+            this->addChild(fields->backdrop, -10000);
+        }
+        if (!fields->applied) {
+            fields->backgroundWas = m_background ? m_background->isVisible() : true;
+            fields->middleWas = m_middleground ? m_middleground->isVisible() : true;
+            this->sweepDecorations(true);
+            fields->built = 0xFFFFFFFFu;
+        }
+        fields->applied = true;
+        fields->used = program;
+        this->walk(m_objectLayer, program, 0, false);
+        this->walk(m_groundLayer, program, 0, false);
+        this->walk(m_groundLayer2, program, 0, false);
+        fields->objectKids = m_objectLayer ? m_objectLayer->getChildrenCount() : 0u;
+        if (m_background) {
+            m_background->setVisible(false);
+        }
+        if (m_middleground) {
+            m_middleground->setVisible(false);
+        }
+    }
+
+    void removeShadow() {
+        auto* fields = m_fields.self();
+        for (auto it = fields->saved.rbegin(); it != fields->saved.rend(); ++it) {
+            auto* node = it->node.data();
+            if (!node) {
+                continue;
+            }
+            if (it->program) {
+                node->setShaderProgram(it->program);
+            }
+            if (it->blendKnown) {
+                if (auto* batch = typeinfo_cast<CCSpriteBatchNode*>(node)) {
+                    batch->setBlendFunc(it->blend);
+                }
+                else if (auto* sprite = typeinfo_cast<CCSprite*>(node)) {
+                    sprite->setBlendFunc(it->blend);
+                }
+            }
+        }
+        fields->saved.clear();
+        fields->known.clear();
+        if (fields->backdrop && fields->backdrop->getParent()) {
+            fields->backdrop->removeFromParent();
+        }
+        this->restoreTrails();
+        this->sweepDecorations(false);
+        if (m_background) {
+            m_background->setVisible(fields->backgroundWas);
+        }
+        if (m_middleground) {
+            m_middleground->setVisible(fields->middleWas);
+        }
+        fields->applied = false;
+        fields->used = nullptr;
+        fields->entries.clear();
+        fields->built = 0xFFFFFFFFu;
+    }
+
+    void resetLevel() {
+        PlayLayer::resetLevel();
+        if (afterdav::shadow::on()) {
+            this->applyShadow();
+        }
+    }
+
     void postUpdate(float dt) {
         PlayLayer::postUpdate(dt);
         auto* fields = m_fields.self();
-        bool const active = afterdav::shadow::on();
-        if (active) {
-            if (fields->shownFrames == 0) {
-                fields->baseObjects = afterdav::shadow::objectDraws();
-                fields->baseGround = afterdav::shadow::groundDraws();
-                fields->reported = false;
+        if (afterdav::shadow::on()) {
+            auto* program = afterdav::shadow::program();
+            bool const tick = (++fields->beat & afterdav::shadow::TICK_MASK) == 0u;
+            if (!fields->applied || program != fields->used) {
+                this->applyShadow();
             }
-            if (!fields->reported && ++fields->shownFrames >= 180u) {
-                fields->reported = true;
-                unsigned const objects = afterdav::shadow::objectDraws() - fields->baseObjects;
-                unsigned const ground = afterdav::shadow::groundDraws() - fields->baseGround;
-                if (ground == 0) {
-                    log::warn("shadow ({}): the ground was not drawn through the black shader (objects {}). the ground keeps its normal color on this device", GEODE_PLATFORM_NAME, objects);
-                }
-                else {
-                    log::info("shadow ({}): black shader reached objects {} and ground {}", GEODE_PLATFORM_NAME, objects, ground);
-                }
+            else if (tick && m_objectLayer && m_objectLayer->getChildrenCount() != fields->objectKids) {
+                this->applyShadow();
             }
-            if (!fields->hidden) {
-                fields->backgroundWas = m_background ? m_background->isVisible() : true;
-                fields->middleWas = m_middleground ? m_middleground->isVisible() : true;
-                fields->hidden = true;
+            if (!fields->applied) {
+                return;
             }
             if (m_background && m_background->isVisible()) {
                 m_background->setVisible(false);
@@ -444,18 +472,13 @@ class $modify(ShadowPlayLayer, PlayLayer) {
             if (m_middleground && m_middleground->isVisible()) {
                 m_middleground->setVisible(false);
             }
-            this->enforceLayout();
+            this->shapeTrails();
+            if (tick) {
+                this->enforceLayout();
+            }
         }
-        else if (fields->hidden) {
-            fields->hidden = false;
-            fields->shownFrames = 0;
-            this->sweepDecorations(false);
-            if (m_background) {
-                m_background->setVisible(fields->backgroundWas);
-            }
-            if (m_middleground) {
-                m_middleground->setVisible(fields->middleWas);
-            }
+        else if (fields->applied) {
+            this->removeShadow();
         }
     }
 };

@@ -1,3 +1,17 @@
+# 6.0.7
+
+- Change: Shadow Mode is now a real layout and not a filter. Before, every batch of sprites was drawn with a black shader that was swapped in and out on every draw call and the screen was cleared on every frame, so the decorations still existed on top of the layout and cost frames.
+- Change: When Shadow Mode turns on, the level is rebuilt once. The black shader is set once on the object, ground and block sprites and stays there, the decorations are hidden, and a white backdrop layer is added behind the level. Nothing is swapped per draw call anymore and the white clear and the screen size queries on every frame are gone.
+- Change: Turning Shadow Mode off puts back the original shaders, blend modes, background, middleground and decorations in one step.
+- Fix: The wave trail is visible in Shadow Mode. It used an additive blend that disappears on a white background, so it is now drawn with a normal blend while Shadow Mode is on and gets its own blend back when you turn it off.
+- Change: The visibility check of decorations and solid blocks runs every 8 frames around the camera instead of every frame, and the sprite sweep only happens once when the mode turns on or the level restarts.
+- Change: The help and the setting description of Shadow Mode explain that it is a real layout.
+- Change: Smoother assist on phones. The prediction budget per click is capped by frame time on Android and iOS and shrinks by what the assist already spent this frame, so heavy searches no longer cause screen stutter. Slow phones get a click delay instead of a frame drop. (6.0.7 lag)
+- Fix: Dual mode portals, gravity portals and orbs are now tracked per player in the prediction, so both icons can use the same object.
+- Change: The prediction clears its work sets only when they hold something and skips empty collision logs.
+- Build: Help timing, delays, stages, spam assist and path assist are exactly the same as 6.0.6.
+- Build: Version is 6.0.7.
+
 # 6.0.6
 
 - New: Bismuth on phones can reuse up to 23 of every 24 frames instead of drawing them. The draw ratio goes from 12x up to 24x and phones now start at 8x instead of 4x. The first launch of this version re-applies the phone defaults once.
