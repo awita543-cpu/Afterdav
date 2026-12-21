@@ -148,10 +148,16 @@ struct KeyHash {
     }
 };
 
+struct AggrCfg;
+AggrCfg const& aggrCfg();
+bool aggrEnabled();
+
 struct Dedupe {
     PlayLayer* owner = nullptr;
     unsigned count = 0;
     unsigned beat = 0;
+    unsigned signature = 0;
+    bool deep = false;
     std::vector<GameObject*> removed;
 };
 
@@ -280,12 +286,28 @@ bool decorDrops(std::size_t rank, std::size_t total) {
     return (rank & 1u) != 0;
 }
 
+
+constexpr float AGGR_CELL = 60.f;
+constexpr float AGGR_PROTECT_WEIGHT = 2.5f;
+
+struct AggrCand {
+    GameObject* object = nullptr;
+    std::uint64_t cell = 0;
+    float area = 0.f;
+    float weight = 0.f;
+    std::uint32_t order = 0;
+};
+
+void collectAggressive(std::vector<GameObject*> const& pool, Targets const& targets, std::vector<GameObject*>& removed);
+
 void clearDedupe() {
     dedupe.removed.clear();
     dedupe.removed.shrink_to_fit();
     dedupe.owner = nullptr;
     dedupe.count = 0;
     dedupe.beat = 0;
+    dedupe.signature = 0;
+    dedupe.deep = false;
 }
 
 void buildDedupe(PlayLayer* layer) {
@@ -312,8 +334,10 @@ void buildDedupe(PlayLayer* layer) {
         }
         pool.push_back(object);
     }
+    bool const doDedupe = dedupeActive();
     std::vector<GameObject*> live;
     std::vector<char> gone;
+    if (doDedupe) {
     live.reserve(pool.size());
     gone.reserve(pool.size());
     std::unordered_map<size_t, std::uint32_t> seen;
@@ -419,12 +443,33 @@ void buildDedupe(PlayLayer* layer) {
         }
         first = last;
     }
+    }
+    if (aggrEnabled()) {
+        collectAggressive(pool, targets, dedupe.removed);
+    }
     std::sort(dedupe.removed.begin(), dedupe.removed.end(), [](GameObject* left, GameObject* right) {
         return left->getPositionX() < right->getPositionX();
     });
 }
 
+constexpr char const* KEY_AGGR_ON = "bismuth-aggr-on";
+constexpr char const* KEY_AGGR_STRENGTH = "bismuth-aggr-strength";
+constexpr char const* KEY_AGGR_FLAGS[4] = {
+    "bismuth-aggr-groups",
+    "bismuth-aggr-anim",
+    "bismuth-aggr-near",
+    "bismuth-aggr-deep",
+};
+constexpr int AGGR_DEFAULT_STRENGTH = 80;
+
+struct AggrCfg {
+    bool on = false;
+    int strength = AGGR_DEFAULT_STRENGTH;
+    bool flags[4] = { true, true, true, true };
+};
+
 struct Cache {
+    AggrCfg aggr;
     bool loaded = false;
     unsigned stamp = 0;
     bool master = false;
@@ -480,6 +525,13 @@ void reload() {
         value = static_cast<int>(mod->getSettingValue<int64_t>(KEY_RATIO));
     }
     g.ratio = std::clamp(value, RATIO_MIN, RATIO_MAX);
+    if (mod) {
+        g.aggr.on = mod->getSavedValue<bool>(KEY_AGGR_ON, false);
+        g.aggr.strength = std::clamp(static_cast<int>(mod->getSavedValue<int64_t>(KEY_AGGR_STRENGTH, AGGR_DEFAULT_STRENGTH)), AGGR_STRENGTH_MIN, AGGR_STRENGTH_MAX);
+        for (int index = 0; index < 4; ++index) {
+            g.aggr.flags[index] = mod->getSavedValue<bool>(KEY_AGGR_FLAGS[index], true);
+        }
+    }
     g.loaded = true;
     g.stamp = frameNow();
 }
@@ -487,6 +539,133 @@ void reload() {
 void ensure() {
     if (!g.loaded || frameNow() - g.stamp >= RELOAD_FRAMES) {
         reload();
+    }
+}
+
+AggrCfg const& aggrCfg() {
+    ensure();
+    return g.aggr;
+}
+
+bool aggrEnabled() {
+    ensure();
+    return g.master && g.aggr.on;
+}
+
+unsigned aggrSignature() {
+    ensure();
+    unsigned value = static_cast<unsigned>(g.aggr.strength) << 8;
+    for (int index = 0; index < 4; ++index) {
+        value |= g.aggr.flags[index] ? (1u << index) : 0u;
+    }
+    return g.master && g.aggr.on ? (value | 0x80000000u) : 0u;
+}
+
+void collectAggressive(std::vector<GameObject*> const& pool, Targets const& targets, std::vector<GameObject*>& removed) {
+    AggrCfg const& cfg = aggrCfg();
+    bool const useGroups = cfg.flags[static_cast<int>(Aggr::Groups)];
+    bool const useAnimated = cfg.flags[static_cast<int>(Aggr::Animated)];
+    bool const useNearby = cfg.flags[static_cast<int>(Aggr::Nearby)];
+    std::unordered_set<GameObject*> taken(removed.begin(), removed.end());
+    std::vector<AggrCand> cands;
+    cands.reserve(pool.size() / 2u);
+    std::uint32_t order = 0;
+    for (auto* object : pool) {
+        if (object->m_objectType != GameObjectType::Decoration) {
+            continue;
+        }
+        int const id = object->m_objectID;
+        if (id <= 0 || id > DECOR_ID_LIMIT) {
+            continue;
+        }
+        if (object->m_isDisabled || taken.count(object) != 0) {
+            continue;
+        }
+        if (!useAnimated && typeinfo_cast<EnhancedGameObject*>(object) != nullptr) {
+            continue;
+        }
+        if (!useGroups && !groupsFree(object, targets)) {
+            continue;
+        }
+        long const cellX = std::lround(std::floor(object->getPositionX() / AGGR_CELL));
+        long const cellY = std::lround(std::floor(object->getPositionY() / AGGR_CELL));
+        if (cellX < -524288 || cellX > 524287 || cellY < -32768 || cellY > 32767) {
+            continue;
+        }
+        AggrCand cand;
+        cand.object = object;
+        std::uint64_t group = 0;
+        if (!useNearby && object->m_groupCount > 0 && object->m_groups) {
+            group = static_cast<std::uint64_t>((*object->m_groups)[0]) & 0xFFFFu;
+        }
+        cand.cell = (static_cast<std::uint64_t>(cellX + 524288) << 40)
+            | (static_cast<std::uint64_t>(cellY + 32768) << 24)
+            | (group << 8);
+        CCSize const size = object->getScaledContentSize();
+        cand.area = std::fabs(size.width * size.height);
+        cand.weight = std::abs(object->getScaleX() * object->getScaleY());
+        cand.order = order++;
+        cands.push_back(cand);
+    }
+    if (cands.empty()) {
+        return;
+    }
+    float const ratio = static_cast<float>(cfg.strength) / 100.f;
+    std::size_t const target = static_cast<std::size_t>(static_cast<float>(cands.size()) * ratio);
+    auto const bigger = [](AggrCand const& left, AggrCand const& right) {
+        if (left.area != right.area) {
+            return left.area > right.area;
+        }
+        return left.order < right.order;
+    };
+    std::sort(cands.begin(), cands.end(), [&bigger](AggrCand const& left, AggrCand const& right) {
+        if (left.cell != right.cell) {
+            return left.cell < right.cell;
+        }
+        return bigger(left, right);
+    });
+    std::vector<char> dropped(cands.size(), 0);
+    std::size_t droppedCount = 0;
+    for (std::size_t first = 0; first < cands.size();) {
+        std::size_t last = first + 1;
+        while (last < cands.size() && cands[last].cell == cands[first].cell) {
+            ++last;
+        }
+        std::size_t const total = last - first;
+        std::size_t const keep = std::max<std::size_t>(1u, static_cast<std::size_t>(std::ceil(static_cast<float>(total) * (1.f - ratio))));
+        for (std::size_t rank = keep; rank < total; ++rank) {
+            if (cands[first + rank].weight >= AGGR_PROTECT_WEIGHT || droppedCount >= target) {
+                continue;
+            }
+            dropped[first + rank] = 1;
+            ++droppedCount;
+        }
+        first = last;
+    }
+    if (droppedCount < target) {
+        std::vector<std::uint32_t> rest;
+        rest.reserve(cands.size());
+        for (std::uint32_t index = 0; index < cands.size(); ++index) {
+            if (dropped[index] == 0 && cands[index].weight < AGGR_PROTECT_WEIGHT) {
+                rest.push_back(index);
+            }
+        }
+        std::sort(rest.begin(), rest.end(), [&cands](std::uint32_t left, std::uint32_t right) {
+            if (cands[left].area != cands[right].area) {
+                return cands[left].area < cands[right].area;
+            }
+            return cands[left].order < cands[right].order;
+        });
+        for (std::size_t index = 0; index < rest.size() && droppedCount < target; ++index) {
+            dropped[rest[index]] = 1;
+            ++droppedCount;
+        }
+    }
+    removed.reserve(removed.size() + droppedCount);
+    for (std::size_t index = 0; index < cands.size(); ++index) {
+        if (dropped[index] != 0) {
+            removed.push_back(cands[index].object);
+        }
     }
 }
 
@@ -566,6 +745,13 @@ void resetDefaults() {
     auto* mod = Mod::get();
     if (mod && mod->hasSetting(KEY_RATIO)) {
         mod->setSettingValue<int64_t>(KEY_RATIO, DEFAULT_RATIO);
+    }
+    if (mod) {
+        mod->setSavedValue<bool>(KEY_AGGR_ON, false);
+        mod->setSavedValue<int64_t>(KEY_AGGR_STRENGTH, AGGR_DEFAULT_STRENGTH);
+        for (int index = 0; index < 4; ++index) {
+            mod->setSavedValue<bool>(KEY_AGGR_FLAGS[index], true);
+        }
     }
     reload();
     resetAuto();
@@ -787,26 +973,100 @@ int dedupeRemoved() {
     return static_cast<int>(dedupe.removed.size());
 }
 
+namespace {
+
+bool removalActive() {
+    return dedupeActive() || aggrEnabled();
+}
+
+void resumeRemoved() {
+    if (dedupe.deep) {
+        for (auto* object : dedupe.removed) {
+            object->resumeSchedulerAndActions();
+        }
+    }
+    dedupe.deep = false;
+}
+
+}
+
+bool aggressiveOn() {
+    ensure();
+    return g.aggr.on;
+}
+
+bool aggressiveActive() {
+    return aggrEnabled();
+}
+
+void setAggressive(bool enabled) {
+    auto* mod = Mod::get();
+    if (mod) {
+        mod->setSavedValue<bool>(KEY_AGGR_ON, enabled);
+    }
+    reload();
+}
+
+bool aggressiveFlag(Aggr flag) {
+    ensure();
+    int const index = static_cast<int>(flag);
+    return index >= 0 && index < 4 && g.aggr.flags[index];
+}
+
+void setAggressiveFlag(Aggr flag, bool enabled) {
+    int const index = static_cast<int>(flag);
+    auto* mod = Mod::get();
+    if (mod && index >= 0 && index < 4) {
+        mod->setSavedValue<bool>(KEY_AGGR_FLAGS[index], enabled);
+    }
+    reload();
+}
+
+int aggressiveStrength() {
+    ensure();
+    return g.aggr.strength;
+}
+
+void setAggressiveStrength(int value) {
+    auto* mod = Mod::get();
+    if (mod) {
+        mod->setSavedValue<int64_t>(KEY_AGGR_STRENGTH, std::clamp(value, AGGR_STRENGTH_MIN, AGGR_STRENGTH_MAX));
+    }
+    reload();
+}
+
 void applyDedupe(PlayLayer* layer) {
-    if (!layer || !dedupeActive()) {
+    if (!layer || !removalActive()) {
         if (!dedupe.removed.empty() && layer == dedupe.owner) {
+            resumeRemoved();
             dedupe.removed.clear();
+            dedupe.signature = 0;
         }
         return;
     }
     unsigned const count = layer->m_objects ? layer->m_objects->count() : 0u;
-    if (dedupe.owner != layer || dedupe.count != count) {
+    unsigned const signature = aggrSignature() ^ (dedupeActive() ? 0x40000000u : 0u);
+    if (dedupe.owner != layer || dedupe.count != count || dedupe.signature != signature) {
+        if (dedupe.owner == layer) {
+            resumeRemoved();
+        }
         buildDedupe(layer);
+        dedupe.signature = signature;
     }
+    bool const deep = aggrEnabled() && aggressiveFlag(Aggr::Deep);
     for (auto* object : dedupe.removed) {
         object->m_isGroupDisabled = true;
         object->m_isNoTouch = true;
         object->setVisible(false);
+        if (deep) {
+            object->pauseSchedulerAndActions();
+        }
     }
+    dedupe.deep = deep;
 }
 
 void keepDedupe(PlayLayer* layer) {
-    if (dedupe.removed.empty() || dedupe.owner != layer || !dedupeActive()) {
+    if (dedupe.removed.empty() || dedupe.owner != layer || !removalActive()) {
         return;
     }
     unsigned const count = layer->m_objects ? layer->m_objects->count() : 0u;

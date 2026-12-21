@@ -68,6 +68,25 @@ bool thinActive();
 bool freezeActive();
 int dedupeRemoved();
 
+enum class Aggr {
+    Groups,
+    Animated,
+    Nearby,
+    Deep,
+};
+
+constexpr int AGGR_STRENGTH_MIN = 20;
+constexpr int AGGR_STRENGTH_MAX = 80;
+constexpr int AGGR_STRENGTH_STEP = 10;
+
+bool aggressiveOn();
+bool aggressiveActive();
+void setAggressive(bool enabled);
+bool aggressiveFlag(Aggr flag);
+void setAggressiveFlag(Aggr flag, bool enabled);
+int aggressiveStrength();
+void setAggressiveStrength(int value);
+
 enum class Reason {
     Disabled,
     NoFrame,

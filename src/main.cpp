@@ -4350,7 +4350,7 @@ finally {
                 "Theme: 46 colors for the whole panel, red is the default.\nGlow, style (glass, classic or potato), panel size and font size.\nSounds picks your click sound. Click sound, button look and button on/off are in the top row.\nExport copies your setup as text, import loads it back.\nTutorial replays the quick tour. Diagnostics copies version, device, settings and the last log lines for a bug report.\nCredits shows who made the mod.",
                 "Ticks per mode lets each vehicle (cube, ship, ball, ufo, wave, robot, spider, swing) use its own delay instead of the stage one.\nAuto means that mode follows the stage.\nTop row -5 / +5, bottom row - / +, tap a tile to go back to auto.",
                 "Hold your spam and the mod clicks for you at a steady, even rate. Stop and you get the button back.\nTrigger cps: how fast you must spam to start it (3 to 50).\nQuick start: takes over after 2 clicks instead of 3.\nGo straight: ship, wave, ufo and swing keep their height.\nMatch speed: copies your own spam speed.\nEach mode tile turns it on or off and sets its cps.",
-                "<cy>RESOLUTION</c>\n\nDraws the whole game at a lower resolution to gain fps, then stretches it to your screen. The panel stays sharp.\n\nResolution goes from 100% (normal) down to 20%. Use - / + or tap a preset.\n\nBlurry smooths the stretched image. Pixelated keeps hard square pixels. Mixed blends both looks.\n\nMSAA 4x smooths jagged edges (Windows only).\n\nBelow the controls you can see how many pixels the game is really drawing.\n\nThe buttons at the bottom switch between the resolution, simple mode, bismuth, boost and extra pages.\n\n<cy>SIMPLE MODE</c>\n\nThe big button turns it on or off. Then pick what to remove: player, effect and level particles, icon trail, fade trail, rings, impacts, spawn effect, the wave trail and more. Each option works alone or together.\n\nBetter culling skips drawing particles outside the screen. The wave trail stays visible unless you hide it. ALL BUT WAVE picks everything except the wave, NONE clears every option.\n\n<cr>SHADOW MODE</c> is the last button of this page. It is off by default. It turns the level into a real layout: decorations are hidden, every block and hazard is built in black over a white background and the wave trail stays visible. It is not a filter drawn on top, so it does not add lag. Beating levels with it on is not allowed, and the game warns you when you turn it on.\n\n<cy>BISMUTH (BETA)</c>\n\nHeavy level fps module. It is off by default and every option can be turned on or off on its own.\n\n<cg>Draw divide:</c> the game logic and your input run on every turn but only 1 of every N frames is really drawn. The - / + buttons pick N (2x to 24x). The frames in between cost almost nothing. On phones the reused frames keep their GPU state cached and tolerate faster camera and icon movement, and the auto ratio climbs faster up to 24x.\n\n<cg>Only when slow:</c> divides only while the game is under its target fps and picks the ratio by itself.\n\n<cg>Unlock fps:</c> removes the frame limit while bismuth is on. It can heat the device.\n\n<cg>Trim effects:</c> on phones it lowers the resolution by itself only while the game is slow and thins the particles.\n\n<cg>Hard culling:</c> pauses the particles outside and near the screen.\n\n<cg>Sharp player:</c> draws the player area in full on the frames in between.\n\n<cg>Remove duplicates:</c> when a level starts, identical stacked blocks, hazards and decorations are reduced to one, and decorations of the same kind that are almost on top of each other are thinned by about half (more when very crowded), keeping the biggest ones. Obstacles, triggers, orbs, portals and grouped objects are never touched, except exact copies.\n\n<cg>No glow:</c> turns off the glow of every object when a level starts. It saves a lot of drawing in decorated levels.\n\n<cg>Auto ratio:</c> picks the draw divide ratio by itself from how long drawing takes compared to the game logic. On phones it measures a full frame against a reused frame and moves the ratio by itself.\n\n<cg>Thin particles:</c> cuts the particle emission to half while bismuth is on.\n\n<cg>Freeze far particles:</c> pauses the particles that are far outside the screen until they come back.\n\nRESET puts every bismuth option back to its default.\n\n<cy>BOOST</c>\n\n<cg>Frame extrapolation:</c> skips drawing some frames and shows the last one moved with the camera. RATIO says how many frames share one real frame and AUTO does it only when the game is slow.\n\n<cg>Dynamic res:</c> lowers the resolution by itself under load and raises it back. The resolution of the first page is its maximum and FLOOR its minimum.\n\n<cg>Particle budget:</c> draws only LIMIT particle systems per frame and skips the ones far outside the screen.\n\n<cg>Auto lite:</c> hides particles, trails, rings, impacts and spawn effects while the game is slow and brings them back after. The wave trail is never touched.\n\n<cy>UNLOCK FPS</c>\n\nRemoves the frame limit of the game on PC, Mac, Android and iOS and turns vsync off where the system allows it. On iOS the limit is your screen refresh rate. The gear opens the limits: 60, 120, 144, 240, 360, no limit or extreme. Below them the lock box accepts any limit from 10 to 99999: type it and it applies when you stop typing. Extreme forces the highest possible rate and can heat the device and drain the battery, so it asks you to tap it twice.",
+                "<cy>RESOLUTION</c>\n\nDraws the whole game at a lower resolution to gain fps, then stretches it to your screen. The panel stays sharp.\n\nResolution goes from 100% (normal) down to 20%. Use - / + or tap a preset.\n\nBlurry smooths the stretched image. Pixelated keeps hard square pixels. Mixed blends both looks.\n\nMSAA 4x smooths jagged edges (Windows only).\n\nBelow the controls you can see how many pixels the game is really drawing.\n\nThe buttons at the bottom switch between the resolution, simple mode, bismuth, boost and extra pages.\n\n<cy>SIMPLE MODE</c>\n\nThe big button turns it on or off. Then pick what to remove: player, effect and level particles, icon trail, fade trail, rings, impacts, spawn effect, the wave trail and more. Each option works alone or together.\n\nBetter culling skips drawing particles outside the screen. The wave trail stays visible unless you hide it. ALL BUT WAVE picks everything except the wave, NONE clears every option.\n\n<cr>SHADOW MODE</c> is the last button of this page. It is off by default. It turns the level into a real layout: decorations are hidden, every block and hazard is built in black over a white background and the wave trail stays visible. It is not a filter drawn on top, so it does not add lag. Beating levels with it on is not allowed, and the game warns you when you turn it on.\n\n<cy>BISMUTH (BETA)</c>\n\nHeavy level fps module. It is off by default and every option can be turned on or off on its own.\n\n<cg>Draw divide:</c> the game logic and your input run on every turn but only 1 of every N frames is really drawn. The - / + buttons pick N (2x to 24x). The frames in between cost almost nothing. On phones the reused frames keep their GPU state cached and tolerate faster camera and icon movement, and the auto ratio climbs faster up to 24x.\n\n<cg>Only when slow:</c> divides only while the game is under its target fps and picks the ratio by itself.\n\n<cg>Unlock fps:</c> removes the frame limit while bismuth is on. It can heat the device.\n\n<cg>Trim effects:</c> on phones it lowers the resolution by itself only while the game is slow and thins the particles.\n\n<cg>Hard culling:</c> pauses the particles outside and near the screen.\n\n<cg>Sharp player:</c> draws the player area in full on the frames in between.\n\n<cg>Remove duplicates:</c> when a level starts, identical stacked blocks, hazards and decorations are reduced to one, and decorations of the same kind that are almost on top of each other are thinned by about half (more when very crowded), keeping the biggest ones. Obstacles, triggers, orbs, portals and grouped objects are never touched, except exact copies.\n\n<cg>No glow:</c> turns off the glow of every object when a level starts. It saves a lot of drawing in decorated levels.\n\n<cg>Auto ratio:</c> picks the draw divide ratio by itself from how long drawing takes compared to the game logic. On phones it measures a full frame against a reused frame and moves the ratio by itself.\n\n<cg>Thin particles:</c> cuts the particle emission to half while bismuth is on.\n\n<cg>Freeze far particles:</c> pauses the particles that are far outside the screen until they come back.\n\n<cg>Aggressive mode:</c> when a level starts or restarts it hides up to 80% of the redundant decoration without collision, even grouped or animated, and stops the processing of the hidden objects. The gear next to it sets the strength, ignoring groups, animated decoration, nearby objects of different groups and the processing stop. Obstacles, hitboxes, triggers, orbs, portals and physics are never touched.\n\nRESET puts every bismuth option back to its default.\n\n<cy>BOOST</c>\n\n<cg>Frame extrapolation:</c> skips drawing some frames and shows the last one moved with the camera. RATIO says how many frames share one real frame and AUTO does it only when the game is slow.\n\n<cg>Dynamic res:</c> lowers the resolution by itself under load and raises it back. The resolution of the first page is its maximum and FLOOR its minimum.\n\n<cg>Particle budget:</c> draws only LIMIT particle systems per frame and skips the ones far outside the screen.\n\n<cg>Auto lite:</c> hides particles, trails, rings, impacts and spawn effects while the game is slow and brings them back after. The wave trail is never touched.\n\n<cy>UNLOCK FPS</c>\n\nRemoves the frame limit of the game on PC, Mac, Android and iOS and turns vsync off where the system allows it. On iOS the limit is your screen refresh rate. The gear opens the limits: 60, 120, 144, 240, 360, no limit or extreme. Below them the lock box accepts any limit from 10 to 99999: type it and it applies when you stop typing. Extreme forces the highest possible rate and can heat the device and drain the battery, so it asks you to tap it twice.",
                 "Opens the list of versions so you can update or go back to an older one.",
                 "PATH ASSIST: the mod steers while you spam, in wave, ship, ufo and swing.\nPAGE 1: path assist on/off. Human shake: moves like a person. Look further: plans ahead more. Fast start: 2 clicks. Starts at: cps that activates it. Sees ahead: reaction distance. Shake amount and delay. Wall space. Modes and max cps.\nPAGE 2: Portals: keeps helping after portals. Stay level: avoids drifting up or down. Light mode: more fps. See orbs: avoids deadly orbs. Wave and ship sight: how far it looks. Extra gap: more room from spikes. Level range: allowed drift. Work per frame: more is precise, less gives fps. Tight spots: extra moves in narrow places.\nPAGE 3: Portal start: helps right at the portal if you were clicking. Preload: less stutter. Max precision: never skips planning. Never give up. React early. Portal clicks and wait. Retry after. Turn pause.\nTap the bottom box to change page.",
             },
@@ -4360,7 +4360,7 @@ finally {
                 "Tema: 46 colores para todo el panel, el rojo es el de fábrica.\nBrillo, estilo (cristal, clásico o patata), tamaño del panel y del texto.\nSonidos elige el sonido de tu clic. El sonido de clic, el estilo del botón y el botón flotante están en la fila de arriba.\nExportar copia tu configuración como texto, importar la carga de nuevo.\nTutorial repite el recorrido rápido. Diagnóstico copia versión, dispositivo, ajustes y las últimas líneas del registro para reportar un fallo.\nCréditos muestra quién hizo el mod.",
                 "Ticks por modo deja que cada vehículo (cube, nave, ball, ufo, wave, robot, spider, swing) use su propio retraso en vez del de la etapa.\nAuto significa que ese modo sigue la etapa.\nFila de arriba -5 / +5, abajo - / +, toca un recuadro para volver a auto.",
                 "Mantén tu spam y el mod clickea por ti a un ritmo constante y parejo. Cuando paras, recuperas el botón.\nCps de activación: qué tan rápido debes spamear para que empiece (3 a 50).\nInicio rápido: toma el control tras 2 clics en vez de 3.\nIr recto: nave, wave, ufo y swing mantienen su altura.\nIgualar velocidad: copia tu propia velocidad de spam.\nCada recuadro de modo lo activa o apaga y fija sus cps.",
-                "<cy>RESOLUCIÓN</c>\n\nDibuja todo el juego a menor resolución para ganar fps y lo estira a tu pantalla. El panel se ve nítido igual.\n\nLa resolución va de 100% (normal) a 20%. Usa - / + o toca un preset.\n\nBorroso suaviza la imagen estirada. Pixelado deja píxeles cuadrados duros. Mixto combina ambos looks.\n\nMSAA 4x suaviza los bordes dentados (solo Windows).\n\nDebajo de los controles ves cuántos píxeles dibuja realmente el juego.\n\nLos botones de abajo cambian entre las páginas de resolución, modo simple, bismuth, boost y extra.\n\n<cy>MODO SIMPLE</c>\n\nEl botón grande lo activa o apaga. Luego elige qué quitar: partículas del jugador, de efectos y del nivel, trail del icono, trail fade, anillos, impactos, efecto de spawn, el trail del wave y más. Cada opción funciona sola o junto a otras.\n\nMejor culling evita dibujar partículas fuera de la pantalla. El trail del wave se queda visible salvo que lo ocultes. TODO MENOS WAVE elige todo menos el wave, NINGUNO limpia todas las opciones.\n\n<cr>SHADOW MODE</c> es el último botón de esta página. Viene apagado por defecto. Convierte el nivel en un layout real: las decoraciones se ocultan, cada bloque y pincho se construye en negro sobre un fondo blanco y el trail del wave se sigue viendo. No es un filtro dibujado encima, así que no mete lag. Pasarse niveles con él activado no está permitido, y el juego te avisa al activarlo.\n\n<cy>BISMUTH (BETA)</c>\n\nMódulo de fps para niveles pesados. Viene apagado por defecto y cada opción se activa o apaga por separado.\n\n<cg>Draw divide:</c> la lógica del juego y tus clics corren en cada vuelta pero solo 1 de cada N frames se dibuja de verdad. Los botones - / + eligen N (de 2x a 24x). Los frames intermedios casi no cuestan. En celular los frames reutilizados guardan su estado de GPU y toleran más movimiento de cámara e icono, y el ratio auto sube más rápido hasta 24x.\n\n<cg>Solo si hay lag:</c> divide solo mientras el juego va por debajo de sus fps objetivo y elige el ratio solo.\n\n<cg>Desbloquear fps:</c> quita el límite de fps mientras bismuth está activo. Puede calentar el equipo.\n\n<cg>Recorte de efectos:</c> en celular baja la resolución sola solo mientras el juego va lento y adelgaza las partículas.\n\n<cg>Culling agresivo:</c> pausa las partículas fuera y cerca de la pantalla.\n\n<cg>Jugador nítido:</c> dibuja completa el área del jugador en los frames intermedios.\n\n<cg>Quitar duplicados:</c> al empezar el nivel, los bloques, pinchos y decoraciones idénticos apilados se reducen a uno, y las decoraciones del mismo tipo casi superpuestas se reducen a la mitad (más si hay mucha concentración), conservando las más grandes. Los obstáculos, triggers, orbes, portales y objetos con grupos nunca se tocan, salvo copias exactas.\n\n<cg>Sin glow:</c> apaga el brillo de todos los objetos al empezar el nivel. Ahorra mucho dibujo en niveles decorados.\n\n<cg>Ratio auto:</c> elige solo el ratio de draw divide según lo que tarda el dibujo comparado con la lógica del juego. En celular mide un frame completo contra uno reutilizado y mueve el ratio solo.\n\n<cg>Partículas finas:</c> reduce a la mitad la emisión de partículas mientras bismuth está activo.\n\n<cg>Congelar partículas lejanas:</c> pausa las partículas que están muy fuera de la pantalla hasta que vuelven.\n\nRESTABLECER devuelve cada opción de bismuth a su valor por defecto.\n\n<cy>BOOST</c>\n\n<cg>Extrapolación de frames:</c> omite dibujar algunos frames y muestra el último movido con la cámara. RATIO dice cuántos frames comparten un frame real y AUTO lo hace solo cuando el juego va lento.\n\n<cg>Res dinámica:</c> baja la resolución sola bajo carga y la sube de nuevo. La resolución de la primera página es su máximo y MÍNIMO su piso.\n\n<cg>Límite de partículas:</c> dibuja solo TOPE sistemas por frame y omite los que están lejos de la pantalla.\n\n<cg>Auto lite:</c> oculta partículas, trails, anillos, impactos y efectos de spawn mientras el juego va lento y los devuelve después. El trail del wave nunca se toca.\n\n<cy>DESBLOQUEAR FPS</c>\n\nQuita el límite de fps del juego en PC, Mac, Android e iOS y apaga el vsync donde el sistema lo permite. En iOS el tope es la frecuencia de tu pantalla. El engranaje abre los límites: 60, 120, 144, 240, 360, sin límite o extremo. Debajo hay una caja de bloqueo que acepta cualquier límite de 10 a 99999: escríbelo y se aplica cuando dejas de escribir. Extremo fuerza el máximo posible y puede calentar el equipo y gastar batería, por eso pide tocarlo dos veces.",
+                "<cy>RESOLUCIÓN</c>\n\nDibuja todo el juego a menor resolución para ganar fps y lo estira a tu pantalla. El panel se ve nítido igual.\n\nLa resolución va de 100% (normal) a 20%. Usa - / + o toca un preset.\n\nBorroso suaviza la imagen estirada. Pixelado deja píxeles cuadrados duros. Mixto combina ambos looks.\n\nMSAA 4x suaviza los bordes dentados (solo Windows).\n\nDebajo de los controles ves cuántos píxeles dibuja realmente el juego.\n\nLos botones de abajo cambian entre las páginas de resolución, modo simple, bismuth, boost y extra.\n\n<cy>MODO SIMPLE</c>\n\nEl botón grande lo activa o apaga. Luego elige qué quitar: partículas del jugador, de efectos y del nivel, trail del icono, trail fade, anillos, impactos, efecto de spawn, el trail del wave y más. Cada opción funciona sola o junto a otras.\n\nMejor culling evita dibujar partículas fuera de la pantalla. El trail del wave se queda visible salvo que lo ocultes. TODO MENOS WAVE elige todo menos el wave, NINGUNO limpia todas las opciones.\n\n<cr>SHADOW MODE</c> es el último botón de esta página. Viene apagado por defecto. Convierte el nivel en un layout real: las decoraciones se ocultan, cada bloque y pincho se construye en negro sobre un fondo blanco y el trail del wave se sigue viendo. No es un filtro dibujado encima, así que no mete lag. Pasarse niveles con él activado no está permitido, y el juego te avisa al activarlo.\n\n<cy>BISMUTH (BETA)</c>\n\nMódulo de fps para niveles pesados. Viene apagado por defecto y cada opción se activa o apaga por separado.\n\n<cg>Draw divide:</c> la lógica del juego y tus clics corren en cada vuelta pero solo 1 de cada N frames se dibuja de verdad. Los botones - / + eligen N (de 2x a 24x). Los frames intermedios casi no cuestan. En celular los frames reutilizados guardan su estado de GPU y toleran más movimiento de cámara e icono, y el ratio auto sube más rápido hasta 24x.\n\n<cg>Solo si hay lag:</c> divide solo mientras el juego va por debajo de sus fps objetivo y elige el ratio solo.\n\n<cg>Desbloquear fps:</c> quita el límite de fps mientras bismuth está activo. Puede calentar el equipo.\n\n<cg>Recorte de efectos:</c> en celular baja la resolución sola solo mientras el juego va lento y adelgaza las partículas.\n\n<cg>Culling agresivo:</c> pausa las partículas fuera y cerca de la pantalla.\n\n<cg>Jugador nítido:</c> dibuja completa el área del jugador en los frames intermedios.\n\n<cg>Quitar duplicados:</c> al empezar el nivel, los bloques, pinchos y decoraciones idénticos apilados se reducen a uno, y las decoraciones del mismo tipo casi superpuestas se reducen a la mitad (más si hay mucha concentración), conservando las más grandes. Los obstáculos, triggers, orbes, portales y objetos con grupos nunca se tocan, salvo copias exactas.\n\n<cg>Sin glow:</c> apaga el brillo de todos los objetos al empezar el nivel. Ahorra mucho dibujo en niveles decorados.\n\n<cg>Ratio auto:</c> elige solo el ratio de draw divide según lo que tarda el dibujo comparado con la lógica del juego. En celular mide un frame completo contra uno reutilizado y mueve el ratio solo.\n\n<cg>Partículas finas:</c> reduce a la mitad la emisión de partículas mientras bismuth está activo.\n\n<cg>Congelar partículas lejanas:</c> pausa las partículas que están muy fuera de la pantalla hasta que vuelven.\n\n<cg>Modo agresivo:</c> al empezar o reiniciar el nivel oculta hasta el 80% de la decoración redundante sin colisión, incluso con grupos o animada, y detiene el procesamiento de los objetos ocultos. La tuerca al lado ajusta la fuerza, ignorar grupos, decoración animada, objetos cercanos de distintos grupos y la detención del proceso. Obstáculos, hitboxes, triggers, orbes, portales y físicas nunca se tocan.\n\nRESTABLECER devuelve cada opción de bismuth a su valor por defecto.\n\n<cy>BOOST</c>\n\n<cg>Extrapolación de frames:</c> omite dibujar algunos frames y muestra el último movido con la cámara. RATIO dice cuántos frames comparten un frame real y AUTO lo hace solo cuando el juego va lento.\n\n<cg>Res dinámica:</c> baja la resolución sola bajo carga y la sube de nuevo. La resolución de la primera página es su máximo y MÍNIMO su piso.\n\n<cg>Límite de partículas:</c> dibuja solo TOPE sistemas por frame y omite los que están lejos de la pantalla.\n\n<cg>Auto lite:</c> oculta partículas, trails, anillos, impactos y efectos de spawn mientras el juego va lento y los devuelve después. El trail del wave nunca se toca.\n\n<cy>DESBLOQUEAR FPS</c>\n\nQuita el límite de fps del juego en PC, Mac, Android e iOS y apaga el vsync donde el sistema lo permite. En iOS el tope es la frecuencia de tu pantalla. El engranaje abre los límites: 60, 120, 144, 240, 360, sin límite o extremo. Debajo hay una caja de bloqueo que acepta cualquier límite de 10 a 99999: escríbelo y se aplica cuando dejas de escribir. Extremo fuerza el máximo posible y puede calentar el equipo y gastar batería, por eso pide tocarlo dos veces.",
                 "Abre la lista de versiones para actualizar o volver a una anterior.",
                 "PATH ASSIST: el mod dirige mientras spameas, en wave, nave, ufo y swing.\nPÁGINA 1: activar o apagar. Movimiento humano: se mueve como persona. Ver más lejos: anticipa más. Inicio rápido: 2 clics. Se activa a: cps que lo encienden. Anticipación: con cuánto adelanto reacciona. Cuánto y cuándo tiembla. Distancia a paredes. Modos y cps máximos.\nPÁGINA 2: Portales: sigue ayudando tras un portal. Mantener nivel: evita subir o bajar de más. Modo ligero: más fps. Ver orbes: evita orbes mortales. Alcance wave y nave: cuánto mira. Espacio extra: más lejos de pinchos. Margen de nivel: desvío permitido. Cálculo por frame: más precisa, menos da fps. Pasillos estrechos: movimientos extra.\nPÁGINA 3: Inicio en portal: ayuda al entrar si venías clickeando. Precargar: menos tirón. Máx. precisión: nunca salta cálculos. No rendirse. Girar antes. Clics y espera de portal. Reintento. Pausa al girar.\nToca el cuadro de abajo para cambiar de página.",
             },
@@ -5417,10 +5417,12 @@ finally {
     }
     constexpr int FPS_PAGE_COUNT = 5;
     constexpr int FPS_PAGE_ORDER[FPS_PAGE_COUNT] = { 0, 1, 4, 2, 3 };
-    constexpr int BISMUTH_TILE_COUNT = 15;
-    constexpr int BISMUTH_ROW[BISMUTH_TILE_COUNT] = { 0, 0, 1, 1, 2, 2, 3, 3, 4, 5, 5, 4, 6, 6, 7 };
-    constexpr int BISMUTH_SPAN[BISMUTH_TILE_COUNT] = { 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 4 };
-    constexpr int BISMUTH_COL[BISMUTH_TILE_COUNT] = { 0, 2, 0, 2, 0, 2, 0, 2, 0, 0, 2, 2, 0, 2, 0 };
+    constexpr int BISMUTH_TILE_COUNT = 17;
+    constexpr int BISMUTH_AGGR_TILE = 15;
+    constexpr int BISMUTH_GEAR_TILE = 16;
+    constexpr int BISMUTH_ROW[BISMUTH_TILE_COUNT] = { 0, 0, 1, 1, 2, 2, 3, 3, 4, 5, 5, 4, 6, 6, 7, 7, 7 };
+    constexpr int BISMUTH_SPAN[BISMUTH_TILE_COUNT] = { 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 1 };
+    constexpr int BISMUTH_COL[BISMUTH_TILE_COUNT] = { 0, 2, 0, 2, 0, 2, 0, 2, 0, 0, 2, 2, 0, 2, 0, 2, 3 };
     constexpr float BISMUTH_ROW_Y[8] = { 288.f, 260.f, 232.f, 204.f, 176.f, 148.f, 120.f, 92.f };
     constexpr float BISMUTH_ROW_H = 24.f;
     constexpr float BISMUTH_INFO_Y[3] = { 78.f, 60.f, 42.f };
@@ -6804,6 +6806,7 @@ finally {
         CCLabelBMFont* m_simpleInfoLabels[3] = {};
         CCNode* m_bismuthPane = nullptr;
         std::string m_bismuthSignature;
+        bool m_bismuthCfg = false;
         CCDrawNode* m_bismuthBar = nullptr;
         CCLabelBMFont* m_bismuthLabels[BISMUTH_TILE_COUNT] = {};
         CCLabelBMFont* m_bismuthInfoLabels[3] = {};
@@ -8635,6 +8638,7 @@ finally {
         for (int index = 0; index < 3; ++index) { m_simpleInfoLabels[index] = nullptr; }
         m_bismuthPane = nullptr;
         m_bismuthSignature.clear();
+        m_bismuthCfg = false;
         m_bismuthBar = nullptr;
         for (int index = 0; index < BISMUTH_TILE_COUNT; ++index) { m_bismuthLabels[index] = nullptr; }
         for (int index = 0; index < 3; ++index) { m_bismuthInfoLabels[index] = nullptr; }
@@ -12138,15 +12142,33 @@ finally {
         }
     }
 
+    void drawBismuthGear(CCDrawNode* node, CCPoint const& center, float radius, ccColor4F color) {
+        for (int tooth = 0; tooth < 8; ++tooth) {
+            float const angle = static_cast<float>(tooth) * 0.78539816f;
+            CCPoint const direction(std::cos(angle), std::sin(angle));
+            node->drawSegment(
+                ccpAdd(center, ccpMult(direction, radius * 0.66f)),
+                ccpAdd(center, ccpMult(direction, radius)),
+                1.5f,
+                color
+            );
+        }
+        node->drawCircle(center, radius * 0.7f, color4(0, 0, 0, 0), 1.6f, color, 22);
+        node->drawCircle(center, radius * 0.24f, color, 0.f, color4(0, 0, 0, 0), 14);
+    }
+
     void AfterdavOverlay::refreshBismuth() {
         if (!m_bismuthBar || !m_bismuthPane) {
             return;
         }
         bool const es = uiSpanish();
         bool const master = bismuth::masterOn();
+        bool const cfg = m_bismuthCfg;
         int const ratio = bismuth::ratio();
         int const shown = bismuth::effectiveRatio();
+        int const strength = bismuth::aggressiveStrength();
         bool on[BISMUTH_TILE_COUNT] = {};
+        bool hidden[BISMUTH_TILE_COUNT] = {};
         on[0] = master;
         on[2] = bismuth::optionOn(bismuth::Opt::Divide);
         on[3] = bismuth::optionOn(bismuth::Opt::Smart);
@@ -12159,7 +12181,19 @@ finally {
         on[12] = bismuth::optionOn(bismuth::Opt::AutoRatio);
         on[13] = bismuth::optionOn(bismuth::Opt::Thin);
         on[14] = bismuth::optionOn(bismuth::Opt::Freeze);
-        std::string signature = fmt::format("{}|{}|{}|{}", es, master, ratio, shown);
+        on[BISMUTH_AGGR_TILE] = bismuth::aggressiveOn();
+        if (cfg) {
+            for (int index = 0; index < BISMUTH_TILE_COUNT; ++index) {
+                hidden[index] = !(index <= 5 || index == 9 || index == 10);
+                on[index] = false;
+            }
+            on[0] = bismuth::aggressiveOn();
+            on[2] = bismuth::aggressiveFlag(bismuth::Aggr::Groups);
+            on[3] = bismuth::aggressiveFlag(bismuth::Aggr::Animated);
+            on[4] = bismuth::aggressiveFlag(bismuth::Aggr::Nearby);
+            on[5] = bismuth::aggressiveFlag(bismuth::Aggr::Deep);
+        }
+        std::string signature = fmt::format("{}|{}|{}|{}|{}|{}", es, master, ratio, shown, cfg, strength);
         for (int index = 0; index < BISMUTH_TILE_COUNT; ++index) {
             signature += on[index] ? '1' : '0';
         }
@@ -12168,7 +12202,10 @@ finally {
             m_bismuthSignature = signature;
             glass::clear(m_bismuthBar);
             for (int index = 0; index < BISMUTH_TILE_COUNT; ++index) {
-                bool const action = index == 1 || index == 9 || index == 10;
+                if (hidden[index]) {
+                    continue;
+                }
+                bool const action = cfg ? (index == 1 || index == 9 || index == 10) : (index == 1 || index == 9 || index == 10 || index == BISMUTH_GEAR_TILE);
                 bool const lit = on[index];
                 if (action) {
                     drawCurvedRect(m_bismuthBar, bismuthTileRect(index), 8.f, color4(accentColor(), 34), color4(accentColor(), 130), 1.f);
@@ -12186,10 +12223,42 @@ finally {
                     m_bismuthLabels[index]->setColor(action ? onSurfaceStrong() : (lit ? onSurfaceStrong() : softTextColor()));
                 }
             }
+            if (!cfg) {
+                auto const gearRect = bismuthTileRect(BISMUTH_GEAR_TILE);
+                drawBismuthGear(m_bismuthBar, CCPoint(gearRect.getMidX(), gearRect.getMidY()), 7.f, color4(onSurfaceStrong(), 235));
+            }
         }
 
         float const labelWidth = SPAM_COL_W * 2.f - 14.f;
         auto const state = [es](bool value) { return std::string(es ? (value ? "sí" : "no") : (value ? "on" : "off")); };
+        if (cfg) {
+            for (int index = 0; index < BISMUTH_TILE_COUNT; ++index) {
+                if (hidden[index]) {
+                    spamSetText(m_bismuthLabels[index], " ", 0.5f, labelWidth);
+                }
+            }
+            spamSetText(m_bismuthLabels[0], fmt::format("{}: {}", es ? "modo agresivo" : "aggressive mode", state(on[0])), 0.56f, labelWidth);
+            spamSetText(m_bismuthLabels[1], es ? "volver" : "back", 0.56f, labelWidth);
+            spamSetText(m_bismuthLabels[2], fmt::format("{}: {}", es ? "ignorar grupos" : "ignore groups", state(on[2])), 0.52f, labelWidth);
+            spamSetText(m_bismuthLabels[3], fmt::format("{}: {}", es ? "ocultar animada" : "hide animated", state(on[3])), 0.52f, labelWidth);
+            spamSetText(m_bismuthLabels[4], fmt::format("{}: {}", es ? "cercanos entre grupos" : "nearby across groups", state(on[4])), 0.52f, labelWidth);
+            spamSetText(m_bismuthLabels[5], fmt::format("{}: {}", es ? "congelar proceso" : "stop processing", state(on[5])), 0.52f, labelWidth);
+            spamSetText(m_bismuthLabels[9], fmt::format("- {} ({}%)", es ? "fuerza" : "strength", strength), 0.56f, labelWidth);
+            spamSetText(m_bismuthLabels[10], fmt::format("+ {} ({}%)", es ? "fuerza" : "strength", strength), 0.56f, labelWidth);
+            std::string const cfgLine1 = es
+                ? fmt::format("modo agresivo: oculta hasta el {}% de la decoración redundante sin colisión", strength)
+                : fmt::format("aggressive mode: hides up to {}% of the redundant decoration without collision", strength);
+            std::string const cfgLine2 = es
+                ? "nunca toca obstáculos, hitboxes, colisiones, triggers, orbes, portales ni físicas. se aplica al empezar o reiniciar el nivel"
+                : "it never touches obstacles, hitboxes, collisions, triggers, orbs, portals or physics. it applies when the level starts or restarts";
+            std::string const cfgLine3 = es
+                ? fmt::format("objetos ocultos: {}", bismuth::dedupeRemoved())
+                : fmt::format("hidden objects: {}", bismuth::dedupeRemoved());
+            spamSetText(m_bismuthInfoLabels[0], cfgLine1, 0.44f, SPAM_INNER_W - 4.f);
+            spamSetText(m_bismuthInfoLabels[1], cfgLine2, 0.44f, SPAM_INNER_W - 4.f);
+            spamSetText(m_bismuthInfoLabels[2], cfgLine3, 0.44f, SPAM_INNER_W - 4.f);
+            return;
+        }
         spamSetText(m_bismuthLabels[0], es ? (master ? "bismuth (beta): on" : "bismuth (beta): off")
                                            : (master ? "bismuth (beta): on" : "bismuth (beta): off"), 0.62f, labelWidth);
         spamSetText(m_bismuthLabels[1], es ? "restablecer" : "reset", 0.56f, labelWidth);
@@ -12203,7 +12272,9 @@ finally {
         spamSetText(m_bismuthLabels[11], fmt::format("{}: {}", es ? "sin glow" : "no glow", state(on[11])), 0.52f, labelWidth);
         spamSetText(m_bismuthLabels[12], fmt::format("{}: {}", es ? "ratio auto" : "auto ratio", state(on[12])), 0.52f, labelWidth);
         spamSetText(m_bismuthLabels[13], fmt::format("{}: {}", es ? "partículas finas" : "thin particles", state(on[13])), 0.52f, labelWidth);
-        spamSetText(m_bismuthLabels[14], fmt::format("{}: {}", es ? "congelar partículas lejanas" : "freeze far particles", state(on[14])), 0.52f, SPAM_COL_W * 4.f);
+        spamSetText(m_bismuthLabels[14], fmt::format("{}: {}", es ? "congelar partículas lejanas" : "freeze far particles", state(on[14])), 0.52f, labelWidth);
+        spamSetText(m_bismuthLabels[BISMUTH_AGGR_TILE], fmt::format("{}: {}", es ? "agresivo" : "aggressive", state(on[BISMUTH_AGGR_TILE])), 0.46f, SPAM_COL_W - 10.f);
+        spamSetText(m_bismuthLabels[BISMUTH_GEAR_TILE], " ", 0.5f, SPAM_COL_W - 10.f);
         spamSetText(m_bismuthLabels[9], fmt::format("- draw ratio ({}x)", ratio), 0.56f, labelWidth);
         spamSetText(m_bismuthLabels[10], fmt::format("+ draw ratio ({}x)", ratio), 0.56f, labelWidth);
 
@@ -15457,6 +15528,31 @@ finally {
 
         if (target == HitTarget::BismuthTile) {
             int const slot = m_pressedStageSlot;
+            if (m_bismuthCfg) {
+                switch (slot) {
+                    case 0: bismuth::setAggressive(!bismuth::aggressiveOn()); break;
+                    case 1: m_bismuthCfg = false; break;
+                    case 2: bismuth::setAggressiveFlag(bismuth::Aggr::Groups, !bismuth::aggressiveFlag(bismuth::Aggr::Groups)); break;
+                    case 3: bismuth::setAggressiveFlag(bismuth::Aggr::Animated, !bismuth::aggressiveFlag(bismuth::Aggr::Animated)); break;
+                    case 4: bismuth::setAggressiveFlag(bismuth::Aggr::Nearby, !bismuth::aggressiveFlag(bismuth::Aggr::Nearby)); break;
+                    case 5: bismuth::setAggressiveFlag(bismuth::Aggr::Deep, !bismuth::aggressiveFlag(bismuth::Aggr::Deep)); break;
+                    case 9: bismuth::setAggressiveStrength(bismuth::aggressiveStrength() - bismuth::AGGR_STRENGTH_STEP); break;
+                    case 10: bismuth::setAggressiveStrength(bismuth::aggressiveStrength() + bismuth::AGGR_STRENGTH_STEP); break;
+                    default: break;
+                }
+                refreshFps();
+                return;
+            }
+            if (slot == BISMUTH_AGGR_TILE) {
+                bismuth::setAggressive(!bismuth::aggressiveOn());
+                refreshFps();
+                return;
+            }
+            if (slot == BISMUTH_GEAR_TILE) {
+                m_bismuthCfg = true;
+                refreshFps();
+                return;
+            }
             switch (slot) {
                 case 0: {
                     bool const next = !bismuth::masterOn();
@@ -16830,6 +16926,7 @@ finally {
         auto* const hazardDirector = CCDirector::get();
         unsigned const hazardFrame = hazardDirector ? static_cast<unsigned>(hazardDirector->getTotalFrames()) : 0u;
         bool rebuild = g_hazardOwner != gameLayer || g_hazardCount != count;
+        bool const structural = rebuild;
         if (!rebuild && hazardFrame != g_hazardSyncFrame) {
             g_hazardSyncFrame = hazardFrame;
             size_t const total = g_hazards.size();
@@ -16850,6 +16947,31 @@ finally {
         }
         g_hazardBuildFrame = hazardFrame;
         g_hazardSyncCursor = 0;
+        if (!structural) {
+            for (auto& entry : g_hazards) {
+                entry.x = entry.object->getPositionX();
+            }
+            size_t shifts = 0;
+            size_t const limit = g_hazards.size() * 6u + 64u;
+            bool exhausted = false;
+            for (size_t index = 1; index < g_hazards.size() && !exhausted; ++index) {
+                GhostHazard const moving = g_hazards[index];
+                size_t slot = index;
+                while (slot > 0 && g_hazards[slot - 1].x > moving.x) {
+                    g_hazards[slot] = g_hazards[slot - 1];
+                    --slot;
+                    if (++shifts > limit) {
+                        exhausted = true;
+                        break;
+                    }
+                }
+                g_hazards[slot] = moving;
+            }
+            if (exhausted) {
+                std::sort(g_hazards.begin(), g_hazards.end(), [](auto const& a, auto const& b) { return a.x < b.x; });
+            }
+            return;
+        }
         g_hazards.clear();
         if (g_hazardObjectsOwner != gameLayer || g_hazardObjectsCount != count) {
             g_hazardObjects.clear();
@@ -17345,10 +17467,17 @@ finally {
         return objectId == 1704 || objectId == 1751;
     }
 
+    struct XRef {
+        float x;
+        GameObject* object;
+    };
+
     PlayLayer* g_orbCacheOwner = nullptr;
     unsigned g_orbCacheCount = 0;
-    std::vector<RingObject*> g_orbCache;
-    std::vector<GameObject*> g_teleportCache;
+    unsigned g_orbDriftFrame = 0;
+    constexpr float ORB_DRIFT_SLACK = 150.f;
+    std::vector<XRef> g_orbCache;
+    std::vector<XRef> g_teleportCache;
 
     void clearOrbCache() {
         g_hazardOwner = nullptr;
@@ -17361,9 +17490,42 @@ finally {
         g_orbCache.clear();
     }
 
+    void sortXRefs(std::vector<XRef>& refs) {
+        std::sort(refs.begin(), refs.end(), [](XRef const& left, XRef const& right) { return left.x < right.x; });
+    }
+
     void refreshOrbCache(PlayLayer* gameLayer) {
         unsigned const objectCount = gameLayer->m_objects->count();
         if (g_orbCacheOwner == gameLayer && g_orbCacheCount == objectCount) {
+            auto* driftDirector = CCDirector::get();
+            unsigned const driftFrame = driftDirector ? static_cast<unsigned>(driftDirector->getTotalFrames()) : 0u;
+            if (driftFrame - g_orbDriftFrame < 2u) {
+                return;
+            }
+            g_orbDriftFrame = driftFrame;
+            bool drifted = false;
+            for (auto const& entry : g_orbCache) {
+                if (std::fabs(entry.object->getPositionX() - entry.x) > ORB_DRIFT_SLACK * 0.5f) {
+                    drifted = true;
+                    break;
+                }
+            }
+            for (auto const& entry : g_teleportCache) {
+                if (drifted) {
+                    break;
+                }
+                drifted = std::fabs(entry.object->getPositionX() - entry.x) > ORB_DRIFT_SLACK * 0.5f;
+            }
+            if (drifted) {
+                for (auto& entry : g_orbCache) {
+                    entry.x = entry.object->getPositionX();
+                }
+                for (auto& entry : g_teleportCache) {
+                    entry.x = entry.object->getPositionX();
+                }
+                sortXRefs(g_orbCache);
+                sortXRefs(g_teleportCache);
+            }
             return;
         }
         constexpr uint64_t ORB_ONLY_TYPES =
@@ -17378,18 +17540,42 @@ finally {
                 continue;
             }
             if (gameObject->m_objectType == GameObjectType::TeleportPortal) {
-                g_teleportCache.push_back(gameObject);
+                g_teleportCache.push_back({ gameObject->getPositionX(), gameObject });
                 continue;
             }
             if (!(ORB_ONLY_TYPES & typeBit(gameObject->m_objectType))) {
                 continue;
             }
             if (auto* ringObject = typeinfo_cast<RingObject*>(gameObject)) {
-                g_orbCache.push_back(ringObject);
+                g_orbCache.push_back({ ringObject->getPositionX(), ringObject });
             }
         }
+        sortXRefs(g_orbCache);
+        sortXRefs(g_teleportCache);
         g_orbCacheOwner = gameLayer;
         g_orbCacheCount = objectCount;
+    }
+
+    template <class Visitor>
+    bool anyInRange(std::vector<XRef> const& refs, float low, float high, Visitor&& visitor) {
+        auto it = std::lower_bound(refs.begin(), refs.end(), low - ORB_DRIFT_SLACK,
+            [](XRef const& entry, float value) { return entry.x < value; });
+        for (; it != refs.end() && it->x <= high + ORB_DRIFT_SLACK; ++it) {
+            if (visitor(it->object)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    void warmBufferCaches(PlayLayer* gameLayer) {
+        if (!gameLayer || !gameLayer->m_objects || state.isSimulating || !state.ghostPlayer1) {
+            return;
+        }
+        indexHazards(gameLayer);
+        if (state.orbBufferEnabled) {
+            refreshOrbCache(gameLayer);
+        }
     }
 
     bool orbWithinReach(PlayLayer* gameLayer, PlayerObject* player1, PlayerObject* player2, int windowSimTicks) {
@@ -17404,15 +17590,12 @@ finally {
                 continue;
             }
             float const playerX = playerObject->getPositionX();
-            for (auto* teleport : g_teleportCache) {
-                if (std::fabs(teleport->getPositionX() - playerX) <= reach) {
-                    return true;
-                }
-            }
-            for (auto* ringObject : g_orbCache) {
-                if (std::fabs(ringObject->getPositionX() - playerX) <= reach) {
-                    return true;
-                }
+            auto const closeEnough = [playerX, reach](GameObject* object) {
+                return std::fabs(object->getPositionX() - playerX) <= reach;
+            };
+            if (anyInRange(g_teleportCache, playerX - reach, playerX + reach, closeEnough)
+                || anyInRange(g_orbCache, playerX - reach, playerX + reach, closeEnough)) {
+                return true;
             }
         }
         return false;
@@ -17423,31 +17606,24 @@ finally {
             return false;
         }
         PlayerObject* players[2] = { player1, player2 };
-        float lookAhead[2] = { 0.f, 0.f };
-        float directions[2] = { 1.f, 1.f };
+        refreshOrbCache(gameLayer);
         for (int index = 0; index < 2; ++index) {
             auto* playerObject = players[index];
             if (!playerObject || !(anyMode || playerObject->m_isBird || playerObject->m_isSwing)) {
                 continue;
             }
             float const speed = std::max(0.3f, std::fabs(playerObject->m_playerSpeed));
-            lookAhead[index] = static_cast<float>(std::clamp(windowTicks, 1, anyMode ? ORB_BUFFER_MAX : 40)) * 1.4425f * speed + 20.f;
-            directions[index] = playerObject->m_isGoingLeft ? -1.f : 1.f;
-        }
-        refreshOrbCache(gameLayer);
-        for (auto* ringObject : g_orbCache) {
-            CCPoint const ringPosition = ringObject->getPosition();
-            for (int index = 0; index < 2; ++index) {
-                auto* playerObject = players[index];
-                if (!playerObject || lookAhead[index] <= 0.f) {
-                    continue;
-                }
-                CCPoint const playerPosition = playerObject->getPosition();
-                float const deltaX = (ringPosition.x - playerPosition.x) * directions[index];
+            float const lookAhead = static_cast<float>(std::clamp(windowTicks, 1, anyMode ? ORB_BUFFER_MAX : 40)) * 1.4425f * speed + 20.f;
+            float const direction = playerObject->m_isGoingLeft ? -1.f : 1.f;
+            CCPoint const playerPosition = playerObject->getPosition();
+            auto const ahead = [&](GameObject* ringObject) {
+                CCPoint const ringPosition = ringObject->getPosition();
+                float const deltaX = (ringPosition.x - playerPosition.x) * direction;
                 float const deltaY = std::fabs(ringPosition.y - playerPosition.y);
-                if (deltaX > 8.f && deltaX <= lookAhead[index] && deltaY <= 70.f) {
-                    return true;
-                }
+                return deltaX > 8.f && deltaX <= lookAhead && deltaY <= 70.f;
+            };
+            if (anyInRange(g_orbCache, playerPosition.x - lookAhead, playerPosition.x + lookAhead, ahead)) {
+                return true;
             }
         }
         return false;
@@ -20392,6 +20568,9 @@ class $modify(BufPlayerObject, PlayerObject) {
             ++currentTick;
             if ((state.isEnabled || g_pathCfg.enabled) && !state.ghostPlayer1 && !state.isSimulating) {
                 ensureGhosts(gameLayer);
+            }
+            if (state.isEnabled && state.ghostPlayer1 && gameLayer && (currentTick & 1) == 0) {
+                warmBufferCaches(gameLayer);
             }
             if (((g_pathCfg.enabled && g_pathPrewarm) || state.isEnabled) && state.ghostPlayer1 && g_pathWarmed != state.ghostPlayer1 && gameLayer && currentTick > 2) {
                 g_pathWarmed = state.ghostPlayer1;
