@@ -1,4 +1,4 @@
-# Unreleased
+# 6.1.7
 
 - New: Bismuth remove duplicates now also thins crowded decoration of any kind. Decoration is grouped in 45 unit cells, the biggest 8 are kept and only a third of the rest survives. Large decorations are always kept. Obstacles, hitboxes, triggers and orbs are never touched.
 - Change: Hidden duplicates are re-hidden in a 1700 unit window instead of 2600, so the per tick pass walks fewer objects.

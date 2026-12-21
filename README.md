@@ -1,4 +1,4 @@
-# DAV MOD 6.1.6
+# DAV MOD 6.1.7
 
 6.1.6: a plain jump is no longer swallowed by the orb buffer when it survives without the orb, and the orb buffer probe and scan use a smaller reserve of work per frame.
 6.1.5: the orb and cube assist of 6.1.4 without the extra lag. Clicks far from any orb skip the orb scan, the time reserve is shared inside a frame and capped lower, and the hazard index rebuilds from a cached list.
