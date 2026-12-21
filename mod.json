@@ -1528,6 +1528,12 @@
       "description": "pauses the particles that are far outside the screen until they come back",
       "default": false
     },
+    "bismuth-light": {
+      "type": "bool",
+      "name": "light",
+      "description": "stops portal and pickup animations and hides redundant portals while bismuth is on",
+      "default": false
+    },
     "extrap-title": {
       "type": "title",
       "name": "frame extrapolation",

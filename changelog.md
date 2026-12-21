@@ -2,7 +2,16 @@
 
 Esta versión consolida todos los cambios publicados desde 6.1.6 hasta 6.1.8 bajo una única versión estable.
 
-ALE ME LA PELA
+## Bismuth light
+- New: LIGHT switch at the bottom of the Bismuth page (off by default, needs Bismuth on).
+- New: LIGHT pauses the cocos actions of portals and collectibles and skips their shine effect.
+- New: LIGHT hides a collected pickup at once and stops its pickup actions.
+- New: LIGHT removes the portal, size and dual rings of the player.
+- New: LIGHT draws one of each run of equal portals (same ID, rotation, scale and flip, within 300 x 90 units, no different portal of the same category in between) and one of each stack of equal pickups within 12 units. The next pickup of a stack is shown when the visible one is collected.
+- New: hidden objects are not activated again, so they are not sent to the renderer. Hitboxes, activation and counters are not modified.
+- Safety: grouped objects and teleport portals are never hidden. Secret coins and user coins are not touched.
+- Change: the Bismuth page rows are 2 units shorter to fit the new switch.
+
 ## Corrección de compilación de 6.1.6 estable
 - Build: Se corrigió la lambda de selección parcial de Bismuth para acceder a `cands`, que tiene almacenamiento estático, sin intentar capturarla. Esto elimina el error de compilación `cannot be captured because it does not have automatic storage duration` en los targets que compilan este archivo compartido.
 

@@ -1,4 +1,5 @@
 #include "bismuth.hpp"
+#include "light.hpp"
 
 #include <Geode/Geode.hpp>
 
@@ -18,6 +19,7 @@
 #include <Geode/modify/GJBaseGameLayer.hpp>
 #include <Geode/modify/GameObject.hpp>
 #include <Geode/modify/PlayLayer.hpp>
+#include <Geode/modify/PlayerObject.hpp>
 
 using namespace geode::prelude;
 
@@ -39,13 +41,14 @@ constexpr char const* KEYS[OPT_COUNT] = {
     "bismuth-auto",
     "bismuth-thin",
     "bismuth-freeze",
+    "bismuth-light",
 };
 #if defined(GEODE_IS_ANDROID) || defined(GEODE_IS_IOS)
-constexpr bool DEFAULTS[OPT_COUNT] = { false, true, true, true, true, false, true, true, true, true, true };
+constexpr bool DEFAULTS[OPT_COUNT] = { false, true, true, true, true, false, true, true, true, true, true, false };
 constexpr int DEFAULT_RATIO = 8;
 constexpr bool MOBILE = true;
 #else
-constexpr bool DEFAULTS[OPT_COUNT] = { true, true, true, false, true, false, false, false, false, false, false };
+constexpr bool DEFAULTS[OPT_COUNT] = { true, true, true, false, true, false, false, false, false, false, false, false };
 constexpr int DEFAULT_RATIO = 3;
 constexpr bool MOBILE = false;
 #endif
@@ -1345,6 +1348,10 @@ bool freezeActive() {
     return engagedWith(Opt::Freeze);
 }
 
+bool lightActive() {
+    return engagedWith(Opt::Light);
+}
+
 int dedupeRemoved() {
     return static_cast<int>(dedupe.items.size());
 }
@@ -1708,10 +1715,38 @@ class $modify(BismuthBaseLayer, GJBaseGameLayer) {
 
 class $modify(BismuthGameObject, GameObject) {
     void activateObject() {
-        if (afterdav::bismuth::dormant(this)) {
+        if (afterdav::bismuth::dormant(this) || afterdav::bismuth::light::hidden(this)) {
             return;
         }
         GameObject::activateObject();
+        afterdav::bismuth::light::settle(this);
+    }
+
+    void playShineEffect() {
+        if (afterdav::bismuth::light::quiet(this)) {
+            return;
+        }
+        GameObject::playShineEffect();
+    }
+};
+
+class $modify(BismuthPlayerObject, PlayerObject) {
+    void spawnPortalCircle(ccColor3B color, float radius) {
+        if (!afterdav::bismuth::lightActive()) {
+            PlayerObject::spawnPortalCircle(color, radius);
+        }
+    }
+
+    void spawnScaleCircle() {
+        if (!afterdav::bismuth::lightActive()) {
+            PlayerObject::spawnScaleCircle();
+        }
+    }
+
+    void spawnDualCircle() {
+        if (!afterdav::bismuth::lightActive()) {
+            PlayerObject::spawnDualCircle();
+        }
     }
 };
 
@@ -1721,12 +1756,14 @@ class $modify(BismuthPlayLayer, PlayLayer) {
 
         ~Fields() {
             afterdav::bismuth::releaseOwner(owner);
+            afterdav::bismuth::light::releaseOwner(owner);
         }
     };
 
 #if GEODE_COMP_GD_VERSION >= 22090
     bool init(GJGameLevel* level, bool dontCreateObjects) {
         afterdav::bismuth::resetDedupe();
+        afterdav::bismuth::light::release();
         afterdav::bismuth::resetAuto();
         m_fields->owner = this;
         afterdav::bismuth::resetSession();
@@ -1738,6 +1775,7 @@ class $modify(BismuthPlayLayer, PlayLayer) {
 #else
     bool init(GJGameLevel* level, bool useReplay, bool dontCreateObjects) {
         afterdav::bismuth::resetDedupe();
+        afterdav::bismuth::light::release();
         afterdav::bismuth::resetAuto();
         m_fields->owner = this;
         afterdav::bismuth::resetSession();
@@ -1753,6 +1791,7 @@ class $modify(BismuthPlayLayer, PlayLayer) {
             afterdav::bismuth::reportSession();
         }
         afterdav::bismuth::resetDedupe();
+        afterdav::bismuth::light::release();
         PlayLayer::onQuit();
         afterdav::bismuth::trimTextures();
     }
@@ -1766,8 +1805,10 @@ class $modify(BismuthPlayLayer, PlayLayer) {
 
     void resetLevel() {
         afterdav::bismuth::syncDedupe(this);
+        afterdav::bismuth::light::prepare(this);
         PlayLayer::resetLevel();
         afterdav::bismuth::applyDedupe(this);
+        afterdav::bismuth::light::apply(this);
     }
 
     void updateVisibility(float dt) {
@@ -1786,5 +1827,6 @@ class $modify(BismuthPlayLayer, PlayLayer) {
             afterdav::bismuth::trackFrame();
         }
         afterdav::bismuth::keepDedupe(this, dt);
+        afterdav::bismuth::light::tick(this);
     }
 };

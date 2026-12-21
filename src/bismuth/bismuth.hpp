@@ -10,7 +10,7 @@ namespace afterdav::bismuth {
 
 inline constexpr int RATIO_MIN = 2;
 inline constexpr int RATIO_MAX = 24;
-inline constexpr int OPT_COUNT = 11;
+inline constexpr int OPT_COUNT = 12;
 
 enum class Opt {
     Divide,
@@ -24,6 +24,7 @@ enum class Opt {
     AutoRatio,
     Thin,
     Freeze,
+    Light,
 };
 
 char const* optKey(Opt option);
@@ -67,6 +68,7 @@ bool glowActive();
 bool autoActive();
 bool thinActive();
 bool freezeActive();
+bool lightActive();
 int dedupeRemoved();
 
 enum class Tune {
