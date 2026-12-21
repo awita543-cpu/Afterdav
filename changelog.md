@@ -14,6 +14,9 @@
 - Fix: Changing the aggressive strength or flags, or the remove duplicates option, restores the objects before classifying again. Before, objects that were no longer discarded could stay disabled.
 - Fix: Discarded objects are retained while they are listed, so the lists cannot point to destroyed or reused objects.
 - Fix: Text objects and counter labels are never discarded. Two different texts in the same spot could be treated as duplicates.
+- Change: With dynamic resolution on (Bismuth trim on phones turns it on), frames are drawn straight to the screen while the resolution is at 100% and no frame is going to be reused. Before, every one of those frames went through an extra render texture pass.
+- Change: Draw Divide and frame extrapolation on the same path pause after 90 frames in a row where the camera or the player make reuse impossible, then tries again with a short probe. While paused at 100% resolution it skips the render texture.
+- Fix: Discarded objects that belong to a group are checked again around the player near the start position, as well as in the fixed number per pass. Before, one that was shown again could stay visible for a while.
 - Build: Tick Saver, Input Buffer and Orb Buffer are untouched.
 
 # 6.1.7

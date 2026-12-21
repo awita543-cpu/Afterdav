@@ -63,6 +63,9 @@ constexpr int SETTLE_FRAMES = 20;
 constexpr int AUTO_INTERVAL = 6;
 constexpr int FUTILE_LIMIT = 90;
 constexpr int FUTILE_PAUSE = 600;
+constexpr int FORCED_LIMIT = 90;
+constexpr int FORCED_PAUSE = 90;
+constexpr int FORCED_PROBE = 8;
 constexpr double FUTILE_RATIO = 0.8;
 constexpr int VIEWPORT_REFRESH = 30;
 constexpr int SCISSOR_REFRESH = 30;
@@ -190,6 +193,7 @@ struct State {
     int settle = 0;
     int futile = 0;
     int pauseExtrap = 0;
+    int forced = 0;
     unsigned sceneKids = 0;
     float share = 0.f;
     bool boost = false;
@@ -1450,6 +1454,15 @@ void tickFrame() {
     turbo::beginFrame();
 }
 
+void noteBlocked(afterdav::bismuth::Reason reason) {
+    afterdav::bismuth::noteForced(reason);
+    if (++g.forced >= FORCED_LIMIT) {
+        g.forced = FORCED_LIMIT - FORCED_PROBE;
+        g.pauseExtrap = FORCED_PAUSE;
+        g.haveFrame = false;
+    }
+}
+
 bool extrapolate(CCNode* scene) {
     if (!scene || !g.extrapWanted || !g.configLoaded || g.disabled || g.suspended > 0 || g.drawing) {
         afterdav::bismuth::noteForced(afterdav::bismuth::Reason::Disabled);
@@ -1503,15 +1516,15 @@ bool extrapolate(CCNode* scene) {
     float const rawU = -(current.x - g.camAtFrame.x) / win.width;
     float const rawV = -(current.y - g.camAtFrame.y) / win.height;
     if (std::abs(rawU) > maxShift() || std::abs(rawV) > maxShift()) {
-        afterdav::bismuth::noteForced(afterdav::bismuth::Reason::Shift);
+        noteBlocked(afterdav::bismuth::Reason::Shift);
         return false;
     }
     if (!cameraSteady()) {
-        afterdav::bismuth::noteForced(afterdav::bismuth::Reason::Camera);
+        noteBlocked(afterdav::bismuth::Reason::Camera);
         return false;
     }
     if (playerJumped(win)) {
-        afterdav::bismuth::noteForced(afterdav::bismuth::Reason::Player);
+        noteBlocked(afterdav::bismuth::Reason::Player);
         return false;
     }
     float const shiftU = snapShift(rawU, static_cast<float>(viewport[2]));
@@ -1535,6 +1548,7 @@ bool extrapolate(CCNode* scene) {
         }
     }
     ++g.extrapRun;
+    g.forced = 0;
     g.lastReal = false;
     afterdav::bismuth::noteReuse();
     return true;
@@ -1543,6 +1557,7 @@ bool extrapolate(CCNode* scene) {
 void reset() {
     g.futile = 0;
     g.pauseExtrap = 0;
+    g.forced = 0;
     g.settle = 0;
     g.faults = 0;
     g.disabled = false;
@@ -1690,6 +1705,12 @@ bool begin(CCNode* scene) {
         return false;
     }
     updateDynamic();
+    if (g.dynWanted && !wantMsaa && g.dynPercent >= RESOLUTION_MAX && (!g.extrapWanted || idleExtrap)) {
+        g.haveFrame = false;
+        g.extrapRun = 0;
+        g.verify = false;
+        return false;
+    }
     auto* view = CCEGLView::get();
     if (!view) {
         return false;

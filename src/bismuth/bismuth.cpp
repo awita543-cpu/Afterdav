@@ -417,19 +417,21 @@ void dropItems() {
 
 void adopt(std::vector<GameObject*> const& removed) {
     std::vector<std::pair<float, GameObject*>> still;
-    std::vector<GameObject*> moving;
+    std::vector<std::pair<float, GameObject*>> moving;
     still.reserve(removed.size());
     for (auto* object : removed) {
         if (object->m_groupCount > 0) {
-            moving.push_back(object);
+            moving.emplace_back(object->getPositionX(), object);
         }
         else {
             still.emplace_back(object->getPositionX(), object);
         }
     }
-    std::sort(still.begin(), still.end(), [](auto const& left, auto const& right) {
+    auto const byPosition = [](auto const& left, auto const& right) {
         return left.first < right.first;
-    });
+    };
+    std::sort(still.begin(), still.end(), byPosition);
+    std::sort(moving.begin(), moving.end(), byPosition);
     dedupe.items.reserve(removed.size());
     auto const keep = [](GameObject* object, float x) {
         std::uint8_t state = 0u;
@@ -444,18 +446,22 @@ void adopt(std::vector<GameObject*> const& removed) {
     for (auto const& entry : still) {
         keep(entry.second, entry.first);
     }
-    for (auto* object : moving) {
-        keep(object, 0.f);
+    for (auto const& entry : moving) {
+        keep(entry.second, entry.first);
     }
     dedupe.fixed = still.size();
     dedupe.lookup.build(removed);
 }
 
-std::size_t firstFrom(float position) {
+std::size_t firstWithin(std::size_t from, std::size_t to, float position) {
     auto const begin = dedupe.items.begin();
-    auto const found = std::lower_bound(begin, begin + static_cast<std::ptrdiff_t>(dedupe.fixed), position,
+    auto const found = std::lower_bound(begin + static_cast<std::ptrdiff_t>(from), begin + static_cast<std::ptrdiff_t>(to), position,
         [](Dropped const& item, float value) { return item.x < value; });
     return static_cast<std::size_t>(found - begin);
+}
+
+std::size_t firstFrom(float position) {
+    return firstWithin(0u, dedupe.fixed, position);
 }
 
 bool hide(Dropped& item) {
@@ -1434,6 +1440,10 @@ void keepDedupe(PlayLayer* layer) {
     std::size_t const high = firstFrom(anchor + DEDUPE_WINDOW);
     if (dedupe.leaked || std::abs(anchor - dedupe.origin) < DEDUPE_WINDOW * 2.f) {
         for (std::size_t index = low; index < high; ++index) {
+            tend(dedupe.items[index]);
+        }
+        std::size_t const size = dedupe.items.size();
+        for (std::size_t index = firstWithin(dedupe.fixed, size, anchor - DEDUPE_WINDOW); index < size && dedupe.items[index].x <= anchor + DEDUPE_WINDOW; ++index) {
             tend(dedupe.items[index]);
         }
     }
