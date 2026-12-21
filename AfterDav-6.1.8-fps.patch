@@ -1,0 +1,167 @@
+diff -ruN a/changelog.md b/changelog.md
+--- a/changelog.md	2026-12-21 07:19:45.829618370 +0000
++++ b/changelog.md	2026-12-21 07:19:45.848857133 +0000
+@@ -14,6 +14,9 @@
+ - Fix: Changing the aggressive strength or flags, or the remove duplicates option, restores the objects before classifying again. Before, objects that were no longer discarded could stay disabled.
+ - Fix: Discarded objects are retained while they are listed, so the lists cannot point to destroyed or reused objects.
+ - Fix: Text objects and counter labels are never discarded. Two different texts in the same spot could be treated as duplicates.
++- Change: With dynamic resolution on (Bismuth trim on phones turns it on), frames are drawn straight to the screen while the resolution is at 100% and no frame is going to be reused. Before, every one of those frames went through an extra render texture pass.
++- Change: Draw Divide and frame extrapolation on the same path pause after 90 frames in a row where the camera or the player make reuse impossible, then tries again with a short probe. While paused at 100% resolution it skips the render texture.
++- Fix: Discarded objects that belong to a group are checked again around the player near the start position, as well as in the fixed number per pass. Before, one that was shown again could stay visible for a while.
+ - Build: Tick Saver, Input Buffer and Orb Buffer are untouched.
+ 
+ # 6.1.7
+diff -ruN a/src/bismuth/bismuth.cpp b/src/bismuth/bismuth.cpp
+--- a/src/bismuth/bismuth.cpp	2026-12-21 07:19:45.837949724 +0000
++++ b/src/bismuth/bismuth.cpp	2026-12-21 07:19:45.847570256 +0000
+@@ -417,19 +417,21 @@
+ 
+ void adopt(std::vector<GameObject*> const& removed) {
+     std::vector<std::pair<float, GameObject*>> still;
+-    std::vector<GameObject*> moving;
++    std::vector<std::pair<float, GameObject*>> moving;
+     still.reserve(removed.size());
+     for (auto* object : removed) {
+         if (object->m_groupCount > 0) {
+-            moving.push_back(object);
++            moving.emplace_back(object->getPositionX(), object);
+         }
+         else {
+             still.emplace_back(object->getPositionX(), object);
+         }
+     }
+-    std::sort(still.begin(), still.end(), [](auto const& left, auto const& right) {
++    auto const byPosition = [](auto const& left, auto const& right) {
+         return left.first < right.first;
+-    });
++    };
++    std::sort(still.begin(), still.end(), byPosition);
++    std::sort(moving.begin(), moving.end(), byPosition);
+     dedupe.items.reserve(removed.size());
+     auto const keep = [](GameObject* object, float x) {
+         std::uint8_t state = 0u;
+@@ -444,20 +446,24 @@
+     for (auto const& entry : still) {
+         keep(entry.second, entry.first);
+     }
+-    for (auto* object : moving) {
+-        keep(object, 0.f);
++    for (auto const& entry : moving) {
++        keep(entry.second, entry.first);
+     }
+     dedupe.fixed = still.size();
+     dedupe.lookup.build(removed);
+ }
+ 
+-std::size_t firstFrom(float position) {
++std::size_t firstWithin(std::size_t from, std::size_t to, float position) {
+     auto const begin = dedupe.items.begin();
+-    auto const found = std::lower_bound(begin, begin + static_cast<std::ptrdiff_t>(dedupe.fixed), position,
++    auto const found = std::lower_bound(begin + static_cast<std::ptrdiff_t>(from), begin + static_cast<std::ptrdiff_t>(to), position,
+         [](Dropped const& item, float value) { return item.x < value; });
+     return static_cast<std::size_t>(found - begin);
+ }
+ 
++std::size_t firstFrom(float position) {
++    return firstWithin(0u, dedupe.fixed, position);
++}
++
+ bool hide(Dropped& item) {
+     GameObject* object = item.object.data();
+     if (!object->isVisible()) {
+@@ -1436,6 +1442,10 @@
+         for (std::size_t index = low; index < high; ++index) {
+             tend(dedupe.items[index]);
+         }
++        std::size_t const size = dedupe.items.size();
++        for (std::size_t index = firstWithin(dedupe.fixed, size, anchor - DEDUPE_WINDOW); index < size && dedupe.items[index].x <= anchor + DEDUPE_WINDOW; ++index) {
++            tend(dedupe.items[index]);
++        }
+     }
+     else {
+         for (std::size_t index = low; index < std::min(high, dedupe.sweptLow); ++index) {
+diff -ruN a/src/fps/fps.cpp b/src/fps/fps.cpp
+--- a/src/fps/fps.cpp	2026-12-21 07:19:45.838187290 +0000
++++ b/src/fps/fps.cpp	2026-12-21 07:19:45.847812669 +0000
+@@ -63,6 +63,9 @@
+ constexpr int AUTO_INTERVAL = 6;
+ constexpr int FUTILE_LIMIT = 90;
+ constexpr int FUTILE_PAUSE = 600;
++constexpr int FORCED_LIMIT = 90;
++constexpr int FORCED_PAUSE = 90;
++constexpr int FORCED_PROBE = 8;
+ constexpr double FUTILE_RATIO = 0.8;
+ constexpr int VIEWPORT_REFRESH = 30;
+ constexpr int SCISSOR_REFRESH = 30;
+@@ -190,6 +193,7 @@
+     int settle = 0;
+     int futile = 0;
+     int pauseExtrap = 0;
++    int forced = 0;
+     unsigned sceneKids = 0;
+     float share = 0.f;
+     bool boost = false;
+@@ -1450,6 +1454,15 @@
+     turbo::beginFrame();
+ }
+ 
++void noteBlocked(afterdav::bismuth::Reason reason) {
++    afterdav::bismuth::noteForced(reason);
++    if (++g.forced >= FORCED_LIMIT) {
++        g.forced = FORCED_LIMIT - FORCED_PROBE;
++        g.pauseExtrap = FORCED_PAUSE;
++        g.haveFrame = false;
++    }
++}
++
+ bool extrapolate(CCNode* scene) {
+     if (!scene || !g.extrapWanted || !g.configLoaded || g.disabled || g.suspended > 0 || g.drawing) {
+         afterdav::bismuth::noteForced(afterdav::bismuth::Reason::Disabled);
+@@ -1503,15 +1516,15 @@
+     float const rawU = -(current.x - g.camAtFrame.x) / win.width;
+     float const rawV = -(current.y - g.camAtFrame.y) / win.height;
+     if (std::abs(rawU) > maxShift() || std::abs(rawV) > maxShift()) {
+-        afterdav::bismuth::noteForced(afterdav::bismuth::Reason::Shift);
++        noteBlocked(afterdav::bismuth::Reason::Shift);
+         return false;
+     }
+     if (!cameraSteady()) {
+-        afterdav::bismuth::noteForced(afterdav::bismuth::Reason::Camera);
++        noteBlocked(afterdav::bismuth::Reason::Camera);
+         return false;
+     }
+     if (playerJumped(win)) {
+-        afterdav::bismuth::noteForced(afterdav::bismuth::Reason::Player);
++        noteBlocked(afterdav::bismuth::Reason::Player);
+         return false;
+     }
+     float const shiftU = snapShift(rawU, static_cast<float>(viewport[2]));
+@@ -1535,6 +1548,7 @@
+         }
+     }
+     ++g.extrapRun;
++    g.forced = 0;
+     g.lastReal = false;
+     afterdav::bismuth::noteReuse();
+     return true;
+@@ -1543,6 +1557,7 @@
+ void reset() {
+     g.futile = 0;
+     g.pauseExtrap = 0;
++    g.forced = 0;
+     g.settle = 0;
+     g.faults = 0;
+     g.disabled = false;
+@@ -1690,6 +1705,12 @@
+         return false;
+     }
+     updateDynamic();
++    if (g.dynWanted && !wantMsaa && g.dynPercent >= RESOLUTION_MAX && (!g.extrapWanted || idleExtrap)) {
++        g.haveFrame = false;
++        g.extrapRun = 0;
++        g.verify = false;
++        return false;
++    }
+     auto* view = CCEGLView::get();
+     if (!view) {
+         return false;
