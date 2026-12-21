@@ -607,7 +607,9 @@ void buildDedupe(PlayLayer* layer) {
     gone.reserve(pool.size());
     tied.reserve(pool.size());
     std::vector<std::pair<size_t, std::uint32_t>> hashes;
+    std::vector<Key> keys;
     hashes.reserve(pool.size());
+    keys.reserve(pool.size());
     KeyHash const hasher;
     for (auto* object : pool) {
         bool const grouped = !eligible(object, targets);
@@ -618,7 +620,8 @@ void buildDedupe(PlayLayer* layer) {
         live.push_back(object);
         gone.push_back(0);
         tied.push_back(grouped ? 1 : 0);
-        hashes.emplace_back(hasher(keyOf(object, grouped)), index);
+        keys.push_back(keyOf(object, grouped));
+        hashes.emplace_back(hasher(keys.back()), index);
     }
     std::sort(hashes.begin(), hashes.end());
     for (std::size_t first = 0; first < hashes.size();) {
@@ -628,20 +631,18 @@ void buildDedupe(PlayLayer* layer) {
         }
         if (last - first > 1) {
             std::uint32_t rep = hashes[first].second;
-            Key repKey = keyOf(live[rep], tied[rep] != 0);
             for (std::size_t at = first + 1; at < last; ++at) {
                 std::uint32_t const next = hashes[at].second;
-                Key const nextKey = keyOf(live[next], tied[next] != 0);
-                if (repKey == nextKey) {
+                if (keys[rep] == keys[next]) {
                     gone[rep] = 1;
                     rep = next;
-                    repKey = nextKey;
                 }
             }
         }
         first = last;
     }
     std::vector<std::pair<size_t, std::uint32_t>>().swap(hashes);
+    std::vector<Key>().swap(keys);
     std::vector<DecorEntry> entries;
     std::vector<DecorEntry> survivors;
     entries.reserve(live.size());

@@ -50,7 +50,7 @@ constexpr int MSAA_SAMPLES = 4;
 constexpr GLuint DEPTH_STENCIL_FORMAT = 0x88F0;
 constexpr double RESUME_GAP_SECONDS = 0.25;
 constexpr int MAX_FAULTS = 3;
-constexpr size_t POOL_LIMIT = 5;
+constexpr size_t POOL_LIMIT = 2;
 constexpr float CAMERA_STEADY = 0.003f;
 constexpr float HUD_PAD = 2.f;
 constexpr float HUD_MAX_AREA = 0.35f;
@@ -750,9 +750,23 @@ bool ensureTarget(CCDirector* director, CCEGLView* view, int percent, bool light
         frame = CCSize(static_cast<float>(g.windowViewport[2]), static_cast<float>(g.windowViewport[3]));
     }
     float const contentScale = std::max(director->getContentScaleFactor(), 1.f);
-    float const ratio = static_cast<float>(percent) / 100.f;
-    int const pointsWidth = std::max(1, static_cast<int>(std::lround(frame.width * ratio / contentScale)));
-    int const pointsHeight = std::max(1, static_cast<int>(std::lround(frame.height * ratio / contentScale)));
+    float const ratio = static_cast<float>(std::clamp(percent, RESOLUTION_MIN, RESOLUTION_MAX)) / 100.f;
+    int pointsWidth = std::max(1, static_cast<int>(std::lround(frame.width * ratio / contentScale)));
+    int pointsHeight = std::max(1, static_cast<int>(std::lround(frame.height * ratio / contentScale)));
+    static GLint maxTextureSize = 0;
+    static bool maxTextureSizeRead = false;
+    if (!maxTextureSizeRead) {
+        glGetIntegerv(GL_MAX_TEXTURE_SIZE, &maxTextureSize);
+        maxTextureSizeRead = true;
+    }
+    if (maxTextureSize > 0) {
+        int const maxPoints = std::max(1, static_cast<int>(std::floor(static_cast<float>(maxTextureSize) / contentScale)));
+        if (pointsWidth > maxPoints || pointsHeight > maxPoints) {
+            float const fit = std::min(static_cast<float>(maxPoints) / pointsWidth, static_cast<float>(maxPoints) / pointsHeight);
+            pointsWidth = std::max(1, static_cast<int>(std::floor(pointsWidth * fit)));
+            pointsHeight = std::max(1, static_cast<int>(std::floor(pointsHeight * fit)));
+        }
+    }
 
     bool const dead = g.target && g.verify && !targetAlive();
     if (g.target && (dead || g.width != pointsWidth || g.height != pointsHeight || g.light != light)) {
@@ -788,7 +802,7 @@ bool ensureTarget(CCDirector* director, CCEGLView* view, int percent, bool light
     g.light = light;
     g.fresh = true;
     auto const elapsed = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();
-    log::debug("fps: render target {}x{} created in {:.1f} ms", pointsWidth, pointsHeight, elapsed);
+    log::debug("fps: render target {}x{} at {}% created in {:.1f} ms", pointsWidth, pointsHeight, percent, elapsed);
     return true;
 }
 
