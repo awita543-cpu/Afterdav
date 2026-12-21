@@ -1,0 +1,259 @@
+diff -ruN a/changelog.md b/changelog.md
+--- a/changelog.md	2026-12-21 07:36:32.373500768 +0000
++++ b/changelog.md	2026-12-21 07:36:32.383686315 +0000
+@@ -17,6 +17,9 @@
+ - Change: With dynamic resolution on (Bismuth trim on phones turns it on), frames are drawn straight to the screen while the resolution is at 100% and no frame is going to be reused. Before, every one of those frames went through an extra render texture pass.
+ - Change: Draw Divide and frame extrapolation on the same path pause after 90 frames in a row where the camera or the player make reuse impossible, then tries again with a short probe. While paused at 100% resolution it skips the render texture.
+ - Fix: Discarded objects that belong to a group are checked again around the player near the start position, as well as in the fixed number per pass. Before, one that was shown again could stay visible for a while.
++- Change: Bismuth remove duplicates now also removes exact copies of decoration that belongs to groups used by triggers, only when both copies have the same groups. Before, grouped copies were kept when a trigger targeted their group, and all of them in levels with spawn, random or sequence triggers. These copies are never thinned by the crowded decoration rules, and grouped obstacles are handled as before.
++- New: On leaving a level the Geode log gets a short Bismuth report with average FPS, share of frames under 30 FPS, hidden objects, full and reused frames and why frames were not reused. It is written with Bismuth on or off, so both runs can be compared.
++- Fix: On phones the full frame counter of the Bismuth status line always showed 0.
+ - Build: Tick Saver, Input Buffer and Orb Buffer are untouched.
+ 
+ # 6.1.7
+diff -ruN a/src/bismuth/bismuth.cpp b/src/bismuth/bismuth.cpp
+--- a/src/bismuth/bismuth.cpp	2026-12-21 07:36:32.373600209 +0000
++++ b/src/bismuth/bismuth.cpp	2026-12-21 07:36:32.382423309 +0000
+@@ -3,6 +3,7 @@
+ #include <Geode/Geode.hpp>
+ 
+ #include <algorithm>
++#include <array>
+ #include <chrono>
+ #include <cstdint>
+ #include <cmath>
+@@ -76,6 +77,16 @@
+ int autoFactor = DEFAULT_RATIO;
+ 
+ Diag diagState;
++
++struct Session {
++    Clock::time_point last{};
++    bool started = false;
++    double seconds = 0.0;
++    unsigned long long frames = 0;
++    unsigned long long slow = 0;
++};
++
++Session session;
+ double presentCost = 0.0;
+ double visitCost = 0.0;
+ Clock::time_point presentStart{};
+@@ -138,12 +149,13 @@
+     bool flipY = false;
+     int mainColor = 0;
+     int detailColor = 0;
++    std::array<short, 10> groups{};
+ 
+     bool operator==(Key const& other) const {
+         return id == other.id && x == other.x && y == other.y && rotX == other.rotX && rotY == other.rotY
+             && scaleX == other.scaleX && scaleY == other.scaleY && zLayer == other.zLayer
+             && zOrder == other.zOrder && flipX == other.flipX && flipY == other.flipY
+-            && mainColor == other.mainColor && detailColor == other.detailColor;
++            && mainColor == other.mainColor && detailColor == other.detailColor && groups == other.groups;
+     }
+ };
+ 
+@@ -165,6 +177,9 @@
+         mix(key.flipY ? 1 : 0);
+         mix(key.mainColor);
+         mix(key.detailColor);
++        for (short const group : key.groups) {
++            mix(group);
++        }
+         return seed;
+     }
+ };
+@@ -315,7 +330,13 @@
+     return groupsFree(object, targets);
+ }
+ 
+-Key keyOf(GameObject* object) {
++bool copyOnly(GameObject* object) {
++    return object->m_objectType == GameObjectType::Decoration && !essential(object->m_objectID)
++        && !object->m_isDisabled && !object->m_isGroupDisabled && !object->m_isNoTouch
++        && object->m_groupCount > 0 && object->m_groupCount <= 10 && object->m_groups;
++}
++
++Key keyOf(GameObject* object, bool grouped) {
+     Key key;
+     key.id = object->m_objectID;
+     key.x = std::lround(object->getPositionX() * 100.f);
+@@ -330,6 +351,12 @@
+     key.flipY = object->isFlipY();
+     key.mainColor = object->m_baseColor ? object->m_baseColor->m_colorID : 0;
+     key.detailColor = object->m_detailColor ? object->m_detailColor->m_colorID : 0;
++    if (grouped && object->m_groups) {
++        for (int index = 0; index < object->m_groupCount && index < 10; ++index) {
++            key.groups[index] = static_cast<short>((*object->m_groups)[index]);
++        }
++        std::sort(key.groups.begin(), key.groups.end());
++    }
+     return key;
+ }
+ 
+@@ -554,6 +581,7 @@
+     bool const reuseBase = dedupe.baseValid && dedupe.baseOwner == layer && nearCount(dedupe.baseCount, dedupe.count) && dedupe.baseDedupe == doDedupe;
+     std::vector<GameObject*> live;
+     std::vector<char> gone;
++    std::vector<char> tied;
+     if (reuseBase) {
+         removed.reserve(dedupe.base.size());
+         for (auto const& object : dedupe.base) {
+@@ -563,17 +591,20 @@
+     if (doDedupe && !reuseBase) {
+     live.reserve(pool.size());
+     gone.reserve(pool.size());
++    tied.reserve(pool.size());
+     std::vector<std::pair<size_t, std::uint32_t>> hashes;
+     hashes.reserve(pool.size());
+     KeyHash const hasher;
+     for (auto* object : pool) {
+-        if (!eligible(object, targets)) {
++        bool const grouped = !eligible(object, targets);
++        if (grouped && !copyOnly(object)) {
+             continue;
+         }
+         std::uint32_t const index = static_cast<std::uint32_t>(live.size());
+         live.push_back(object);
+         gone.push_back(0);
+-        hashes.emplace_back(hasher(keyOf(object)), index);
++        tied.push_back(grouped ? 1 : 0);
++        hashes.emplace_back(hasher(keyOf(object, grouped)), index);
+     }
+     std::sort(hashes.begin(), hashes.end());
+     for (std::size_t first = 0; first < hashes.size();) {
+@@ -583,10 +614,10 @@
+         }
+         if (last - first > 1) {
+             std::uint32_t rep = hashes[first].second;
+-            Key repKey = keyOf(live[rep]);
++            Key repKey = keyOf(live[rep], tied[rep] != 0);
+             for (std::size_t at = first + 1; at < last; ++at) {
+                 std::uint32_t const next = hashes[at].second;
+-                Key const nextKey = keyOf(live[next]);
++                Key const nextKey = keyOf(live[next], tied[next] != 0);
+                 if (repKey == nextKey) {
+                     gone[rep] = 1;
+                     rep = next;
+@@ -606,7 +637,7 @@
+             removed.push_back(live[index]);
+             continue;
+         }
+-        if (live[index]->m_objectType != GameObjectType::Decoration) {
++        if (tied[index] != 0 || live[index]->m_objectType != GameObjectType::Decoration) {
+             continue;
+         }
+         DecorEntry entry;
+@@ -1092,6 +1123,10 @@
+     autoFactor = stepFactor(autoFactor, real - cheap, cheap);
+ }
+ 
++void noteFull() {
++    ++diagState.full;
++}
++
+ void noteReuse() {
+     ++diagState.reused;
+     diagState.forcedRate -= diagState.forcedRate * 0.01f;
+@@ -1249,6 +1284,44 @@
+     return static_cast<int>(dedupe.items.size());
+ }
+ 
++void trackFrame() {
++    auto const now = Clock::now();
++    if (session.started) {
++        double const seconds = std::chrono::duration<double>(now - session.last).count();
++        if (seconds > 0.0 && seconds < ITERATION_LIMIT_SECONDS) {
++            session.seconds += seconds;
++            ++session.frames;
++            if (seconds > 1.0 / 30.0) {
++                ++session.slow;
++            }
++        }
++    }
++    session.started = true;
++    session.last = now;
++}
++
++void resetSession() {
++    session = Session{};
++}
++
++void reportSession() {
++    if (session.frames < 120u || !(session.seconds > 0.0)) {
++        return;
++    }
++    log::info("bismuth report: mode {} aggressive {} fps {:.1f} frames {} under30 {:.1f}% hidden {}",
++        masterOn() ? "on" : "off", aggrEnabled() ? "on" : "off",
++        static_cast<double>(session.frames) / session.seconds, session.frames,
++        100.0 * static_cast<double>(session.slow) / static_cast<double>(session.frames), dedupe.items.size());
++    log::info("bismuth report: full {} reused {} logic {:.2f}ms draw {:.2f}ms",
++        diagState.full, diagState.reused, diagState.logicMs, diagState.drawMs);
++    for (int index = 0; index < static_cast<int>(Reason::Count); ++index) {
++        if (diagState.forced[index] != 0) {
++            log::info("bismuth report: not reused because {} x{}", reasonName(static_cast<Reason>(index)), diagState.forced[index]);
++        }
++    }
++    resetSession();
++}
++
+ bool dormant(GameObject* object) {
+     return dedupe.lookup.contains(object);
+ }
+@@ -1537,6 +1610,7 @@
+         afterdav::bismuth::resetDedupe();
+         afterdav::bismuth::resetAuto();
+         m_fields->owner = this;
++        afterdav::bismuth::resetSession();
+         afterdav::bismuth::beginLoad();
+         bool const ok = PlayLayer::init(level, dontCreateObjects);
+         afterdav::bismuth::endLoad();
+@@ -1547,6 +1621,7 @@
+         afterdav::bismuth::resetDedupe();
+         afterdav::bismuth::resetAuto();
+         m_fields->owner = this;
++        afterdav::bismuth::resetSession();
+         afterdav::bismuth::beginLoad();
+         bool const ok = PlayLayer::init(level, useReplay, dontCreateObjects);
+         afterdav::bismuth::endLoad();
+@@ -1555,6 +1630,7 @@
+ #endif
+ 
+     void onQuit() {
++        afterdav::bismuth::reportSession();
+         afterdav::bismuth::resetDedupe();
+         PlayLayer::onQuit();
+         afterdav::bismuth::trimTextures();
+@@ -1575,6 +1651,7 @@
+ 
+     void postUpdate(float dt) {
+         PlayLayer::postUpdate(dt);
++        afterdav::bismuth::trackFrame();
+         afterdav::bismuth::keepDedupe(this);
+     }
+ };
+diff -ruN a/src/bismuth/bismuth.hpp b/src/bismuth/bismuth.hpp
+--- a/src/bismuth/bismuth.hpp	2026-12-21 07:36:32.373626909 +0000
++++ b/src/bismuth/bismuth.hpp	2026-12-21 07:36:32.382448654 +0000
+@@ -130,6 +130,7 @@
+     float forcedRate = 0.f;
+ };
+ 
++void noteFull();
+ void noteReuse();
+ void noteForced(Reason reason);
+ void notePresent(double seconds);
+diff -ruN a/src/fps/fps.cpp b/src/fps/fps.cpp
+--- a/src/fps/fps.cpp	2026-12-21 07:36:32.373949806 +0000
++++ b/src/fps/fps.cpp	2026-12-21 07:36:32.382594293 +0000
+@@ -1414,6 +1414,9 @@
+     if (g.tickSeen) {
+         double const seconds = std::chrono::duration<double>(now - g.lastTick).count();
+         turbo::sample(seconds, g.lastReal);
++        if (g.lastReal && afterdav::bismuth::cachedDivideActive()) {
++            afterdav::bismuth::noteFull();
++        }
+         if (!g.lastReal && seconds > 0.0 && seconds < SAMPLE_CEILING) {
+             g.extraCost = g.extraSeen ? g.extraCost + (seconds - g.extraCost) * 0.1 : seconds;
+             g.extraSeen = true;
