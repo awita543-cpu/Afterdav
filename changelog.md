@@ -1,3 +1,10 @@
+# 6.1.6
+
+- Fix: A normal jump was swallowed while the orb buffer was on. A click on the ground with an orb inside the buffer window was held for the orb, so the cube kept running without jumping and only reached the orb when it fell onto it, too late to cross the obstacle. Before holding the click the assist now checks that a plain jump, with the delays of its own window, does not survive without the orb. If the plain jump survives, the click goes through the normal assist and the jump is made. The orb is still held when the jump alone would not survive.
+- Fix: The orb buffer probe and the scan at the orb used the full reserve of work, up to 24 ms in one frame, which caused the stutter on click with many orbs. Both now use at most 5 ms of reserve per frame. A probe that runs out of time falls back to the orb position check, and a scan that runs out of time resumes on the next tick, as before.
+- Build: The 380 tick limit, the sub tick precision and the 6.1.4 and 6.1.5 fixes are kept.
+- Build: Version is 6.1.6.
+
 # 6.1.5
 
 - Fix: Lag spikes and screen stutter introduced in 6.1.4 are gone. The orb scan that looks for an orb ahead of an early click ran to its full 380 tick window on every click, also on clicks with no orb anywhere near. With the reserve of work added in 6.1.4 that full run could take tens of milliseconds, so ordinary jumps stalled the frame. The scan is now skipped when no orb and no teleport portal can be reached inside the window at the fastest speed and the dash speed in the game. A click that could not have found an orb gets the same answer as before and costs nothing.

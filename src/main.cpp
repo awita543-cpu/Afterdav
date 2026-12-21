@@ -278,6 +278,7 @@ namespace {
     constexpr double BUDGET_REFERENCE_FRAME_MS = 1000.0 / 60.0;
     constexpr double WORK_FLOOR_CAP_MS = 24.0;
     constexpr double WORK_FLOOR_FACTOR = 6.0;
+    constexpr double ORB_FLOOR_CAP_MS = 5.0;
     double g_simTickMs = 0.0;
     double g_workFloorMs = 0.0;
 
@@ -17452,6 +17453,50 @@ finally {
         return false;
     }
 
+    bool plainJumpHolds(PlayLayer* gameLayer, PlayerObject* player1, PlayerObject* player2, bool isDual) {
+        if (!player1 || isFlying(player1) || (player2 && isFlying(player2))) {
+            return false;
+        }
+        if (!(player1->m_isOnGround || (player2 && player2->m_isOnGround))) {
+            return false;
+        }
+        int const modeDelay = modeTicksAt(activeModeIndex());
+        int const maxDelay = st(std::clamp(modeDelay > 0 ? modeDelay : state.ticksAllModes, 0, 24));
+        int const horizon = st(std::clamp(state.groundHorizonTicks, 48, 240));
+        SimEnd simulationEnd;
+        WorkFloorReset workFloorReset;
+        double const previousBudget = state.budgetMilliseconds;
+        setWorkFloor(horizon);
+        g_workFloorMs = std::min(g_workFloorMs, ORB_FLOOR_CAP_MS);
+        clickBudget();
+        state.budgetMilliseconds = std::min(std::max(state.budgetMilliseconds, g_workFloorMs), ORB_FLOOR_CAP_MS);
+        state.orbClickEnabled = false;
+        state.wasOrbTiming = false;
+        state.intendedOrbObject = nullptr;
+        state.pressFraction = 0.f;
+        g_simulationTimedOut = false;
+        searchStartTime = std::chrono::steady_clock::now();
+        int const releaseAfterTicks = holdEstimate();
+        bool holds = false;
+        for (int delay = 0; delay <= maxDelay; ++delay) {
+            int const result = simulate(gameLayer, player1, player2, isDual, delay, true, horizon, releaseAfterTicks, horizon, &simulationEnd);
+            if (g_simulationTimedOut) {
+                break;
+            }
+            if (result >= horizon) {
+                holds = true;
+                break;
+            }
+            if (simulationEnd == SimEnd::StopSearch) {
+                break;
+            }
+        }
+        state.orbClickEnabled = state.assumeOrbHits;
+        g_simulationTimedOut = false;
+        state.budgetMilliseconds = previousBudget;
+        return holds;
+    }
+
     bool armOrb(PlayLayer* gameLayer, PlayerObject* player1, PlayerObject* player2, bool isDual, int windowTicks) {
         int const windowSimTicks = st(std::clamp(windowTicks, 1, ORB_BUFFER_MAX));
         if (!orbWithinReach(gameLayer, player1, player2, windowSimTicks)) {
@@ -17463,6 +17508,7 @@ finally {
         double const previousBudget = state.budgetMilliseconds;
         g_advantageTicks = std::clamp(windowTicks, 0, CUSTOM_TICKS_MAX);
         setWorkFloor(windowSimTicks + 2);
+        g_workFloorMs = std::min(g_workFloorMs, ORB_FLOOR_CAP_MS);
         clickBudget();
         state.budgetMilliseconds = std::max(state.budgetMilliseconds, g_workFloorMs);
         g_orbWaitDelay = -1;
@@ -17492,10 +17538,14 @@ finally {
                 nearest = &probe;
             }
         }
+        bool const orbAhead = nearest || orbAheadGeometric(gameLayer, player1, player2, windowTicks, probeTimedOut);
+        if (!orbAhead) {
+            return false;
+        }
+        if (plainJumpHolds(gameLayer, player1, player2, isDual)) {
+            return false;
+        }
         if (!nearest) {
-            if (!orbAheadGeometric(gameLayer, player1, player2, windowTicks, probeTimedOut)) {
-                return false;
-            }
             state.orbArmed = true;
             state.armedOrbTicks = st(std::min(windowTicks, 40) + 10);
             if (state.explainEnabled) {
@@ -17579,6 +17629,7 @@ finally {
             SimEnd simulationEnd;
             g_advantageTicks = std::clamp(state.orbBufferTicks, 0, CUSTOM_TICKS_MAX);
             setWorkFloor(horizonTicks);
+            g_workFloorMs = std::min(g_workFloorMs, ORB_FLOOR_CAP_MS);
             clickBudget();
             bool touchingDash = false;
             for (auto* touchPlayer : { player1, player2 }) {
