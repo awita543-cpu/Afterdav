@@ -223,7 +223,8 @@ class PointerSet {
 
 public:
     void build(std::vector<GameObject*> const& objects) {
-        clear();
+        slots.clear();
+        mask = 0u;
         if (objects.empty()) {
             return;
         }
@@ -255,7 +256,7 @@ public:
     }
 
     void clear() {
-        std::vector<GameObject const*>().swap(slots);
+        slots.clear();
         mask = 0u;
     }
 };
@@ -445,7 +446,7 @@ struct AggrCand {
 void collectAggressive(std::vector<GameObject*> const& pool, Targets const& targets, std::vector<GameObject*>& removed);
 
 void dropItems() {
-    std::vector<Dropped>().swap(dedupe.items);
+    dedupe.items.clear();
     dedupe.lookup.clear();
     dedupe.fixed = 0u;
     dedupe.sweptLow = 0u;
@@ -456,8 +457,10 @@ void dropItems() {
 }
 
 void adopt(std::vector<GameObject*> const& removed) {
-    std::vector<std::pair<float, GameObject*>> still;
-    std::vector<std::pair<float, GameObject*>> moving;
+    static std::vector<std::pair<float, GameObject*>> still;
+    static std::vector<std::pair<float, GameObject*>> moving;
+    still.clear();
+    moving.clear();
     still.reserve(removed.size());
     for (auto* object : removed) {
         if (object->m_groupCount > 0) {
@@ -568,14 +571,34 @@ void clearDedupe() {
 
 void buildDedupe(PlayLayer* layer) {
     dropItems();
-    std::vector<GameObject*> removed;
+    static std::vector<GameObject*> removed;
+    static std::vector<GameObject*> pool;
+    static std::vector<GameObject*> live;
+    static std::vector<char> gone;
+    static std::vector<char> tied;
+    static std::vector<std::pair<size_t, std::uint32_t>> hashes;
+    static std::vector<Key> keys;
+    static std::vector<DecorEntry> entries;
+    static std::vector<DecorEntry> survivors;
+    static std::vector<ClusterEntry> clusters;
+    removed.clear();
+    pool.clear();
+    live.clear();
+    gone.clear();
+    tied.clear();
+    hashes.clear();
+    keys.clear();
+    entries.clear();
+    survivors.clear();
+    clusters.clear();
     dedupe.owner = layer;
     dedupe.count = layer->m_objects ? layer->m_objects->count() : 0u;
     if (!layer->m_objects || dedupe.count == 0u) {
         return;
     }
-    Targets targets;
-    std::vector<GameObject*> pool;
+    static Targets targets;
+    targets.groups.clear();
+    targets.complex = false;
     pool.reserve(dedupe.count);
     for (auto* object : CCArrayExt<GameObject*>(layer->m_objects)) {
         if (!object) {
@@ -593,9 +616,6 @@ void buildDedupe(PlayLayer* layer) {
     }
     bool const doDedupe = dedupeActive();
     bool const reuseBase = dedupe.baseValid && dedupe.baseOwner == layer && nearCount(dedupe.baseCount, dedupe.count) && dedupe.baseDedupe == doDedupe;
-    std::vector<GameObject*> live;
-    std::vector<char> gone;
-    std::vector<char> tied;
     if (reuseBase) {
         removed.reserve(dedupe.base.size());
         for (auto const& object : dedupe.base) {
@@ -606,8 +626,6 @@ void buildDedupe(PlayLayer* layer) {
     live.reserve(pool.size());
     gone.reserve(pool.size());
     tied.reserve(pool.size());
-    std::vector<std::pair<size_t, std::uint32_t>> hashes;
-    std::vector<Key> keys;
     hashes.reserve(pool.size());
     keys.reserve(pool.size());
     KeyHash const hasher;
@@ -641,10 +659,6 @@ void buildDedupe(PlayLayer* layer) {
         }
         first = last;
     }
-    std::vector<std::pair<size_t, std::uint32_t>>().swap(hashes);
-    std::vector<Key>().swap(keys);
-    std::vector<DecorEntry> entries;
-    std::vector<DecorEntry> survivors;
     entries.reserve(live.size());
     survivors.reserve(live.size());
     for (std::uint32_t index = 0; index < live.size(); ++index) {
@@ -687,8 +701,6 @@ void buildDedupe(PlayLayer* layer) {
         }
         first = last;
     }
-    std::vector<DecorEntry>().swap(entries);
-    std::vector<ClusterEntry> clusters;
     clusters.reserve(survivors.size());
     for (auto const& entry : survivors) {
         auto* object = live[entry.index];
@@ -704,7 +716,6 @@ void buildDedupe(PlayLayer* layer) {
         cluster.index = entry.index;
         clusters.push_back(cluster);
     }
-    std::vector<DecorEntry>().swap(survivors);
     std::sort(clusters.begin(), clusters.end(), [](ClusterEntry const& left, ClusterEntry const& right) {
         if (left.key != right.key) {
             return left.key < right.key;
@@ -732,8 +743,6 @@ void buildDedupe(PlayLayer* layer) {
         first = last;
     }
     }
-    std::vector<GameObject*>().swap(live);
-    std::vector<char>().swap(gone);
     if (!reuseBase) {
         dedupe.base.assign(removed.begin(), removed.end());
         dedupe.baseValid = true;
@@ -745,6 +754,16 @@ void buildDedupe(PlayLayer* layer) {
         collectAggressive(pool, targets, removed);
     }
     adopt(removed);
+    removed.clear();
+    pool.clear();
+    live.clear();
+    gone.clear();
+    tied.clear();
+    hashes.clear();
+    keys.clear();
+    entries.clear();
+    survivors.clear();
+    clusters.clear();
 }
 
 constexpr char const* KEY_AGGR_ON = "bismuth-aggr-on";
@@ -893,10 +912,15 @@ void collectAggressive(std::vector<GameObject*> const& pool, Targets const& targ
     bool const useGroups = cfg.flags[static_cast<int>(Aggr::Groups)];
     bool const useAnimated = cfg.flags[static_cast<int>(Aggr::Animated)];
     bool const useNearby = cfg.flags[static_cast<int>(Aggr::Nearby)];
-    std::vector<GameObject*> taken(removed.begin(), removed.end());
+    static std::vector<GameObject*> taken;
+    static std::vector<AggrCand> cands;
+    static std::vector<char> dropped;
+    static std::vector<std::uint32_t> rest;
+    taken.clear();
+    taken.insert(taken.end(), removed.begin(), removed.end());
     std::sort(taken.begin(), taken.end());
-    std::vector<AggrCand> cands;
-    cands.reserve(pool.size() / 2u);
+    cands.clear();
+    cands.reserve(pool.size());
     std::uint32_t order = 0;
     for (auto* object : pool) {
         if (object->m_objectType != GameObjectType::Decoration) {
@@ -952,7 +976,7 @@ void collectAggressive(std::vector<GameObject*> const& pool, Targets const& targ
         }
         return bigger(left, right);
     });
-    std::vector<char> dropped(cands.size(), 0);
+    dropped.assign(cands.size(), 0);
     std::size_t droppedCount = 0;
     for (std::size_t first = 0; first < cands.size();) {
         std::size_t last = first + 1;
@@ -971,20 +995,24 @@ void collectAggressive(std::vector<GameObject*> const& pool, Targets const& targ
         first = last;
     }
     if (droppedCount < target) {
-        std::vector<std::uint32_t> rest;
+        rest.clear();
         rest.reserve(cands.size());
         for (std::uint32_t index = 0; index < cands.size(); ++index) {
             if (dropped[index] == 0 && cands[index].weight < AGGR_PROTECT_WEIGHT) {
                 rest.push_back(index);
             }
         }
-        std::sort(rest.begin(), rest.end(), [&cands](std::uint32_t left, std::uint32_t right) {
+        auto const smaller = [&cands](std::uint32_t left, std::uint32_t right) {
             if (cands[left].area != cands[right].area) {
                 return cands[left].area < cands[right].area;
             }
             return cands[left].order < cands[right].order;
-        });
-        for (std::size_t index = 0; index < rest.size() && droppedCount < target; ++index) {
+        };
+        std::size_t const needed = std::min(target - droppedCount, rest.size());
+        if (needed > 0u && needed < rest.size()) {
+            std::nth_element(rest.begin(), rest.begin() + static_cast<std::ptrdiff_t>(needed), rest.end(), smaller);
+        }
+        for (std::size_t index = 0; index < needed; ++index) {
             dropped[rest[index]] = 1;
             ++droppedCount;
         }
@@ -995,6 +1023,10 @@ void collectAggressive(std::vector<GameObject*> const& pool, Targets const& targ
             removed.push_back(cands[index].object);
         }
     }
+    taken.clear();
+    cands.clear();
+    dropped.clear();
+    rest.clear();
 }
 
 bool engagedWith(Opt option) {

@@ -666,7 +666,10 @@ void parkTarget() {
     g.pool.push_back(Pooled{ g.target, g.width, g.height, g.light, g.targetFbo });
     if (g.pool.size() > POOL_LIMIT) {
         g.pool.front().texture->release();
-        g.pool.erase(g.pool.begin());
+        if (g.pool.size() > 1u) {
+            g.pool.front() = g.pool.back();
+        }
+        g.pool.pop_back();
     }
     g.target = nullptr;
     g.width = 0;
@@ -684,7 +687,10 @@ bool adoptPooled(int width, int height, bool light) {
             continue;
         }
         Pooled const slot = *it;
-        g.pool.erase(it);
+        if (it + 1 != g.pool.end()) {
+            *it = g.pool.back();
+        }
+        g.pool.pop_back();
         auto* sprite = slot.texture->getSprite();
         auto* texture = sprite ? sprite->getTexture() : nullptr;
         if (!texture || !glIsTexture(texture->getName())) {

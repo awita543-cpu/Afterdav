@@ -1,21 +1,57 @@
-# 6.1.8
+# 6.1.6 — ESTABLE
+davstudio estuvo aqui :)
 
+Esta versión consolida todos los cambios publicados desde 6.1.6 hasta 6.1.8 bajo una única versión estable.
+
+## Correcciones y mejoras originales de 6.1.6
+- Fix: A normal jump was swallowed while the orb buffer was on. A click on the ground with an orb inside the buffer window was held for the orb, so the cube kept running without jumping and only reached the orb when it fell onto it, too late to cross the obstacle. Before holding the click the assist now checks that a plain jump, with the delays of its own window, does not survive without the orb. If the plain jump survives, the click goes through the normal assist and the jump is made. The orb is still held when the jump alone would not survive.
+- Fix: The orb buffer probe and the scan at the orb used the full reserve of work, up to 24 ms in one frame, which caused the stutter on click with many orbs. Both now use at most 5 ms of reserve per frame. A probe that runs out of time falls back to the orb position check, and a scan that runs out of time resumes on the next tick, as before.
+- Build: The 380 tick limit, the sub tick precision and the 6.1.4 and 6.1.5 fixes are kept.
+
+## Cambios integrados de 6.1.7
+- New: Aggressive VSync, an independent switch next to the bismuth switch. It locks the swap interval to the screen refresh and removes the game frame cap so every refresh shows a new frame. It does not unlock fps, takes over from Unlock fps while on, and falls back to the screen refresh if the driver ignores vsync.
+- New: Bismuth free textures frees unused textures when you leave a level.
+- New: Bismuth steady ratio makes the auto ratio move one step at a time and only after a few slow samples in a row.
+- New: Bismuth recheck rate chooses how often hidden objects are checked again (every 1, 2 or 4 frames). These options are behind the gear, next to aggressive mode.
+- Change: Bismuth no longer has the BETA label.
+- Change: Level loading reads the glow setting once per level instead of once per object.
+- Build: Tick Saver, Input Buffer and Orb Buffer are untouched.
+- Change: Bismuth remove duplicates finds exact copies by sorting a compact list instead of a hash map with one allocation per object, so level load makes far fewer allocations.
+- Change: Changing only the aggressive strength or flags no longer repeats the duplicate scan; the duplicate result is kept while the level and the option do not change.
+- Change: Aggressive mode no longer marks already hidden objects as changed on every reset, so the batch nodes redo less work.
+- Change: Aggressive VSync on Android asks the system for the real screen refresh rate through JNI. It never requests a rate, it only uses it to detect an ignored vsync and to fall back to the real refresh rate instead of 60.
+- New: Bismuth fast reset (off by default, behind the gear). On restart it only re-hides the discarded objects near the player and finishes the rest as the player gets close, and it stops pausing the schedulers again on every restart.
+- Change: Remove duplicates frees its temporary lists before the aggressive scan, so the memory peak while a level starts is lower.
+- New: Bismuth remove duplicates now also thins crowded decoration of any kind. Decoration is grouped in 45 unit cells, the biggest 8 are kept and only a third of the rest survives. Large decorations are always kept. Obstacles, hitboxes, triggers and orbs are never touched.
+- Change: Hidden duplicates are re-hidden in a 1700 unit window instead of 2600, so the per tick pass walks fewer objects.
+- Change: The orb buffer remembers a failed arm for the same tick and position, so spamming clicks on one tick no longer repeats the probe and the plain jump check. The time spent arming now counts against the per frame budget of the orb scan. The 380 tick limit is unchanged.
+- New: Bismuth remove duplicates also thins decorations of the same kind, rotation, flip and layer that sit in the same 15 unit cell. About half are hidden (two out of three in crowded cells, three out of four in extreme ones), always keeping the biggest first. Unique decorations are kept. Obstacles are only removed when they are exact copies.
+- Change: The duplicate scan walks the level objects once and sorts decoration cells instead of hashing every object twice. The result is kept across level resets, so changing the start position does not scan the level again.
+- Fix: Dynamic resolution zoom on some devices. A stale or foreign GL viewport could be stored as the window viewport and the render target was sized from the frame instead of the real viewport. The captured viewport is now checked against the frame, a last good viewport is reused, and the target takes its size from the window viewport so the aspect ratio is kept.
+
+## Cambios integrados de 6.1.8
+- Performance: Bismuth's duplicate-classification pass now reuses its level-sized working buffers across rebuilds instead of repeatedly allocating and freeing the removed, live, hash, key, decoration and cluster arrays.
+- Performance: the target-group set used during level classification now retains its hash buckets between rebuilds, avoiding repeated bucket allocation while clearing stale group IDs before each scan.
+- Performance: the discarded-object pointer lookup now clears and repopulates its hash slots while retaining capacity between rebuilds, avoiding a fresh hash-table allocation for each level refresh.
+- Performance: discarded-object adoption now reuses its position-sort buffers across rebuilds while preserving the existing fixed/moving ordering.
+- Performance: clearing discarded-object state now retains the vector capacity for the next classification pass instead of releasing and reallocating it.
+- Performance: render-target pool lookup and eviction now use constant-time swap removal; pool behavior and the two-target retention limit are unchanged.
+- Performance: Bismuth aggressive-decoration collection now reuses its candidate, membership, drop-mark and fallback-index buffers between passes, reducing repeated heap allocations while retaining vector capacity.
+- Performance: the aggressive-decoration fallback now uses partial selection with `std::nth_element` when only a subset of candidates is needed, avoiding a full sort of the entire fallback list. Selection keeps the existing area and original-order priority.
+- Performance: the candidate buffer reserves against the actual pool size, avoiding repeated growth when a level contains more decorations than the previous half-pool estimate.
 - Performance: Bismuth duplicate classification now stores each candidate signature once and reuses it during hash-collision verification, avoiding repeated position, rotation, scale and group reads for matching candidates.
 - Performance: the render-target pool is capped at two retained targets to reduce graphics-memory retention when changing resolution or render modes.
 - Fix: render-target dimensions are clamped against the device maximum texture size while preserving the requested aspect ratio, preventing oversized target allocations from silently disabling render scaling.
 - Diagnostics: render-target creation logs now include the requested resolution percentage and allocated dimensions.
-
 - Change: The hidden objects pass now scales its per-pass budget with the real time between passes. At 60 fps or below it is the same as before (384 on mobile, 1024 on PC). At higher frame rates it shrinks down to a quarter of that, so the cost per second stays constant instead of growing with the frame rate. It never exceeds the previous budget.
 - Change: Once a hidden object has been seen shown again, the whole-window check runs at most once per 1/60 s of game time instead of on every pass. Below 60 fps it still runs on every pass, so the worst delay to hide a leaked object is the same as one frame at 60 fps. The rotating tail check keeps running on every pass.
 - Change: Bismuth keeps its own frame counter, ticked in the draw hook, for its settings refresh. Each option query no longer reaches into the director to read the frame count.
-
 - Change: The Bismuth report in the Geode log is now off by default and has its own switch in the Bismuth page (log report). It works with Bismuth on or off.
 - Change: With the report off, the update, visibility, draw and frame hooks no longer read the clock to measure frames.
 - Change: With Bismuth off, full, reused and forced frames are no longer counted.
 - Change: After a restart the hidden objects pass checks the whole window for 30 passes instead of for the first 3400 units, then only new objects plus the fixed budget. It still goes back to the whole window if an object is shown again.
 - Removed: The sharp player option. It was not connected to anything, so turning it on or off changed nothing. Its button is now the log report switch.
 - Change: The Bismuth status line no longer counts the removed option.
-
 - Fix: Bismuth no longer lowers the resolution on phones. Trim effects was forcing dynamic resolution down to 35%. Resolution now only changes if you set it yourself.
 - Change: Draw Divide is off by default on phones, and it is turned off once if you already had it on. It adds an extra render pass on every full frame. You can turn it back on.
 - Change: The Bismuth report in the Geode log now shows time per frame spent in update, visibility and draw, with Bismuth on or off.
@@ -43,38 +79,7 @@
 - Fix: On phones the full frame counter of the Bismuth status line always showed 0.
 - Build: Tick Saver, Input Buffer and Orb Buffer are untouched.
 
-# 6.1.7
-
-- New: Aggressive VSync, an independent switch next to the bismuth switch. It locks the swap interval to the screen refresh and removes the game frame cap so every refresh shows a new frame. It does not unlock fps, takes over from Unlock fps while on, and falls back to the screen refresh if the driver ignores vsync.
-- New: Bismuth free textures frees unused textures when you leave a level.
-- New: Bismuth steady ratio makes the auto ratio move one step at a time and only after a few slow samples in a row.
-- New: Bismuth recheck rate chooses how often hidden objects are checked again (every 1, 2 or 4 frames). These options are behind the gear, next to aggressive mode.
-- Change: Bismuth no longer has the BETA label.
-- Change: Level loading reads the glow setting once per level instead of once per object.
-- Build: Tick Saver, Input Buffer and Orb Buffer are untouched.
-
-- Change: Bismuth remove duplicates finds exact copies by sorting a compact list instead of a hash map with one allocation per object, so level load makes far fewer allocations.
-- Change: Changing only the aggressive strength or flags no longer repeats the duplicate scan; the duplicate result is kept while the level and the option do not change.
-- Change: Aggressive mode no longer marks already hidden objects as changed on every reset, so the batch nodes redo less work.
-- Change: Aggressive VSync on Android asks the system for the real screen refresh rate through JNI. It never requests a rate, it only uses it to detect an ignored vsync and to fall back to the real refresh rate instead of 60.
-
-- New: Bismuth fast reset (off by default, behind the gear). On restart it only re-hides the discarded objects near the player and finishes the rest as the player gets close, and it stops pausing the schedulers again on every restart.
-- Change: Remove duplicates frees its temporary lists before the aggressive scan, so the memory peak while a level starts is lower.
-
-- New: Bismuth remove duplicates now also thins crowded decoration of any kind. Decoration is grouped in 45 unit cells, the biggest 8 are kept and only a third of the rest survives. Large decorations are always kept. Obstacles, hitboxes, triggers and orbs are never touched.
-- Change: Hidden duplicates are re-hidden in a 1700 unit window instead of 2600, so the per tick pass walks fewer objects.
-- Change: The orb buffer remembers a failed arm for the same tick and position, so spamming clicks on one tick no longer repeats the probe and the plain jump check. The time spent arming now counts against the per frame budget of the orb scan. The 380 tick limit is unchanged.
-
-- New: Bismuth remove duplicates also thins decorations of the same kind, rotation, flip and layer that sit in the same 15 unit cell. About half are hidden (two out of three in crowded cells, three out of four in extreme ones), always keeping the biggest first. Unique decorations are kept. Obstacles are only removed when they are exact copies.
-- Change: The duplicate scan walks the level objects once and sorts decoration cells instead of hashing every object twice. The result is kept across level resets, so changing the start position does not scan the level again.
-- Fix: Dynamic resolution zoom on some devices. A stale or foreign GL viewport could be stored as the window viewport and the render target was sized from the frame instead of the real viewport. The captured viewport is now checked against the frame, a last good viewport is reused, and the target takes its size from the window viewport so the aspect ratio is kept.
-
-# 6.1.6
-
-- Fix: A normal jump was swallowed while the orb buffer was on. A click on the ground with an orb inside the buffer window was held for the orb, so the cube kept running without jumping and only reached the orb when it fell onto it, too late to cross the obstacle. Before holding the click the assist now checks that a plain jump, with the delays of its own window, does not survive without the orb. If the plain jump survives, the click goes through the normal assist and the jump is made. The orb is still held when the jump alone would not survive.
-- Fix: The orb buffer probe and the scan at the orb used the full reserve of work, up to 24 ms in one frame, which caused the stutter on click with many orbs. Both now use at most 5 ms of reserve per frame. A probe that runs out of time falls back to the orb position check, and a scan that runs out of time resumes on the next tick, as before.
-- Build: The 380 tick limit, the sub tick precision and the 6.1.4 and 6.1.5 fixes are kept.
-- Build: Version is 6.1.6.
+- Build: versión consolidada 6.1.6 (estable).
 
 # 6.1.5
 
@@ -743,4 +748,5 @@
 - Change: The PC card uses up to 56% of the screen width so the text is easier to read.
 - Change: The help text now lists the 14 Boost modules.
 - Build: Version bumped to 4.3.7.
+
 
