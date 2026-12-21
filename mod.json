@@ -1507,7 +1507,7 @@
     "bismuth-dedupe": {
       "type": "bool",
       "name": "remove duplicates",
-      "description": "when a level starts, hides and disables solid blocks, hazards and decorations that are exactly the same as another one in the same position, rotation, scale and layer, keeping only the top one. objects in groups and triggers are never touched",
+      "description": "when a level starts, hides and disables solid blocks, hazards and decorations that are exactly the same as another one in the same position, rotation, scale and layer, keeping only the top one. it also thins by about half the decorations of the same kind that sit almost on top of each other (more when very crowded), keeping the biggest and the unique ones. obstacles are only removed when they are exact copies. objects in groups and triggers are never touched",
       "default": false
     },
     "bismuth-glow": {

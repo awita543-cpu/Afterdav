@@ -174,26 +174,6 @@ bool isGroupDriver(int id) {
     return false;
 }
 
-Targets collectTargets(PlayLayer* layer) {
-    Targets targets;
-    if (!layer->m_objects) {
-        return targets;
-    }
-    for (auto* object : CCArrayExt<GameObject*>(layer->m_objects)) {
-        if (!object) {
-            continue;
-        }
-        if (isGroupDriver(object->m_objectID)) {
-            targets.complex = true;
-        }
-        if (auto* effect = typeinfo_cast<EffectGameObject*>(object)) {
-            targets.groups.insert(effect->m_targetGroupID);
-            targets.groups.insert(effect->m_centerGroupID);
-        }
-    }
-    return targets;
-}
-
 bool groupsFree(GameObject* object, Targets const& targets) {
     int const count = object->m_groupCount;
     if (count <= 0) {
@@ -211,9 +191,6 @@ bool groupsFree(GameObject* object, Targets const& targets) {
 }
 
 bool eligible(GameObject* object, Targets const& targets) {
-    if (!object) {
-        return false;
-    }
     switch (object->m_objectType) {
         case GameObjectType::Solid:
         case GameObjectType::Hazard:
@@ -225,10 +202,7 @@ bool eligible(GameObject* object, Targets const& targets) {
     if (object->m_isDisabled || object->m_isGroupDisabled || object->m_isNoTouch) {
         return false;
     }
-    if (!groupsFree(object, targets)) {
-        return false;
-    }
-    return typeinfo_cast<EffectGameObject*>(object) == nullptr;
+    return groupsFree(object, targets);
 }
 
 Key keyOf(GameObject* object) {
@@ -249,8 +223,55 @@ Key keyOf(GameObject* object) {
     return key;
 }
 
+struct DecorEntry {
+    std::uint64_t key = 0;
+    float weight = 0.f;
+    std::uint32_t index = 0;
+};
+
+constexpr float DECOR_CELL = 15.f;
+constexpr int DECOR_DENSE = 6;
+constexpr int DECOR_EXTREME = 12;
+constexpr int DECOR_ID_LIMIT = 16383;
+
+bool decorEntry(GameObject* object, std::uint32_t index, DecorEntry& entry) {
+    int const id = object->m_objectID;
+    if (id <= 0 || id > DECOR_ID_LIMIT) {
+        return false;
+    }
+    long const cellX = std::lround(std::floor(object->getPositionX() / DECOR_CELL));
+    long const cellY = std::lround(std::floor(object->getPositionY() / DECOR_CELL));
+    if (cellX < -524288 || cellX > 524287 || cellY < -32768 || cellY > 32767) {
+        return false;
+    }
+    long const turn = std::lround(object->getRotationX() / 45.f);
+    std::uint64_t const rot = static_cast<std::uint64_t>(((turn % 8) + 8) % 8);
+    std::uint64_t const layer = static_cast<std::uint64_t>(static_cast<int>(object->m_zLayer) & 15);
+    std::uint64_t const flip = (object->isFlipX() ? 1u : 0u) | (object->isFlipY() ? 2u : 0u);
+    entry.key = (static_cast<std::uint64_t>(cellX + 524288) << 44)
+        | (static_cast<std::uint64_t>(cellY + 32768) << 28)
+        | (static_cast<std::uint64_t>(id) << 14)
+        | (layer << 10)
+        | (rot << 7)
+        | (flip << 5);
+    entry.weight = std::abs(object->getScaleX() * object->getScaleY());
+    entry.index = index;
+    return true;
+}
+
+bool decorDrops(std::size_t rank, std::size_t total) {
+    if (total >= static_cast<std::size_t>(DECOR_EXTREME)) {
+        return rank % 4 != 0;
+    }
+    if (total >= static_cast<std::size_t>(DECOR_DENSE)) {
+        return rank % 3 != 0;
+    }
+    return (rank & 1u) != 0;
+}
+
 void clearDedupe() {
     dedupe.removed.clear();
+    dedupe.removed.shrink_to_fit();
     dedupe.owner = nullptr;
     dedupe.count = 0;
     dedupe.beat = 0;
@@ -260,25 +281,85 @@ void buildDedupe(PlayLayer* layer) {
     dedupe.removed.clear();
     dedupe.owner = layer;
     dedupe.count = layer->m_objects ? layer->m_objects->count() : 0u;
-    if (!layer->m_objects) {
+    if (!layer->m_objects || dedupe.count == 0u) {
         return;
     }
-    Targets const targets = collectTargets(layer);
-    std::unordered_map<size_t, GameObject*> seen;
-    seen.reserve(std::min<size_t>(dedupe.count, 65536u));
-    KeyHash const hasher;
+    Targets targets;
+    std::vector<GameObject*> pool;
+    pool.reserve(dedupe.count);
     for (auto* object : CCArrayExt<GameObject*>(layer->m_objects)) {
+        if (!object) {
+            continue;
+        }
+        if (isGroupDriver(object->m_objectID)) {
+            targets.complex = true;
+        }
+        if (auto* effect = typeinfo_cast<EffectGameObject*>(object)) {
+            targets.groups.insert(effect->m_targetGroupID);
+            targets.groups.insert(effect->m_centerGroupID);
+            continue;
+        }
+        pool.push_back(object);
+    }
+    std::vector<GameObject*> live;
+    std::vector<char> gone;
+    live.reserve(pool.size());
+    gone.reserve(pool.size());
+    std::unordered_map<size_t, std::uint32_t> seen;
+    seen.reserve(std::min<size_t>(pool.size(), 65536u));
+    KeyHash const hasher;
+    for (auto* object : pool) {
         if (!eligible(object, targets)) {
             continue;
         }
+        std::uint32_t const index = static_cast<std::uint32_t>(live.size());
+        live.push_back(object);
+        gone.push_back(0);
         Key const key = keyOf(object);
-        auto const [slot, inserted] = seen.try_emplace(hasher(key), object);
-        if (!inserted) {
-            if (keyOf(slot->second) == key) {
-                dedupe.removed.push_back(slot->second);
-                slot->second = object;
+        auto const [slot, inserted] = seen.try_emplace(hasher(key), index);
+        if (!inserted && keyOf(live[slot->second]) == key) {
+            gone[slot->second] = 1;
+            slot->second = index;
+        }
+    }
+    std::vector<DecorEntry> entries;
+    entries.reserve(live.size());
+    for (std::uint32_t index = 0; index < live.size(); ++index) {
+        if (gone[index] != 0) {
+            dedupe.removed.push_back(live[index]);
+            continue;
+        }
+        if (live[index]->m_objectType != GameObjectType::Decoration) {
+            continue;
+        }
+        DecorEntry entry;
+        if (decorEntry(live[index], index, entry)) {
+            entries.push_back(entry);
+        }
+    }
+    std::sort(entries.begin(), entries.end(), [](DecorEntry const& left, DecorEntry const& right) {
+        if (left.key != right.key) {
+            return left.key < right.key;
+        }
+        if (left.weight != right.weight) {
+            return left.weight > right.weight;
+        }
+        return left.index < right.index;
+    });
+    for (std::size_t first = 0; first < entries.size();) {
+        std::size_t last = first + 1;
+        while (last < entries.size() && entries[last].key == entries[first].key) {
+            ++last;
+        }
+        std::size_t const total = last - first;
+        if (total > 1) {
+            for (std::size_t rank = 1; rank < total; ++rank) {
+                if (decorDrops(rank, total)) {
+                    dedupe.removed.push_back(live[entries[first + rank].index]);
+                }
             }
         }
+        first = last;
     }
     std::sort(dedupe.removed.begin(), dedupe.removed.end(), [](GameObject* left, GameObject* right) {
         return left->getPositionX() < right->getPositionX();

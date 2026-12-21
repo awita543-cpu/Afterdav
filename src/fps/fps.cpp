@@ -146,6 +146,11 @@ struct State {
     int suspended = 0;
     GLint windowFbo = 0;
     GLint windowViewport[4] = { 0, 0, 0, 0 };
+    GLint goodFbo = 0;
+    GLint goodViewport[4] = { 0, 0, 0, 0 };
+    float goodFrameWidth = 0.f;
+    float goodFrameHeight = 0.f;
+    bool goodKnown = false;
     bool windowKnown = false;
     float frameWidth = 0.f;
     float frameHeight = 0.f;
@@ -479,6 +484,22 @@ bool targetAlive() {
         && glIsTexture(g.target->getSprite()->getTexture()->getName());
 }
 
+bool viewportPlausible(GLint const* viewport, CCSize const& size) {
+    if (viewport[2] <= 0 || viewport[3] <= 0) {
+        return false;
+    }
+    if (g.viewW > 0 && g.viewH > 0 && viewport[2] == g.viewW && viewport[3] == g.viewH
+        && (static_cast<float>(g.viewW) < size.width - 2.f || static_cast<float>(g.viewH) < size.height - 2.f)) {
+        return false;
+    }
+#if !defined(GEODE_IS_IOS)
+    if (static_cast<float>(viewport[2]) > size.width + 2.f || static_cast<float>(viewport[3]) > size.height + 2.f) {
+        return false;
+    }
+#endif
+    return static_cast<float>(viewport[2]) * static_cast<float>(viewport[3]) >= size.width * size.height * 0.25f;
+}
+
 void captureWindow(CCEGLView* view, bool force) {
     auto const size = view->getFrameSize();
     bool const resized = size.width != g.frameWidth || size.height != g.frameHeight;
@@ -486,10 +507,35 @@ void captureWindow(CCEGLView* view, bool force) {
     GLint viewport[4] = { 0, 0, 0, 0 };
     glGetIntegerv(GL_FRAMEBUFFER_BINDING, &fbo);
     glGetIntegerv(GL_VIEWPORT, viewport);
-    if (viewport[2] <= 0 || viewport[3] <= 0) {
+    if (g.windowKnown && !resized && !force && fbo != g.windowFbo) {
         return;
     }
-    if (g.windowKnown && !resized && !force && fbo != g.windowFbo) {
+    bool const sameFrame = g.goodKnown && g.goodFrameWidth == size.width && g.goodFrameHeight == size.height;
+    if (viewportPlausible(viewport, size)) {
+        g.goodKnown = true;
+        g.goodFrameWidth = size.width;
+        g.goodFrameHeight = size.height;
+        g.goodFbo = fbo;
+        for (int index = 0; index < 4; ++index) {
+            g.goodViewport[index] = viewport[index];
+        }
+    }
+    else if (sameFrame) {
+        fbo = g.goodFbo;
+        for (int index = 0; index < 4; ++index) {
+            viewport[index] = g.goodViewport[index];
+        }
+    }
+    else if (size.width >= 1.f && size.height >= 1.f) {
+        if (g.targetFbo != 0 && fbo == g.targetFbo) {
+            fbo = 0;
+        }
+        viewport[0] = 0;
+        viewport[1] = 0;
+        viewport[2] = static_cast<GLint>(std::lround(size.width));
+        viewport[3] = static_cast<GLint>(std::lround(size.height));
+    }
+    else {
         return;
     }
     g.frameWidth = size.width;
@@ -699,6 +745,9 @@ bool ensureTarget(CCDirector* director, CCEGLView* view, int percent, bool light
     CCSize frame = view->getFrameSize();
     if (frame.width < 1.f || frame.height < 1.f) {
         frame = director->getWinSizeInPixels();
+    }
+    if (g.windowKnown && g.windowViewport[2] > 0 && g.windowViewport[3] > 0) {
+        frame = CCSize(static_cast<float>(g.windowViewport[2]), static_cast<float>(g.windowViewport[3]));
     }
     float const contentScale = std::max(director->getContentScaleFactor(), 1.f);
     float const ratio = static_cast<float>(percent) / 100.f;

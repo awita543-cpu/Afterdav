@@ -1,3 +1,9 @@
+# Unreleased
+
+- New: Bismuth remove duplicates also thins decorations of the same kind, rotation, flip and layer that sit in the same 15 unit cell. About half are hidden (two out of three in crowded cells, three out of four in extreme ones), always keeping the biggest first. Unique decorations are kept. Obstacles are only removed when they are exact copies.
+- Change: The duplicate scan walks the level objects once and sorts decoration cells instead of hashing every object twice. The result is kept across level resets, so changing the start position does not scan the level again.
+- Fix: Dynamic resolution zoom on some devices. A stale or foreign GL viewport could be stored as the window viewport and the render target was sized from the frame instead of the real viewport. The captured viewport is now checked against the frame, a last good viewport is reused, and the target takes its size from the window viewport so the aspect ratio is kept.
+
 # 6.1.6
 
 - Fix: A normal jump was swallowed while the orb buffer was on. A click on the ground with an orb inside the buffer window was held for the orb, so the cube kept running without jumping and only reached the orb when it fell onto it, too late to cross the obstacle. Before holding the click the assist now checks that a plain jump, with the delays of its own window, does not survive without the orb. If the plain jump survives, the click goes through the normal assist and the jump is made. The orb is still held when the jump alone would not survive.
