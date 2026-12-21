@@ -1489,7 +1489,7 @@
     "bismuth-trim": {
       "type": "bool",
       "name": "trim effects",
-      "description": "phones: lowers the render resolution by itself only while the game is slow and thins the particles. it brings the resolution back when the game is fast again",
+      "description": "thins the particles and updates trails and the progress bar less often. it does not change the resolution",
       "default": false
     },
     "bismuth-cull": {

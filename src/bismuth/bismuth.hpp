@@ -58,7 +58,6 @@ void resetDedupe();
 bool smartActive();
 bool uncapActive();
 bool trimActive();
-bool mobileLite();
 bool cullActive();
 bool patchesActive();
 bool dedupeActive();

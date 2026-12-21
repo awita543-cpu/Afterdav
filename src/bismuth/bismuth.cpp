@@ -40,7 +40,7 @@ constexpr char const* KEYS[OPT_COUNT] = {
     "bismuth-freeze",
 };
 #if defined(GEODE_IS_ANDROID) || defined(GEODE_IS_IOS)
-constexpr bool DEFAULTS[OPT_COUNT] = { true, true, true, true, true, false, true, true, true, true, true };
+constexpr bool DEFAULTS[OPT_COUNT] = { false, true, true, true, true, false, true, true, true, true, true };
 constexpr int DEFAULT_RATIO = 8;
 constexpr bool MOBILE = true;
 #else
@@ -49,6 +49,7 @@ constexpr int DEFAULT_RATIO = 3;
 constexpr bool MOBILE = false;
 #endif
 constexpr char const* KEY_TUNED = "bismuth-tuned-606";
+constexpr char const* KEY_NATIVE = "bismuth-native-618";
 constexpr unsigned RELOAD_FRAMES = 60;
 
 using Clock = std::chrono::steady_clock;
@@ -797,7 +798,14 @@ void writeBool(char const* key, bool value) {
 
 void tuneMobile() {
     auto* mod = Mod::get();
-    if (!MOBILE || !mod || mod->getSavedValue<bool>(KEY_TUNED, false)) {
+    if (!MOBILE || !mod) {
+        return;
+    }
+    if (!mod->getSavedValue<bool>(KEY_NATIVE, false)) {
+        mod->setSavedValue<bool>(KEY_NATIVE, true);
+        writeBool(KEYS[static_cast<int>(Opt::Divide)], false);
+    }
+    if (mod->getSavedValue<bool>(KEY_TUNED, false)) {
         return;
     }
     mod->setSavedValue<bool>(KEY_TUNED, true);
@@ -1246,10 +1254,6 @@ float adjustDelta(float dt) {
     return left > 0.0 ? static_cast<float>(left) : 0.f;
 }
 
-bool mobileLite() {
-    return MOBILE && engagedWith(Opt::Trim);
-}
-
 bool dedupeActive() {
     return engagedWith(Opt::Dedupe);
 }
@@ -1581,6 +1585,10 @@ class $modify(BismuthDirector, CCDirector) {
             return;
         }
 #endif
+        if (!afterdav::bismuth::masterOn()) {
+            CCDirector::drawScene();
+            return;
+        }
         afterdav::bismuth::beginPresent();
         CCDirector::drawScene();
         afterdav::bismuth::endPresent();

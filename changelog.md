@@ -1,5 +1,9 @@
 # 6.1.8
 
+- Fix: Bismuth no longer lowers the resolution on phones. Trim effects was forcing dynamic resolution down to 35%. Resolution now only changes if you set it yourself.
+- Change: Draw Divide is off by default on phones, and it is turned off once if you already had it on. It adds an extra render pass on every full frame. You can turn it back on.
+- Change: With Bismuth off the draw hook no longer times each frame.
+- Fix: The Bismuth status line says it draws every frame when Draw Divide is off.
 - Change: Objects discarded by Bismuth (remove duplicates and aggressive mode) are blocked from activating while they are discarded, even if a trigger turns their group back on, so they do not re-enter the batch nodes. Instances are not destroyed.
 - Change: The blocked objects are looked up in a compact hash table with one allocation, in constant time.
 - Change: The hidden objects pass is incremental. It checks everything near the start position, then only the objects that just entered the window plus a fixed budget per pass (384 on mobile, 1024 on PC). If it finds an object shown again it goes back to checking the whole window for that level.
