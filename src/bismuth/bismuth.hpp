@@ -134,6 +134,8 @@ void noteReuse();
 void noteForced(Reason reason);
 void notePresent(double seconds);
 void noteVisit(double seconds);
+void noteUpdate(double seconds);
+void noteVisibility(double seconds);
 void beginPresent();
 void endPresent();
 Diag const& diag();

@@ -15,6 +15,7 @@
 #define AFTERDAV_BISMUTH_LOOP 1
 #endif
 #include <Geode/modify/CCDirector.hpp>
+#include <Geode/modify/GJBaseGameLayer.hpp>
 #include <Geode/modify/GameObject.hpp>
 #include <Geode/modify/PlayLayer.hpp>
 
@@ -85,6 +86,9 @@ struct Session {
     double seconds = 0.0;
     unsigned long long frames = 0;
     unsigned long long slow = 0;
+    double update = 0.0;
+    double visibility = 0.0;
+    double visit = 0.0;
 };
 
 Session session;
@@ -1151,6 +1155,7 @@ void noteForced(Reason reason) {
 
 void noteVisit(double seconds) {
     visitCost += seconds;
+    session.visit += seconds;
 }
 
 void beginPresent() {
@@ -1316,14 +1321,24 @@ void reportSession() {
         masterOn() ? "on" : "off", aggrEnabled() ? "on" : "off",
         static_cast<double>(session.frames) / session.seconds, session.frames,
         100.0 * static_cast<double>(session.slow) / static_cast<double>(session.frames), dedupe.items.size());
-    log::info("bismuth report: full {} reused {} logic {:.2f}ms draw {:.2f}ms",
-        diagState.full, diagState.reused, diagState.logicMs, diagState.drawMs);
+    double const perFrame = 1000.0 / static_cast<double>(session.frames);
+    log::info("bismuth report: per frame {:.2f}ms update {:.2f}ms (visibility {:.2f}ms) draw {:.2f}ms",
+        session.seconds * perFrame, session.update * perFrame, session.visibility * perFrame, session.visit * perFrame);
+    log::info("bismuth report: full {} reused {}", diagState.full, diagState.reused);
     for (int index = 0; index < static_cast<int>(Reason::Count); ++index) {
         if (diagState.forced[index] != 0) {
             log::info("bismuth report: not reused because {} x{}", reasonName(static_cast<Reason>(index)), diagState.forced[index]);
         }
     }
     resetSession();
+}
+
+void noteUpdate(double seconds) {
+    session.update += seconds;
+}
+
+void noteVisibility(double seconds) {
+    session.visibility += seconds;
 }
 
 bool dormant(GameObject* object) {
@@ -1595,6 +1610,14 @@ class $modify(BismuthDirector, CCDirector) {
     }
 };
 
+class $modify(BismuthBaseLayer, GJBaseGameLayer) {
+    void update(float dt) {
+        auto const begin = std::chrono::steady_clock::now();
+        GJBaseGameLayer::update(dt);
+        afterdav::bismuth::noteUpdate(std::chrono::duration<double>(std::chrono::steady_clock::now() - begin).count());
+    }
+};
+
 class $modify(BismuthGameObject, GameObject) {
     void activateObject() {
         if (afterdav::bismuth::dormant(this)) {
@@ -1655,6 +1678,12 @@ class $modify(BismuthPlayLayer, PlayLayer) {
         afterdav::bismuth::syncDedupe(this);
         PlayLayer::resetLevel();
         afterdav::bismuth::applyDedupe(this);
+    }
+
+    void updateVisibility(float dt) {
+        auto const begin = std::chrono::steady_clock::now();
+        PlayLayer::updateVisibility(dt);
+        afterdav::bismuth::noteVisibility(std::chrono::duration<double>(std::chrono::steady_clock::now() - begin).count());
     }
 
     void postUpdate(float dt) {

@@ -2,6 +2,7 @@
 
 - Fix: Bismuth no longer lowers the resolution on phones. Trim effects was forcing dynamic resolution down to 35%. Resolution now only changes if you set it yourself.
 - Change: Draw Divide is off by default on phones, and it is turned off once if you already had it on. It adds an extra render pass on every full frame. You can turn it back on.
+- Change: The Bismuth report in the Geode log now shows time per frame spent in update, visibility and draw, with Bismuth on or off.
 - Change: With Bismuth off the draw hook no longer times each frame.
 - Fix: The Bismuth status line says it draws every frame when Draw Divide is off.
 - Change: Objects discarded by Bismuth (remove duplicates and aggressive mode) are blocked from activating while they are discarded, even if a trigger turns their group back on, so they do not re-enter the batch nodes. Instances are not destroyed.
