@@ -1,5 +1,9 @@
 # Unreleased
 
+- New: Bismuth remove duplicates now also thins crowded decoration of any kind. Decoration is grouped in 45 unit cells, the biggest 8 are kept and only a third of the rest survives. Large decorations are always kept. Obstacles, hitboxes, triggers and orbs are never touched.
+- Change: Hidden duplicates are re-hidden in a 1700 unit window instead of 2600, so the per tick pass walks fewer objects.
+- Change: The orb buffer remembers a failed arm for the same tick and position, so spamming clicks on one tick no longer repeats the probe and the plain jump check. The time spent arming now counts against the per frame budget of the orb scan. The 380 tick limit is unchanged.
+
 - New: Bismuth remove duplicates also thins decorations of the same kind, rotation, flip and layer that sit in the same 15 unit cell. About half are hidden (two out of three in crowded cells, three out of four in extreme ones), always keeping the biggest first. Unique decorations are kept. Obstacles are only removed when they are exact copies.
 - Change: The duplicate scan walks the level objects once and sorts decoration cells instead of hashing every object twice. The result is kept across level resets, so changing the start position does not scan the level again.
 - Fix: Dynamic resolution zoom on some devices. A stale or foreign GL viewport could be stored as the window viewport and the render target was sized from the frame instead of the real viewport. The captured viewport is now checked against the frame, a last good viewport is reused, and the target takes its size from the window viewport so the aspect ratio is kept.

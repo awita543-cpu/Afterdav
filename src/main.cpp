@@ -17497,7 +17497,7 @@ finally {
         return holds;
     }
 
-    bool armOrb(PlayLayer* gameLayer, PlayerObject* player1, PlayerObject* player2, bool isDual, int windowTicks) {
+    bool armOrbCore(PlayLayer* gameLayer, PlayerObject* player1, PlayerObject* player2, bool isDual, int windowTicks) {
         int const windowSimTicks = st(std::clamp(windowTicks, 1, ORB_BUFFER_MAX));
         if (!orbWithinReach(gameLayer, player1, player2, windowSimTicks)) {
             return false;
@@ -17559,6 +17559,43 @@ finally {
             say("orb buffer: armed, orb in {}t", nearest->touchSampleTick);
         }
         return true;
+    }
+
+    struct ArmMemo {
+        PlayLayer* layer = nullptr;
+        int tick = -1;
+        bool dual = false;
+        int window = -1;
+        float x = 0.f;
+        float y = 0.f;
+        bool valid = false;
+    };
+    ArmMemo g_armMemo;
+
+    bool armOrb(PlayLayer* gameLayer, PlayerObject* player1, PlayerObject* player2, bool isDual, int windowTicks) {
+        float const posX = player1 ? player1->getPositionX() : 0.f;
+        float const posY = player1 ? player1->getPositionY() : 0.f;
+        if (g_armMemo.valid && g_armMemo.layer == gameLayer && g_armMemo.tick == currentTick && g_armMemo.dual == isDual
+            && g_armMemo.window == windowTicks && g_armMemo.x == posX && g_armMemo.y == posY) {
+            return false;
+        }
+        auto const armStart = std::chrono::steady_clock::now();
+        bool const armed = armOrbCore(gameLayer, player1, player2, isDual, windowTicks);
+        auto* armDirector = CCDirector::get();
+        unsigned const armFrame = armDirector ? static_cast<unsigned>(armDirector->getTotalFrames()) : 0u;
+        if (armFrame != g_orbSearchFrame) {
+            g_orbSearchFrame = armFrame;
+            g_orbSearchFrameMs = 0.0;
+        }
+        g_orbSearchFrameMs += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - armStart).count();
+        g_armMemo.layer = gameLayer;
+        g_armMemo.tick = currentTick;
+        g_armMemo.dual = isDual;
+        g_armMemo.window = windowTicks;
+        g_armMemo.x = posX;
+        g_armMemo.y = posY;
+        g_armMemo.valid = !armed;
+        return armed;
     }
 
     bool isTouchingOrb(PlayerObject* playerObject) {

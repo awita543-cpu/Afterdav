@@ -158,7 +158,7 @@ struct Dedupe {
 Dedupe dedupe;
 
 constexpr int SPAWN_TRIGGER_IDS[] = { 1268, 1912, 2068, 3607 };
-constexpr float DEDUPE_WINDOW = 2600.f;
+constexpr float DEDUPE_WINDOW = 1700.f;
 
 struct Targets {
     std::unordered_set<int> groups;
@@ -233,6 +233,17 @@ constexpr float DECOR_CELL = 15.f;
 constexpr int DECOR_DENSE = 6;
 constexpr int DECOR_EXTREME = 12;
 constexpr int DECOR_ID_LIMIT = 16383;
+constexpr float CLUSTER_CELL = 45.f;
+constexpr std::size_t CLUSTER_KEEP = 8;
+constexpr std::size_t CLUSTER_SPILL = 3;
+constexpr float CLUSTER_PROTECT_WEIGHT = 2.5f;
+
+struct ClusterEntry {
+    std::uint64_t key = 0;
+    float weight = 0.f;
+    int layer = 0;
+    std::uint32_t index = 0;
+};
 
 bool decorEntry(GameObject* object, std::uint32_t index, DecorEntry& entry) {
     int const id = object->m_objectID;
@@ -323,7 +334,9 @@ void buildDedupe(PlayLayer* layer) {
         }
     }
     std::vector<DecorEntry> entries;
+    std::vector<DecorEntry> survivors;
     entries.reserve(live.size());
+    survivors.reserve(live.size());
     for (std::uint32_t index = 0; index < live.size(); ++index) {
         if (gone[index] != 0) {
             dedupe.removed.push_back(live[index]);
@@ -352,11 +365,56 @@ void buildDedupe(PlayLayer* layer) {
             ++last;
         }
         std::size_t const total = last - first;
+        survivors.push_back(entries[first]);
         if (total > 1) {
             for (std::size_t rank = 1; rank < total; ++rank) {
                 if (decorDrops(rank, total)) {
                     dedupe.removed.push_back(live[entries[first + rank].index]);
+                } else {
+                    survivors.push_back(entries[first + rank]);
                 }
+            }
+        }
+        first = last;
+    }
+    std::vector<ClusterEntry> clusters;
+    clusters.reserve(survivors.size());
+    for (auto const& entry : survivors) {
+        auto* object = live[entry.index];
+        long const cellX = std::lround(std::floor(object->getPositionX() / CLUSTER_CELL));
+        long const cellY = std::lround(std::floor(object->getPositionY() / CLUSTER_CELL));
+        if (cellX < -524288 || cellX > 524287 || cellY < -32768 || cellY > 32767) {
+            continue;
+        }
+        ClusterEntry cluster;
+        cluster.key = (static_cast<std::uint64_t>(cellX + 524288) << 20) | static_cast<std::uint64_t>(cellY + 32768);
+        cluster.weight = entry.weight;
+        cluster.layer = static_cast<int>(object->m_zLayer);
+        cluster.index = entry.index;
+        clusters.push_back(cluster);
+    }
+    std::sort(clusters.begin(), clusters.end(), [](ClusterEntry const& left, ClusterEntry const& right) {
+        if (left.key != right.key) {
+            return left.key < right.key;
+        }
+        if (left.weight != right.weight) {
+            return left.weight > right.weight;
+        }
+        return left.index < right.index;
+    });
+    for (std::size_t first = 0; first < clusters.size();) {
+        std::size_t last = first + 1;
+        while (last < clusters.size() && clusters[last].key == clusters[first].key) {
+            ++last;
+        }
+        std::size_t const total = last - first;
+        if (total > CLUSTER_KEEP) {
+            std::size_t const keep = CLUSTER_KEEP + (total - CLUSTER_KEEP) / CLUSTER_SPILL;
+            for (std::size_t rank = keep; rank < total; ++rank) {
+                if (clusters[first + rank].weight >= CLUSTER_PROTECT_WEIGHT) {
+                    continue;
+                }
+                dedupe.removed.push_back(live[clusters[first + rank].index]);
             }
         }
         first = last;
