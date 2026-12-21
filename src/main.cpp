@@ -3255,6 +3255,9 @@ finally {
         state.armedOrbTicks = 0;
         state.inputShiftTicks = 0;
         state.releaseShiftTicks = 0;
+#ifdef GEODE_IS_WINDOWS
+        state.splitPending = false;
+#endif
     }
 
     void readSettings() {
@@ -18298,7 +18301,7 @@ finally {
     bool g_frontBiasPick = false;
 
     int pickSaveTick(int firstDelay, int firstResult, int maxDelayTicks, int* landingTick, std::function<int(int)> const& safeResult,
-        std::function<bool()> const& outOfTime) {
+        std::function<bool()> const& outOfTime, bool firstIsKnown = false) {
         *landingTick = firstResult;
         bool const randomPick = randomSaveTickOn();
         int const wantedMargin = std::max(2, st(2));
@@ -18310,6 +18313,9 @@ finally {
         }
         std::array<std::pair<int, int>, 48> seen {};
         std::size_t seenCount = 0;
+        if (firstIsKnown) {
+            seen[seenCount++] = { firstDelay, firstResult };
+        }
         auto probe = [&](int delay) {
             for (std::size_t index = 0; index < seenCount; ++index) {
                 if (seen[index].first == delay) {
@@ -18546,7 +18552,7 @@ finally {
                         int result = waveScore(gameLayer, player1, player2, isDual, delay, isDown, horizonTicks, targetTick, &end);
                         return end == SimEnd::StopSearch || result < targetTick ? -1 : result;
                     },
-                    [&] { return std::chrono::duration<double, std::milli>(clock::now() - startTime).count() > state.budgetMilliseconds; });
+                    [&] { return std::chrono::duration<double, std::milli>(clock::now() - startTime).count() > state.budgetMilliseconds; }, true);
                 if (pickedDelay != candidateDelay) {
                     isMarginUsed = true;
                 }
@@ -18656,6 +18662,11 @@ finally {
     }
 
     void queueInput(int tickCount, bool isDown, float subTick = 0.f) {
+#ifdef GEODE_IS_WINDOWS
+        if (!state.queuedInputs.empty() && state.queuedInputs.back().isDown != isDown) {
+            tickCount = std::max(tickCount, state.queuedInputs.back().ticksRemaining + 1);
+        }
+#endif
         state.queuedInputs.push_back({ tickCount, isDown, subTick });
     }
 
@@ -18797,6 +18808,13 @@ finally {
             return false;
         }
         bool isDual = !isTwoPlayer && playLayer->m_gameState.m_isDualMode && playLayer->m_player2;
+
+#ifdef GEODE_IS_WINDOWS
+        if (state.splitPending) {
+            state.splitPending = false;
+            sendButton(playLayer, state.splitDown);
+        }
+#endif
 
         state.isFirstPlayer = isFirstPlayer;
         state.hasRealInput = isDown;

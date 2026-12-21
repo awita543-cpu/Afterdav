@@ -1,5 +1,15 @@
 # 6.1.6 — ESTABLE
 
+## Wave spam performance patch (not yet compiled or tested in game)
+- Performance: The Wave save search no longer simulates the first safe delay a second time while choosing the save tick; the result already calculated in the same search is reused.
+- Note: Prediction, tick limits, assist timings, input buffer and other gamemodes are not modified.
+
+## Input Buffer fixes on Windows (not yet compiled or tested in game)
+- Fix: A queued press and the opposite input can no longer be delivered on the same tick; the second one now waits at least one tick, so a buffered click or wave direction change is not cancelled at once.
+- Fix: A sub tick input still waiting to be delivered is now sent before a new input is processed, so their order is kept.
+- Fix: Clearing the buffer (death, reset, stage change) now also discards the waiting sub tick input, which could otherwise fire later.
+- Note: Android, macOS and iOS behaviour is unchanged. The 380 tick limit is unchanged.
+
 Esta versión consolida todos los cambios publicados desde 6.1.6 hasta 6.1.8 bajo una única versión estable.
 
 ## Bismuth light
