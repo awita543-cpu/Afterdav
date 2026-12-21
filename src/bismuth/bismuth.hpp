@@ -68,6 +68,24 @@ bool thinActive();
 bool freezeActive();
 int dedupeRemoved();
 
+enum class Tune {
+    Textures,
+    Steady,
+};
+
+inline constexpr int TUNE_COUNT = 2;
+inline constexpr int RECHECK_MAX = 2;
+
+bool tuneOn(Tune option);
+void setTune(Tune option, bool enabled);
+int recheck();
+int recheckFrames();
+void setRecheck(int value);
+void beginLoad();
+void endLoad();
+bool loadGlow();
+void trimTextures();
+
 enum class Aggr {
     Groups,
     Animated,

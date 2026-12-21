@@ -16,6 +16,10 @@ void set(bool enabled);
 int cap();
 void setCap(int value);
 void beginFrame();
+bool vsyncOn();
+void setVsync(bool enabled);
+bool vsyncApplied();
+bool vsyncFellBack();
 double frameInterval(cocos2d::CCDirector* director);
 
 }

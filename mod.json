@@ -10,7 +10,7 @@
   "name": "DavMod",
   "version": "6.1.7",
   "developer": "DavStudio",
-  "description": "a predictive input assist with spam assist, path assist, a clean control panel in english and spanish, built in help, optional interface sounds, extra fps modules and bismuth (beta) with draw divide.",
+  "description": "a predictive input assist with spam assist, path assist, a clean control panel in english and spanish, built in help, optional interface sounds, extra fps modules and bismuth with draw divide.",
   "tags": [
     "gameplay",
     "utility",
@@ -1445,12 +1445,12 @@
     },
     "bismuth-title": {
       "type": "title",
-      "name": "bismuth (beta)",
+      "name": "bismuth",
       "description": "heavy level fps module with draw divide. it is off by default. the same options live in the bismuth page of the fps tab"
     },
     "bismuth-mode": {
       "type": "bool",
-      "name": "bismuth (beta)",
+      "name": "bismuth",
       "description": "master switch. when on, every bismuth option below that is enabled is applied while you play a level",
       "default": false
     },

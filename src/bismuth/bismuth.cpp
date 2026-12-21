@@ -80,6 +80,18 @@ double visitCost = 0.0;
 Clock::time_point presentStart{};
 double jitter = 0.0;
 
+constexpr int STEADY_HOLD = 6;
+bool steadyOn = false;
+int steadyCount = 0;
+unsigned recheckMask = 1u;
+
+struct LoadFast {
+    bool active = false;
+    bool glow = false;
+};
+
+LoadFast loadFast;
+
 int stepFactor(int current, double draw, double logic) {
     if (!(logic > COST_FLOOR) || !(draw > 0.0)) {
         return current;
@@ -95,8 +107,16 @@ int stepFactor(int current, double draw, double logic) {
         if (diagState.forcedRate > 0.35f || unstable > 0.6) {
             return current;
         }
+        if (steadyOn) {
+            if (++steadyCount < STEADY_HOLD) {
+                return current;
+            }
+            steadyCount = 0;
+            return current + 1;
+        }
         return current + std::max(1, (wanted - current) / 2);
     }
+    steadyCount = 0;
     if (wanted < current) {
         return diagState.forcedRate > 0.35f ? std::max(RATIO_MIN, current - 2) : current - 1;
     }
@@ -462,6 +482,19 @@ constexpr char const* KEY_AGGR_FLAGS[4] = {
 };
 constexpr int AGGR_DEFAULT_STRENGTH = 80;
 
+constexpr char const* KEY_TUNE[TUNE_COUNT] = {
+    "bismuth-tex",
+    "bismuth-steady",
+};
+#if defined(GEODE_IS_ANDROID) || defined(GEODE_IS_IOS)
+constexpr bool TUNE_DEFAULTS[TUNE_COUNT] = { true, true };
+#else
+constexpr bool TUNE_DEFAULTS[TUNE_COUNT] = { false, true };
+#endif
+constexpr char const* KEY_RECHECK = "bismuth-recheck";
+constexpr int RECHECK_DEFAULT = 1;
+constexpr unsigned RECHECK_MASKS[RECHECK_MAX + 1] = { 0u, 1u, 3u };
+
 struct AggrCfg {
     bool on = false;
     int strength = AGGR_DEFAULT_STRENGTH;
@@ -470,6 +503,8 @@ struct AggrCfg {
 
 struct Cache {
     AggrCfg aggr;
+    bool tune[TUNE_COUNT] = {};
+    int recheck = RECHECK_DEFAULT;
     bool loaded = false;
     unsigned stamp = 0;
     bool master = false;
@@ -531,7 +566,13 @@ void reload() {
         for (int index = 0; index < 4; ++index) {
             g.aggr.flags[index] = mod->getSavedValue<bool>(KEY_AGGR_FLAGS[index], true);
         }
+        for (int index = 0; index < TUNE_COUNT; ++index) {
+            g.tune[index] = mod->getSavedValue<bool>(KEY_TUNE[index], TUNE_DEFAULTS[index]);
+        }
+        g.recheck = std::clamp(static_cast<int>(mod->getSavedValue<int64_t>(KEY_RECHECK, RECHECK_DEFAULT)), 0, RECHECK_MAX);
     }
+    steadyOn = g.master && g.tune[static_cast<int>(Tune::Steady)];
+    recheckMask = RECHECK_MASKS[g.recheck];
     g.loaded = true;
     g.stamp = frameNow();
 }
@@ -752,6 +793,10 @@ void resetDefaults() {
         for (int index = 0; index < 4; ++index) {
             mod->setSavedValue<bool>(KEY_AGGR_FLAGS[index], true);
         }
+        for (int index = 0; index < TUNE_COUNT; ++index) {
+            mod->setSavedValue<bool>(KEY_TUNE[index], TUNE_DEFAULTS[index]);
+        }
+        mod->setSavedValue<int64_t>(KEY_RECHECK, RECHECK_DEFAULT);
     }
     reload();
     resetAuto();
@@ -990,6 +1035,64 @@ void resumeRemoved() {
 
 }
 
+bool tuneOn(Tune option) {
+    ensure();
+    int const index = static_cast<int>(option);
+    return index >= 0 && index < TUNE_COUNT && g.tune[index];
+}
+
+void setTune(Tune option, bool enabled) {
+    int const index = static_cast<int>(option);
+    auto* mod = Mod::get();
+    if (mod && index >= 0 && index < TUNE_COUNT) {
+        mod->setSavedValue<bool>(KEY_TUNE[index], enabled);
+    }
+    reload();
+    steadyCount = 0;
+}
+
+int recheck() {
+    ensure();
+    return g.recheck;
+}
+
+int recheckFrames() {
+    return static_cast<int>(RECHECK_MASKS[recheck()]) + 1;
+}
+
+void setRecheck(int value) {
+    auto* mod = Mod::get();
+    if (mod) {
+        mod->setSavedValue<int64_t>(KEY_RECHECK, std::clamp(value, 0, RECHECK_MAX));
+    }
+    reload();
+}
+
+void beginLoad() {
+    reload();
+    loadFast.active = true;
+    loadFast.glow = g.master && g.options[static_cast<int>(Opt::Glow)];
+}
+
+void endLoad() {
+    loadFast.active = false;
+    loadFast.glow = false;
+}
+
+bool loadGlow() {
+    return loadFast.active ? loadFast.glow : glowActive();
+}
+
+void trimTextures() {
+    ensure();
+    if (!g.master || !g.tune[static_cast<int>(Tune::Textures)]) {
+        return;
+    }
+    if (auto* cache = CCTextureCache::sharedTextureCache()) {
+        cache->removeUnusedTextures();
+    }
+}
+
 bool aggressiveOn() {
     ensure();
     return g.aggr.on;
@@ -1073,7 +1176,7 @@ void keepDedupe(PlayLayer* layer) {
     if (count != dedupe.count) {
         return;
     }
-    if ((++dedupe.beat & 1u) != 0u) {
+    if ((++dedupe.beat & recheckMask) != 0u) {
         return;
     }
     float const anchor = layer->m_player1 ? layer->m_player1->getPositionX() : 0.f;
@@ -1145,24 +1248,31 @@ class $modify(BismuthPlayLayer, PlayLayer) {
         afterdav::bismuth::resetDedupe();
         afterdav::bismuth::resetAuto();
         m_fields->owner = this;
-        return PlayLayer::init(level, dontCreateObjects);
+        afterdav::bismuth::beginLoad();
+        bool const ok = PlayLayer::init(level, dontCreateObjects);
+        afterdav::bismuth::endLoad();
+        return ok;
     }
 #else
     bool init(GJGameLevel* level, bool useReplay, bool dontCreateObjects) {
         afterdav::bismuth::resetDedupe();
         afterdav::bismuth::resetAuto();
         m_fields->owner = this;
-        return PlayLayer::init(level, useReplay, dontCreateObjects);
+        afterdav::bismuth::beginLoad();
+        bool const ok = PlayLayer::init(level, useReplay, dontCreateObjects);
+        afterdav::bismuth::endLoad();
+        return ok;
     }
 #endif
 
     void onQuit() {
         afterdav::bismuth::resetDedupe();
         PlayLayer::onQuit();
+        afterdav::bismuth::trimTextures();
     }
 
     void addObject(GameObject* object) {
-        if (object && afterdav::bismuth::glowActive()) {
+        if (object && afterdav::bismuth::loadGlow()) {
             object->m_hasNoGlow = true;
         }
         PlayLayer::addObject(object);

@@ -1,5 +1,13 @@
 # 6.1.7
 
+- New: Aggressive VSync, an independent switch next to the bismuth switch. It locks the swap interval to the screen refresh and removes the game frame cap so every refresh shows a new frame. It does not unlock fps, takes over from Unlock fps while on, and falls back to the screen refresh if the driver ignores vsync.
+- New: Bismuth free textures frees unused textures when you leave a level.
+- New: Bismuth steady ratio makes the auto ratio move one step at a time and only after a few slow samples in a row.
+- New: Bismuth recheck rate chooses how often hidden objects are checked again (every 1, 2 or 4 frames). These options are behind the gear, next to aggressive mode.
+- Change: Bismuth no longer has the BETA label.
+- Change: Level loading reads the glow setting once per level instead of once per object.
+- Build: Tick Saver, Input Buffer and Orb Buffer are untouched.
+
 - New: Bismuth remove duplicates now also thins crowded decoration of any kind. Decoration is grouped in 45 unit cells, the biggest 8 are kept and only a third of the rest survives. Large decorations are always kept. Obstacles, hitboxes, triggers and orbs are never touched.
 - Change: Hidden duplicates are re-hidden in a 1700 unit window instead of 2600, so the per tick pass walks fewer objects.
 - Change: The orb buffer remembers a failed arm for the same tick and position, so spamming clicks on one tick no longer repeats the probe and the plain jump check. The time spent arming now counts against the per frame budget of the orb scan. The 380 tick limit is unchanged.

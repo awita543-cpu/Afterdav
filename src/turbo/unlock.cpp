@@ -36,6 +36,10 @@ constexpr double PACE_GAP = 0.25;
 constexpr double SPIN_WINDOW = 0.0015;
 constexpr int PACE_WINDOW = 30;
 constexpr int SWAP_REFRESH = 60;
+constexpr char const* KEY_VSYNC = "aggressive-vsync";
+constexpr double VSYNC_INTERVAL = 1.0 / 1000.0;
+constexpr double VSYNC_IGNORED_FPS = 450.0;
+constexpr int VSYNC_SETTLE = 90;
 
 using Clock = std::chrono::steady_clock;
 
@@ -53,6 +57,42 @@ int g_swapTick = 0;
 
 bool g_applied = false;
 double g_saved = 0.0;
+
+struct Steady {
+    bool applied = false;
+    bool ignored = false;
+    bool started = false;
+    double saved = 0.0;
+    double goal = 0.0;
+    double average = 0.0;
+    int tick = 0;
+    int frames = 0;
+    int savedSwap = -1;
+    Clock::time_point last{};
+};
+
+Steady g_vs;
+
+struct VsyncRead {
+    unsigned frame = 0;
+    bool loaded = false;
+    bool enabled = false;
+};
+
+VsyncRead g_vsyncRead;
+
+bool vsyncRead() {
+    auto* director = CCDirector::sharedDirector();
+    unsigned const frame = director ? director->getTotalFrames() : 0u;
+    if (g_vsyncRead.loaded && g_vsyncRead.frame == frame) {
+        return g_vsyncRead.enabled;
+    }
+    auto* mod = Mod::get();
+    g_vsyncRead.enabled = mod && mod->getSavedValue<bool>(KEY_VSYNC, false);
+    g_vsyncRead.frame = frame;
+    g_vsyncRead.loaded = true;
+    return g_vsyncRead.enabled;
+}
 
 struct Choice {
     unsigned frame = 0;
@@ -76,6 +116,9 @@ Choice const& choice() {
         if (!g_choice.enabled && afterdav::bismuth::uncapActive()) {
             g_choice.enabled = true;
             g_choice.limit = CAP_AGGRESSIVE;
+        }
+        if (vsyncRead()) {
+            g_choice.enabled = false;
         }
         g_choice.frame = frame;
         g_choice.loaded = true;
@@ -301,7 +344,7 @@ void setCap(int value) {
     }
 }
 
-void beginFrame() {
+static void beginUnlockFrame() {
 #if defined(GEODE_IS_ANDROID)
     auto* director = CCDirector::sharedDirector();
     if (!director || phone::coolActive()) {
@@ -399,15 +442,177 @@ void beginFrame() {
 #endif
 }
 
+[[maybe_unused]] static void noteVsyncPace() {
+    auto const now = Clock::now();
+    if (g_vs.started) {
+        double const delta = std::chrono::duration<double>(now - g_vs.last).count();
+        if (delta > 0.0 && delta < 0.25) {
+            g_vs.average = g_vs.average > 0.0 ? g_vs.average + (delta - g_vs.average) * 0.05 : delta;
+        }
+    }
+    g_vs.last = now;
+    g_vs.started = true;
+}
+
+[[maybe_unused]] static bool vsyncHonored() {
+    if (g_vs.ignored) {
+        return false;
+    }
+    if (afterdav::bismuth::loopDivideActive()) {
+        g_vs.frames = 0;
+        g_vs.average = 0.0;
+        return true;
+    }
+    if (++g_vs.frames >= VSYNC_SETTLE && g_vs.average > 0.0 && g_vs.average < 1.0 / VSYNC_IGNORED_FPS) {
+        g_vs.ignored = true;
+    }
+    return !g_vs.ignored;
+}
+
+[[maybe_unused]] static double vsyncFallback() {
+#if defined(GEODE_IS_WINDOWS)
+    DEVMODEW mode{};
+    mode.dmSize = sizeof(mode);
+    if (EnumDisplaySettingsW(nullptr, ENUM_CURRENT_SETTINGS, &mode) && mode.dmDisplayFrequency > 1) {
+        return 1.0 / static_cast<double>(mode.dmDisplayFrequency);
+    }
+#endif
+    return g_vs.saved > 0.0 ? g_vs.saved : 1.0 / 60.0;
+}
+
+[[maybe_unused]] static void steadyInterval(CCDirector* director, double current) {
+    double const goal = vsyncHonored() ? VSYNC_INTERVAL : vsyncFallback();
+    bool const ours = g_vs.applied && std::abs(current - g_vs.goal) <= EPSILON;
+    if (!g_vs.applied || (!ours && current > 0.0)) {
+        g_vs.saved = current;
+    }
+    if (std::abs(current - goal) > EPSILON) {
+        director->setAnimationInterval(goal);
+    }
+    g_vs.goal = goal;
+}
+
+static void beginVsyncFrame() {
+#if defined(GEODE_IS_ANDROID)
+    auto* director = CCDirector::sharedDirector();
+    if (!director) {
+        return;
+    }
+    bool const wanted = vsyncRead() && !phone::coolActive();
+    if (!wanted && !g_vs.applied) {
+        return;
+    }
+    EGLDisplay const display = eglGetCurrentDisplay();
+    double const current = director->getAnimationInterval();
+    if (wanted) {
+        if (display != EGL_NO_DISPLAY && (!g_vs.applied || ++g_vs.tick >= SWAP_REFRESH)) {
+            g_vs.tick = 0;
+            eglSwapInterval(display, 1);
+        }
+        noteVsyncPace();
+        steadyInterval(director, current);
+        g_vs.applied = true;
+        return;
+    }
+    if (display != EGL_NO_DISPLAY) {
+        eglSwapInterval(display, 1);
+    }
+    if (g_vs.saved > 0.0 && std::abs(current - g_vs.goal) <= EPSILON) {
+        director->setAnimationInterval(g_vs.saved);
+    }
+    g_vs = Steady{};
+#elif defined(GEODE_IS_IOS)
+    auto* director = CCDirector::sharedDirector();
+    if (!director) {
+        return;
+    }
+    bool const wanted = vsyncRead() && !phone::coolActive();
+    if (!wanted && !g_vs.applied) {
+        return;
+    }
+    if (wanted) {
+        if (g_vs.tick++ % SWAP_REFRESH == 0) {
+            g_vs.applied = applyRate(0);
+        }
+        return;
+    }
+    restoreRate();
+    g_vs = Steady{};
+#elif defined(GEODE_IS_WINDOWS) || defined(GEODE_IS_MACOS)
+    auto* director = CCDirector::sharedDirector();
+    if (!director) {
+        return;
+    }
+    bool const wanted = vsyncRead() && !phone::coolActive();
+    if (!wanted && !g_vs.applied) {
+        return;
+    }
+    double const current = director->getAnimationInterval();
+    if (wanted) {
+        if (!g_vs.applied) {
+            g_vs.savedSwap = readSwap();
+        }
+        if (!g_vs.applied || ++g_vs.tick >= SWAP_REFRESH) {
+            g_vs.tick = 0;
+            writeSwap(1);
+        }
+        noteVsyncPace();
+        steadyInterval(director, current);
+        g_vs.applied = true;
+        return;
+    }
+    writeSwap(g_vs.savedSwap);
+    if (g_vs.saved > 0.0 && std::abs(current - g_vs.goal) <= EPSILON) {
+        director->setAnimationInterval(g_vs.saved);
+    }
+    g_vs = Steady{};
+#endif
+}
+
+void beginFrame() {
+    beginUnlockFrame();
+    beginVsyncFrame();
+}
+
+bool vsyncOn() {
+    return vsyncRead();
+}
+
+void setVsync(bool enabled) {
+    auto* mod = Mod::get();
+    if (!mod) {
+        return;
+    }
+    mod->setSavedValue<bool>(KEY_VSYNC, enabled);
+    g_vsyncRead.loaded = false;
+    g_choice.loaded = false;
+    g_vs.ignored = false;
+    g_vs.frames = 0;
+    g_vs.average = 0.0;
+    g_vs.started = false;
+    g_pace = Pace{};
+}
+
+bool vsyncApplied() {
+    return g_vs.applied;
+}
+
+bool vsyncFellBack() {
+    return g_vs.applied && g_vs.ignored;
+}
+
 double frameInterval(CCDirector* director) {
     if (!director) {
         return 0.0;
     }
 #if defined(GEODE_IS_IOS)
-    if (g_applied && g_iosRate > 0) {
+    if ((g_applied || g_vs.applied) && g_iosRate > 0) {
         return 1.0 / static_cast<double>(g_iosRate);
     }
 #endif
+    if (g_vs.applied && g_vs.saved > 0.0) {
+        return g_vs.saved;
+    }
     if (g_applied && g_saved > 0.0) {
         int const limit = cap();
         return limit > 0 ? std::max(g_saved, 1.0 / static_cast<double>(limit)) : g_saved;
