@@ -1,7 +1,10 @@
 # 6.1.6 — ESTABLE
-davstudio estuvo aqui :)
 
 Esta versión consolida todos los cambios publicados desde 6.1.6 hasta 6.1.8 bajo una única versión estable.
+
+ALE ME LA PELA
+## Corrección de compilación de 6.1.6 estable
+- Build: Se corrigió la lambda de selección parcial de Bismuth para acceder a `cands`, que tiene almacenamiento estático, sin intentar capturarla. Esto elimina el error de compilación `cannot be captured because it does not have automatic storage duration` en los targets que compilan este archivo compartido.
 
 ## Correcciones y mejoras originales de 6.1.6
 - Fix: A normal jump was swallowed while the orb buffer was on. A click on the ground with an orb inside the buffer window was held for the orb, so the cube kept running without jumping and only reached the orb when it fell onto it, too late to cross the obstacle. Before holding the click the assist now checks that a plain jump, with the delays of its own window, does not survive without the orb. If the plain jump survives, the click goes through the normal assist and the jump is made. The orb is still held when the jump alone would not survive.

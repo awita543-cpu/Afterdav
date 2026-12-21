@@ -1002,7 +1002,7 @@ void collectAggressive(std::vector<GameObject*> const& pool, Targets const& targ
                 rest.push_back(index);
             }
         }
-        auto const smaller = [&cands](std::uint32_t left, std::uint32_t right) {
+        auto const smaller = [](std::uint32_t left, std::uint32_t right) {
             if (cands[left].area != cands[right].area) {
                 return cands[left].area < cands[right].area;
             }
