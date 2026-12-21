@@ -201,6 +201,10 @@ constexpr std::uint8_t HIDDEN_BY_US = 4u;
 constexpr std::uint8_t PAUSED_BY_US = 8u;
 constexpr unsigned COUNT_SLACK = 512u;
 constexpr std::size_t KEEP_BUDGET = MOBILE ? 384u : 1024u;
+constexpr std::size_t KEEP_BUDGET_MIN = KEEP_BUDGET / 4u;
+constexpr double KEEP_REFERENCE_DT = 1.0 / 60.0;
+constexpr double LEAK_SCAN_INTERVAL = 1.0 / 60.0;
+constexpr double KEEP_DT_CEILING = 0.25;
 
 struct Dropped {
     Ref<GameObject> object;
@@ -267,6 +271,7 @@ struct Dedupe {
     bool applied = false;
     bool fast = false;
     bool leaked = false;
+    double leakClock = 0.0;
     PlayLayer* baseOwner = nullptr;
     unsigned baseCount = 0;
     std::size_t fixed = 0u;
@@ -551,6 +556,7 @@ void clearDedupe() {
     dedupe.baseValid = false;
     dedupe.fast = false;
     dedupe.leaked = false;
+    dedupe.leakClock = 0.0;
     dedupe.baseOwner = nullptr;
     dedupe.baseCount = 0;
     dedupe.owner = nullptr;
@@ -784,9 +790,10 @@ struct Cache {
 
 Cache g;
 
+unsigned frameCounter = 0u;
+
 unsigned frameNow() {
-    auto* director = CCDirector::sharedDirector();
-    return director ? static_cast<unsigned>(director->getTotalFrames()) : 0u;
+    return frameCounter;
 }
 
 bool readBool(char const* key, bool fallback) {
@@ -1120,6 +1127,10 @@ bool loopEngaged() {
 
 bool insideSkip() {
     return loop.inside;
+}
+
+void tickFrame() {
+    ++frameCounter;
 }
 
 void noteDraw(double seconds) {
@@ -1529,7 +1540,17 @@ void applyDedupe(PlayLayer* layer) {
     }
 }
 
-void keepDedupe(PlayLayer* layer) {
+void keepTail(std::size_t budget) {
+    std::size_t const tail = dedupe.items.size() - dedupe.fixed;
+    for (std::size_t step = 0; step < std::min(tail, budget); ++step) {
+        if (dedupe.tailCursor >= tail) {
+            dedupe.tailCursor = 0u;
+        }
+        tend(dedupe.items[dedupe.fixed + dedupe.tailCursor++]);
+    }
+}
+
+void keepDedupe(PlayLayer* layer, float dt) {
     if (dedupe.items.empty() || dedupe.owner != layer) {
         return;
     }
@@ -1541,12 +1562,22 @@ void keepDedupe(PlayLayer* layer) {
         return;
     }
     float const anchor = layer->m_player1 ? layer->m_player1->getPositionX() : 0.f;
-    std::size_t const low = firstFrom(anchor - DEDUPE_WINDOW);
-    std::size_t const high = firstFrom(anchor + DEDUPE_WINDOW);
+    double const elapsed = (dt > 0.f && std::isfinite(dt)) ? std::min(static_cast<double>(dt), KEEP_DT_CEILING) * static_cast<double>(recheckMask + 1u) : KEEP_REFERENCE_DT;
+    std::size_t const budget = std::clamp(static_cast<std::size_t>(static_cast<double>(KEEP_BUDGET) * elapsed / KEEP_REFERENCE_DT), KEEP_BUDGET_MIN, KEEP_BUDGET);
     bool const warming = dedupe.warm > 0u;
     if (warming) {
         --dedupe.warm;
     }
+    if (dedupe.leaked && !warming) {
+        dedupe.leakClock += elapsed;
+        if (dedupe.leakClock + 0.0005 < LEAK_SCAN_INTERVAL) {
+            keepTail(budget);
+            return;
+        }
+        dedupe.leakClock = 0.0;
+    }
+    std::size_t const low = firstFrom(anchor - DEDUPE_WINDOW);
+    std::size_t const high = firstFrom(anchor + DEDUPE_WINDOW);
     if (dedupe.leaked || warming) {
         for (std::size_t index = low; index < high; ++index) {
             tend(dedupe.items[index]);
@@ -1563,7 +1594,7 @@ void keepDedupe(PlayLayer* layer) {
         for (std::size_t index = std::max(low, dedupe.sweptHigh); index < high; ++index) {
             tend(dedupe.items[index]);
         }
-        for (std::size_t step = 0; step < std::min(high - low, KEEP_BUDGET); ++step) {
+        for (std::size_t step = 0; step < std::min(high - low, budget); ++step) {
             if (dedupe.cursor < low || dedupe.cursor >= high) {
                 dedupe.cursor = low;
             }
@@ -1574,13 +1605,7 @@ void keepDedupe(PlayLayer* layer) {
     }
     dedupe.sweptLow = low;
     dedupe.sweptHigh = high;
-    std::size_t const tail = dedupe.items.size() - dedupe.fixed;
-    for (std::size_t step = 0; step < std::min(tail, KEEP_BUDGET); ++step) {
-        if (dedupe.tailCursor >= tail) {
-            dedupe.tailCursor = 0u;
-        }
-        tend(dedupe.items[dedupe.fixed + dedupe.tailCursor++]);
-    }
+    keepTail(budget);
 }
 
 bool uncapActive() {
@@ -1612,6 +1637,7 @@ void setReport(bool enabled) {
 
 class $modify(BismuthDirector, CCDirector) {
     void drawScene() {
+        afterdav::bismuth::tickFrame();
 #ifdef AFTERDAV_BISMUTH_LOOP
         if (afterdav::bismuth::skipIteration(this)) {
             return;
@@ -1726,6 +1752,6 @@ class $modify(BismuthPlayLayer, PlayLayer) {
         if (afterdav::bismuth::reportOn()) {
             afterdav::bismuth::trackFrame();
         }
-        afterdav::bismuth::keepDedupe(this);
+        afterdav::bismuth::keepDedupe(this, dt);
     }
 };

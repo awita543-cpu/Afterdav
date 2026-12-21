@@ -1,5 +1,9 @@
 # 6.1.8
 
+- Change: The hidden objects pass now scales its per-pass budget with the real time between passes. At 60 fps or below it is the same as before (384 on mobile, 1024 on PC). At higher frame rates it shrinks down to a quarter of that, so the cost per second stays constant instead of growing with the frame rate. It never exceeds the previous budget.
+- Change: Once a hidden object has been seen shown again, the whole-window check runs at most once per 1/60 s of game time instead of on every pass. Below 60 fps it still runs on every pass, so the worst delay to hide a leaked object is the same as one frame at 60 fps. The rotating tail check keeps running on every pass.
+- Change: Bismuth keeps its own frame counter, ticked in the draw hook, for its settings refresh. Each option query no longer reaches into the director to read the frame count.
+
 - Change: The Bismuth report in the Geode log is now off by default and has its own switch in the Bismuth page (log report). It works with Bismuth on or off.
 - Change: With the report off, the update, visibility, draw and frame hooks no longer read the clock to measure frames.
 - Change: With Bismuth off, full, reused and forced frames are no longer counted.
