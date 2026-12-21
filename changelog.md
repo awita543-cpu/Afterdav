@@ -1,9 +1,19 @@
 # 6.1.8
 
-- Change: Objects discarded by Bismuth (remove duplicates and aggressive mode) are no longer activated again while they stay disabled, so they do not re-enter the batch nodes. Instances are not destroyed.
-- Change: The hidden objects pass and fast reset search a cached list of positions instead of asking every object for its position.
+- Change: Objects discarded by Bismuth (remove duplicates and aggressive mode) are blocked from activating while they are discarded, even if a trigger turns their group back on, so they do not re-enter the batch nodes. Instances are not destroyed.
+- Change: The blocked objects are looked up in a compact hash table with one allocation, in constant time.
+- Change: The hidden objects pass is incremental. It checks everything near the start position, then only the objects that just entered the window plus a fixed budget per pass (384 on mobile, 1024 on PC). If it finds an object shown again it goes back to checking the whole window for that level.
+- Change: Discarded objects that belong to a group are kept in their own list and checked a fixed number per pass, because triggers can move them.
+- Change: Discarded objects without a group are searched by a cached position list.
+- Change: The level is no longer classified again on restart when the object count only changes slightly (up to 512), for example with practice checkpoints.
+- Change: Aggressive deep mode only pauses objects that are running, instead of every discarded object on every restart.
+- Change: Level load releases its temporary decoration lists earlier.
 - Change: Level load sorts the discarded objects with one position read per object.
 - Change: Bismuth re-reads its settings every 60 frames instead of every 20. Changes made from the mod menu still apply at once.
+- Fix: Turning off remove duplicates or aggressive mode now restores the discarded objects with their original no touch, group, visibility and scheduler state. Before, they could stay disabled until you left the level.
+- Fix: Changing the aggressive strength or flags, or the remove duplicates option, restores the objects before classifying again. Before, objects that were no longer discarded could stay disabled.
+- Fix: Discarded objects are retained while they are listed, so the lists cannot point to destroyed or reused objects.
+- Fix: Text objects and counter labels are never discarded. Two different texts in the same spot could be treated as duplicates.
 - Build: Tick Saver, Input Buffer and Orb Buffer are untouched.
 
 # 6.1.7
