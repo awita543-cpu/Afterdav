@@ -1,0 +1,201 @@
+diff -ruN a/CMakeLists.txt b/CMakeLists.txt
+--- a/CMakeLists.txt	2026-12-21 06:56:19.791615669 +0000
++++ b/CMakeLists.txt	2026-12-21 06:56:19.800110895 +0000
+@@ -11,7 +11,7 @@
+ endif()
+ set(CMAKE_CXX_VISIBILITY_PRESET hidden)
+ 
+-project(Afterdav VERSION 6.1.7)
++project(Afterdav VERSION 6.1.8)
+ 
+ file(GLOB_RECURSE SOURCES CONFIGURE_DEPENDS src/*.cpp)
+ 
+diff -ruN a/changelog.md b/changelog.md
+--- a/changelog.md	2026-12-21 06:56:19.791667744 +0000
++++ b/changelog.md	2026-12-21 06:56:19.800168935 +0000
+@@ -1,3 +1,11 @@
++# 6.1.8
++
++- Change: Objects discarded by Bismuth (remove duplicates and aggressive mode) are no longer activated again while they stay disabled, so they do not re-enter the batch nodes. Instances are not destroyed.
++- Change: The hidden objects pass and fast reset search a cached list of positions instead of asking every object for its position.
++- Change: Level load sorts the discarded objects with one position read per object.
++- Change: Bismuth re-reads its settings every 60 frames instead of every 20. Changes made from the mod menu still apply at once.
++- Build: Tick Saver, Input Buffer and Orb Buffer are untouched.
++
+ # 6.1.7
+ 
+ - New: Aggressive VSync, an independent switch next to the bismuth switch. It locks the swap interval to the screen refresh and removes the game frame cap so every refresh shows a new frame. It does not unlock fps, takes over from Unlock fps while on, and falls back to the screen refresh if the driver ignores vsync.
+diff -ruN a/mod.json b/mod.json
+--- a/mod.json	2026-12-21 06:56:19.791805082 +0000
++++ b/mod.json	2026-12-21 06:56:19.800268871 +0000
+@@ -8,7 +8,7 @@
+   },
+   "id": "after.dav",
+   "name": "DavMod",
+-  "version": "6.1.7",
++  "version": "6.1.8",
+   "developer": "DavStudio",
+   "description": "a predictive input assist with spam assist, path assist, a clean control panel in english and spanish, built in help, optional interface sounds, extra fps modules and bismuth with draw divide.",
+   "tags": [
+diff -ruN a/src/bismuth/bismuth.cpp b/src/bismuth/bismuth.cpp
+--- a/src/bismuth/bismuth.cpp	2026-12-21 06:56:19.797782167 +0000
++++ b/src/bismuth/bismuth.cpp	2026-12-21 06:56:19.805250178 +0000
+@@ -14,6 +14,7 @@
+ #define AFTERDAV_BISMUTH_LOOP 1
+ #endif
+ #include <Geode/modify/CCDirector.hpp>
++#include <Geode/modify/GameObject.hpp>
+ #include <Geode/modify/PlayLayer.hpp>
+ 
+ using namespace geode::prelude;
+@@ -47,7 +48,7 @@
+ constexpr bool MOBILE = false;
+ #endif
+ constexpr char const* KEY_TUNED = "bismuth-tuned-606";
+-constexpr unsigned RELOAD_FRAMES = 20;
++constexpr unsigned RELOAD_FRAMES = 60;
+ 
+ using Clock = std::chrono::steady_clock;
+ 
+@@ -186,6 +187,8 @@
+     unsigned baseCount = 0;
+     std::vector<GameObject*> removed;
+     std::vector<GameObject*> base;
++    std::vector<float> positions;
++    std::vector<GameObject*> dormant;
+ };
+ 
+ Dedupe dedupe;
+@@ -328,7 +331,36 @@
+ 
+ void collectAggressive(std::vector<GameObject*> const& pool, Targets const& targets, std::vector<GameObject*>& removed);
+ 
++void dropIndex() {
++    std::vector<float>().swap(dedupe.positions);
++    std::vector<GameObject*>().swap(dedupe.dormant);
++}
++
++void indexRemoved() {
++    std::vector<std::pair<float, GameObject*>> ordered;
++    ordered.reserve(dedupe.removed.size());
++    for (auto* object : dedupe.removed) {
++        ordered.emplace_back(object->getPositionX(), object);
++    }
++    std::sort(ordered.begin(), ordered.end(), [](auto const& left, auto const& right) {
++        return left.first < right.first;
++    });
++    dedupe.positions.reserve(ordered.size());
++    for (std::size_t index = 0; index < ordered.size(); ++index) {
++        dedupe.positions.push_back(ordered[index].first);
++        dedupe.removed[index] = ordered[index].second;
++    }
++    dedupe.dormant = dedupe.removed;
++    std::sort(dedupe.dormant.begin(), dedupe.dormant.end());
++    dedupe.removed.shrink_to_fit();
++}
++
++std::size_t firstFrom(float position) {
++    return static_cast<std::size_t>(std::lower_bound(dedupe.positions.begin(), dedupe.positions.end(), position) - dedupe.positions.begin());
++}
++
+ void clearDedupe() {
++    dropIndex();
+     dedupe.removed.clear();
+     dedupe.removed.shrink_to_fit();
+     dedupe.base.clear();
+@@ -346,6 +378,7 @@
+ }
+ 
+ void buildDedupe(PlayLayer* layer) {
++    dropIndex();
+     dedupe.removed.clear();
+     dedupe.owner = layer;
+     dedupe.count = layer->m_objects ? layer->m_objects->count() : 0u;
+@@ -512,9 +545,7 @@
+     if (aggrEnabled()) {
+         collectAggressive(pool, targets, dedupe.removed);
+     }
+-    std::sort(dedupe.removed.begin(), dedupe.removed.end(), [](GameObject* left, GameObject* right) {
+-        return left->getPositionX() < right->getPositionX();
+-    });
++    indexRemoved();
+ }
+ 
+ constexpr char const* KEY_AGGR_ON = "bismuth-aggr-on";
+@@ -1065,6 +1096,10 @@
+     return static_cast<int>(dedupe.removed.size());
+ }
+ 
++bool dormant(GameObject* object) {
++    return std::binary_search(dedupe.dormant.begin(), dedupe.dormant.end(), object);
++}
++
+ namespace {
+ 
+ bool removalActive() {
+@@ -1189,6 +1224,7 @@
+     if (!layer || !removalActive()) {
+         if (!dedupe.removed.empty() && layer == dedupe.owner) {
+             resumeRemoved();
++            dropIndex();
+             dedupe.removed.clear();
+             dedupe.signature = 0;
+         }
+@@ -1211,14 +1247,9 @@
+     dedupe.fast = tuneOn(Tune::Reset);
+     if (dedupe.fast && !rebuilt && dedupe.applied && dedupe.deep == deep && layer->m_player1) {
+         float const anchor = layer->m_player1->getPositionX();
+-        auto window = std::lower_bound(dedupe.removed.begin(), dedupe.removed.end(), anchor - RESET_WINDOW,
+-            [](GameObject* object, float value) { return object->getPositionX() < value; });
+         float const reach = anchor + RESET_WINDOW;
+-        for (; window != dedupe.removed.end(); ++window) {
+-            auto* object = *window;
+-            if (object->getPositionX() > reach) {
+-                break;
+-            }
++        for (std::size_t index = firstFrom(anchor - RESET_WINDOW); index < dedupe.positions.size() && dedupe.positions[index] <= reach; ++index) {
++            auto* object = dedupe.removed[index];
+             object->m_isGroupDisabled = true;
+             object->m_isNoTouch = true;
+             if (object->isVisible()) {
+@@ -1253,14 +1284,9 @@
+         return;
+     }
+     float const anchor = layer->m_player1 ? layer->m_player1->getPositionX() : 0.f;
+-    auto first = std::lower_bound(dedupe.removed.begin(), dedupe.removed.end(), anchor - DEDUPE_WINDOW,
+-        [](GameObject* object, float value) { return object->getPositionX() < value; });
+     float const limit = anchor + DEDUPE_WINDOW;
+-    for (; first != dedupe.removed.end(); ++first) {
+-        auto* object = *first;
+-        if (object->getPositionX() > limit) {
+-            break;
+-        }
++    for (std::size_t index = firstFrom(anchor - DEDUPE_WINDOW); index < dedupe.positions.size() && dedupe.positions[index] <= limit; ++index) {
++        auto* object = dedupe.removed[index];
+         if (dedupe.fast && !object->m_isGroupDisabled) {
+             object->m_isGroupDisabled = true;
+             object->m_isNoTouch = true;
+@@ -1311,6 +1337,15 @@
+     }
+ };
+ 
++class $modify(BismuthGameObject, GameObject) {
++    void activateObject() {
++        if (this->m_isGroupDisabled && afterdav::bismuth::dormant(this)) {
++            return;
++        }
++        GameObject::activateObject();
++    }
++};
++
+ class $modify(BismuthPlayLayer, PlayLayer) {
+     struct Fields {
+         PlayLayer* owner = nullptr;
+diff -ruN a/version.txt b/version.txt
+--- a/version.txt	2026-12-21 06:56:19.798850148 +0000
++++ b/version.txt	2026-12-21 06:56:19.806344664 +0000
+@@ -1 +1 @@
+-6.1.7
+\ No newline at end of file
++6.1.8
+\ No newline at end of file
