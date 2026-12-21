@@ -51,6 +51,8 @@ constexpr bool MOBILE = false;
 #endif
 constexpr char const* KEY_TUNED = "bismuth-tuned-606";
 constexpr char const* KEY_NATIVE = "bismuth-native-618";
+constexpr char const* KEY_REPORT = "bismuth-report";
+constexpr unsigned WARM_PASSES = 30u;
 constexpr unsigned RELOAD_FRAMES = 60;
 
 using Clock = std::chrono::steady_clock;
@@ -258,6 +260,7 @@ struct Dedupe {
     PlayLayer* owner = nullptr;
     unsigned count = 0;
     unsigned beat = 0;
+    unsigned warm = 0;
     unsigned signature = 0;
     bool baseValid = false;
     bool baseDedupe = false;
@@ -774,6 +777,7 @@ struct Cache {
     bool loaded = false;
     unsigned stamp = 0;
     bool master = false;
+    bool report = false;
     bool options[OPT_COUNT] = {};
     int ratio = DEFAULT_RATIO;
 };
@@ -834,6 +838,7 @@ void reload() {
     }
     g.ratio = std::clamp(value, RATIO_MIN, RATIO_MAX);
     if (mod) {
+        g.report = mod->getSavedValue<bool>(KEY_REPORT, false);
         g.aggr.on = mod->getSavedValue<bool>(KEY_AGGR_ON, false);
         g.aggr.strength = std::clamp(static_cast<int>(mod->getSavedValue<int64_t>(KEY_AGGR_STRENGTH, AGGR_DEFAULT_STRENGTH)), AGGR_STRENGTH_MIN, AGGR_STRENGTH_MAX);
         for (int index = 0; index < 4; ++index) {
@@ -1025,7 +1030,7 @@ int optionsOnCount() {
     ensure();
     int total = 0;
     for (int index = 0; index < OPT_COUNT; ++index) {
-        if (g.options[index]) {
+        if (index != static_cast<int>(Opt::Patches) && g.options[index]) {
             ++total;
         }
     }
@@ -1062,6 +1067,7 @@ void resetDefaults() {
         mod->setSettingValue<int64_t>(KEY_RATIO, DEFAULT_RATIO);
     }
     if (mod) {
+        mod->setSavedValue<bool>(KEY_REPORT, false);
         mod->setSavedValue<bool>(KEY_AGGR_ON, false);
         mod->setSavedValue<int64_t>(KEY_AGGR_STRENGTH, AGGR_DEFAULT_STRENGTH);
         for (int index = 0; index < 4; ++index) {
@@ -1136,17 +1142,23 @@ void noteSplit(double real, double cheap) {
 }
 
 void noteFull() {
+    if (!g.master) {
+        return;
+    }
     ++diagState.full;
 }
 
 void noteReuse() {
+    if (!g.master) {
+        return;
+    }
     ++diagState.reused;
     diagState.forcedRate -= diagState.forcedRate * 0.01f;
 }
 
 void noteForced(Reason reason) {
     int const index = static_cast<int>(reason);
-    if (index < 0 || index >= static_cast<int>(Reason::Count)) {
+    if (!g.master || index < 0 || index >= static_cast<int>(Reason::Count)) {
         return;
     }
     ++diagState.forced[index];
@@ -1493,6 +1505,7 @@ void applyDedupe(PlayLayer* layer) {
     dedupe.fast = tuneOn(Tune::Reset);
     float const anchor = layer->m_player1 ? layer->m_player1->getPositionX() : 0.f;
     dedupe.origin = anchor;
+    dedupe.warm = WARM_PASSES;
     dedupe.sweptLow = 0u;
     dedupe.sweptHigh = 0u;
     if (dedupe.fast && !rebuilt && dedupe.applied && layer->m_player1) {
@@ -1530,7 +1543,11 @@ void keepDedupe(PlayLayer* layer) {
     float const anchor = layer->m_player1 ? layer->m_player1->getPositionX() : 0.f;
     std::size_t const low = firstFrom(anchor - DEDUPE_WINDOW);
     std::size_t const high = firstFrom(anchor + DEDUPE_WINDOW);
-    if (dedupe.leaked || std::abs(anchor - dedupe.origin) < DEDUPE_WINDOW * 2.f) {
+    bool const warming = dedupe.warm > 0u;
+    if (warming) {
+        --dedupe.warm;
+    }
+    if (dedupe.leaked || warming) {
         for (std::size_t index = low; index < high; ++index) {
             tend(dedupe.items[index]);
         }
@@ -1578,9 +1595,17 @@ bool cullActive() {
     return engagedWith(Opt::Cull);
 }
 
-bool patchesActive() {
+bool reportOn() {
     ensure();
-    return !g.master || !g.options[static_cast<int>(Opt::Divide)] || g.options[static_cast<int>(Opt::Patches)];
+    return g.report;
+}
+
+void setReport(bool enabled) {
+    if (auto* mod = Mod::get()) {
+        mod->setSavedValue<bool>(KEY_REPORT, enabled);
+    }
+    reload();
+    resetSession();
 }
 
 }
@@ -1600,7 +1625,7 @@ class $modify(BismuthDirector, CCDirector) {
             return;
         }
 #endif
-        if (!afterdav::bismuth::masterOn()) {
+        if (!afterdav::bismuth::masterOn() || !afterdav::bismuth::reportOn()) {
             CCDirector::drawScene();
             return;
         }
@@ -1612,6 +1637,10 @@ class $modify(BismuthDirector, CCDirector) {
 
 class $modify(BismuthBaseLayer, GJBaseGameLayer) {
     void update(float dt) {
+        if (!afterdav::bismuth::reportOn()) {
+            GJBaseGameLayer::update(dt);
+            return;
+        }
         auto const begin = std::chrono::steady_clock::now();
         GJBaseGameLayer::update(dt);
         afterdav::bismuth::noteUpdate(std::chrono::duration<double>(std::chrono::steady_clock::now() - begin).count());
@@ -1661,7 +1690,9 @@ class $modify(BismuthPlayLayer, PlayLayer) {
 #endif
 
     void onQuit() {
-        afterdav::bismuth::reportSession();
+        if (afterdav::bismuth::reportOn()) {
+            afterdav::bismuth::reportSession();
+        }
         afterdav::bismuth::resetDedupe();
         PlayLayer::onQuit();
         afterdav::bismuth::trimTextures();
@@ -1681,6 +1712,10 @@ class $modify(BismuthPlayLayer, PlayLayer) {
     }
 
     void updateVisibility(float dt) {
+        if (!afterdav::bismuth::reportOn()) {
+            PlayLayer::updateVisibility(dt);
+            return;
+        }
         auto const begin = std::chrono::steady_clock::now();
         PlayLayer::updateVisibility(dt);
         afterdav::bismuth::noteVisibility(std::chrono::duration<double>(std::chrono::steady_clock::now() - begin).count());
@@ -1688,7 +1723,9 @@ class $modify(BismuthPlayLayer, PlayLayer) {
 
     void postUpdate(float dt) {
         PlayLayer::postUpdate(dt);
-        afterdav::bismuth::trackFrame();
+        if (afterdav::bismuth::reportOn()) {
+            afterdav::bismuth::trackFrame();
+        }
         afterdav::bismuth::keepDedupe(this);
     }
 };

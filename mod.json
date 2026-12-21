@@ -1498,12 +1498,6 @@
       "description": "pauses the particles outside the screen and close to it, so they cost nothing until they come back",
       "default": true
     },
-    "bismuth-patches": {
-      "type": "bool",
-      "name": "sharp player",
-      "description": "redraws the area around the icon on the frames that are not drawn fully, so the player stays sharp",
-      "default": false
-    },
     "bismuth-dedupe": {
       "type": "bool",
       "name": "remove duplicates",

@@ -1,5 +1,12 @@
 # 6.1.8
 
+- Change: The Bismuth report in the Geode log is now off by default and has its own switch in the Bismuth page (log report). It works with Bismuth on or off.
+- Change: With the report off, the update, visibility, draw and frame hooks no longer read the clock to measure frames.
+- Change: With Bismuth off, full, reused and forced frames are no longer counted.
+- Change: After a restart the hidden objects pass checks the whole window for 30 passes instead of for the first 3400 units, then only new objects plus the fixed budget. It still goes back to the whole window if an object is shown again.
+- Removed: The sharp player option. It was not connected to anything, so turning it on or off changed nothing. Its button is now the log report switch.
+- Change: The Bismuth status line no longer counts the removed option.
+
 - Fix: Bismuth no longer lowers the resolution on phones. Trim effects was forcing dynamic resolution down to 35%. Resolution now only changes if you set it yourself.
 - Change: Draw Divide is off by default on phones, and it is turned off once if you already had it on. It adds an extra render pass on every full frame. You can turn it back on.
 - Change: The Bismuth report in the Geode log now shows time per frame spent in update, visibility and draw, with Bismuth on or off.

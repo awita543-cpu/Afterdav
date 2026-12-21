@@ -12176,7 +12176,7 @@ finally {
         on[4] = bismuth::optionOn(bismuth::Opt::Uncap);
         on[5] = bismuth::optionOn(bismuth::Opt::Trim);
         on[6] = bismuth::optionOn(bismuth::Opt::Cull);
-        on[7] = bismuth::optionOn(bismuth::Opt::Patches);
+        on[7] = bismuth::reportOn();
         on[8] = bismuth::optionOn(bismuth::Opt::Dedupe);
         on[11] = bismuth::optionOn(bismuth::Opt::Glow);
         on[12] = bismuth::optionOn(bismuth::Opt::AutoRatio);
@@ -12278,7 +12278,7 @@ finally {
         spamSetText(m_bismuthLabels[4], fmt::format("{}: {}", es ? "desbloquear fps" : "unlock fps", state(on[4])), 0.52f, labelWidth);
         spamSetText(m_bismuthLabels[5], fmt::format("{}: {}", es ? "recorte de efectos" : "trim effects", state(on[5])), 0.52f, labelWidth);
         spamSetText(m_bismuthLabels[6], fmt::format("{}: {}", es ? "culling agresivo" : "hard culling", state(on[6])), 0.52f, labelWidth);
-        spamSetText(m_bismuthLabels[7], fmt::format("{}: {}", es ? "jugador nítido" : "sharp player", state(on[7])), 0.52f, labelWidth);
+        spamSetText(m_bismuthLabels[7], fmt::format("{}: {}", es ? "informe en log" : "log report", state(on[7])), 0.52f, labelWidth);
         spamSetText(m_bismuthLabels[8], fmt::format("{}: {}", es ? "quitar duplicados" : "remove duplicates", state(on[8])), 0.52f, labelWidth);
         spamSetText(m_bismuthLabels[11], fmt::format("{}: {}", es ? "sin glow" : "no glow", state(on[11])), 0.52f, labelWidth);
         spamSetText(m_bismuthLabels[12], fmt::format("{}: {}", es ? "ratio auto" : "auto ratio", state(on[12])), 0.52f, labelWidth);
@@ -12292,12 +12292,12 @@ finally {
         int const active = bismuth::optionsOnCount();
         std::string line1;
         if (master && !on[2]) {
-            line1 = es ? fmt::format("bismuth activo: {} de {} opciones, dibuja todos los frames", active, bismuth::OPT_COUNT)
-                       : fmt::format("bismuth is on: {} of {} options, it draws every frame", active, bismuth::OPT_COUNT);
+            line1 = es ? fmt::format("bismuth activo: {} de {} opciones, dibuja todos los frames", active, bismuth::OPT_COUNT - 1)
+                       : fmt::format("bismuth is on: {} of {} options, it draws every frame", active, bismuth::OPT_COUNT - 1);
         }
         else if (master) {
-            line1 = es ? fmt::format("bismuth activo: {} de {} opciones, dibuja 1 de cada {} frames", active, bismuth::OPT_COUNT, shown)
-                       : fmt::format("bismuth is on: {} of {} options, it draws 1 of every {} frames", active, bismuth::OPT_COUNT, shown);
+            line1 = es ? fmt::format("bismuth activo: {} de {} opciones, dibuja 1 de cada {} frames", active, bismuth::OPT_COUNT - 1, shown)
+                       : fmt::format("bismuth is on: {} of {} options, it draws 1 of every {} frames", active, bismuth::OPT_COUNT - 1, shown);
         }
         else {
             line1 = es ? "bismuth apagado: actívalo arriba para aplicar las opciones elegidas"
@@ -12316,7 +12316,7 @@ finally {
 
         if (m_fpsStatusLabel) {
             std::string const text = master
-                ? fmt::format("bismuth {}/{}", active, bismuth::OPT_COUNT)
+                ? fmt::format("bismuth {}/{}", active, bismuth::OPT_COUNT - 1)
                 : std::string(es ? "bismuth apagado" : "bismuth off");
             spamSetText(m_fpsStatusLabel, text, 0.58f, 300.f);
             ccColor3B const color = master ? accentColor() : faintTextColor();
@@ -15589,7 +15589,7 @@ finally {
                 case 4: bismuth::setOption(bismuth::Opt::Uncap, !bismuth::optionOn(bismuth::Opt::Uncap)); break;
                 case 5: bismuth::setOption(bismuth::Opt::Trim, !bismuth::optionOn(bismuth::Opt::Trim)); break;
                 case 6: bismuth::setOption(bismuth::Opt::Cull, !bismuth::optionOn(bismuth::Opt::Cull)); break;
-                case 7: bismuth::setOption(bismuth::Opt::Patches, !bismuth::optionOn(bismuth::Opt::Patches)); break;
+                case 7: bismuth::setReport(!bismuth::reportOn()); break;
                 case 8: bismuth::setOption(bismuth::Opt::Dedupe, !bismuth::optionOn(bismuth::Opt::Dedupe)); break;
                 case 11: bismuth::setOption(bismuth::Opt::Glow, !bismuth::optionOn(bismuth::Opt::Glow)); break;
                 case 12: bismuth::setOption(bismuth::Opt::AutoRatio, !bismuth::optionOn(bismuth::Opt::AutoRatio)); fps::reset(); break;

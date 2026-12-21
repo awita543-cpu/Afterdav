@@ -1867,10 +1867,13 @@ class $modify(FpsNode, CCNode) {
             CCNode::visit();
             return;
         }
-        auto const started = std::chrono::steady_clock::now();
+        bool const timed = afterdav::bismuth::reportOn();
+        auto const started = timed ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
         afterdav::fps::tickFrame();
         if (afterdav::fps::extrapolate(this)) {
-            afterdav::bismuth::noteVisit(std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count());
+            if (timed) {
+                afterdav::bismuth::noteVisit(std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count());
+            }
             return;
         }
         if (afterdav::fps::begin(this)) {
@@ -1882,7 +1885,9 @@ class $modify(FpsNode, CCNode) {
             afterdav::shadow::paint();
             CCNode::visit();
         }
-        afterdav::bismuth::noteVisit(std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count());
+        if (timed) {
+            afterdav::bismuth::noteVisit(std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count());
+        }
     }
 };
 
