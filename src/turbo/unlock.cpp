@@ -16,6 +16,8 @@
 #include <OpenGL/OpenGL.h>
 #elif defined(GEODE_IS_ANDROID)
 #include <EGL/egl.h>
+#include <dlfcn.h>
+#include <jni.h>
 #elif defined(GEODE_IS_IOS)
 #include <objc/message.h>
 #include <objc/runtime.h>
@@ -68,6 +70,8 @@ struct Steady {
     int tick = 0;
     int frames = 0;
     int savedSwap = -1;
+    int hzTick = 0;
+    float hz = 0.f;
     Clock::time_point last{};
 };
 
@@ -80,6 +84,98 @@ struct VsyncRead {
 };
 
 VsyncRead g_vsyncRead;
+
+#if defined(GEODE_IS_ANDROID)
+
+float androidRefreshRate() {
+    using Count = jint (*)(JavaVM**, jsize, jsize*);
+    static auto const count = reinterpret_cast<Count>(dlsym(RTLD_DEFAULT, "JNI_GetCreatedJavaVMs"));
+    if (!count) {
+        return 0.f;
+    }
+    JavaVM* vm = nullptr;
+    jsize found = 0;
+    if (count(&vm, 1, &found) != JNI_OK || found < 1 || !vm) {
+        return 0.f;
+    }
+    JNIEnv* env = nullptr;
+    if (vm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6) != JNI_OK || !env) {
+        return 0.f;
+    }
+    auto const clear = [env]() {
+        if (env->ExceptionCheck()) {
+            env->ExceptionClear();
+        }
+    };
+    float rate = 0.f;
+    jclass thread = env->FindClass("android/app/ActivityThread");
+    clear();
+    jobject app = nullptr;
+    if (thread) {
+        jmethodID current = env->GetStaticMethodID(thread, "currentApplication", "()Landroid/app/Application;");
+        clear();
+        if (current) {
+            app = env->CallStaticObjectMethod(thread, current);
+            clear();
+        }
+    }
+    jobject service = nullptr;
+    jobject display = nullptr;
+    if (app) {
+        jclass context = env->FindClass("android/content/Context");
+        clear();
+        jmethodID getService = context ? env->GetMethodID(context, "getSystemService", "(Ljava/lang/String;)Ljava/lang/Object;") : nullptr;
+        clear();
+        jstring name = env->NewStringUTF("window");
+        if (getService && name) {
+            service = env->CallObjectMethod(app, getService, name);
+            clear();
+        }
+        if (name) {
+            env->DeleteLocalRef(name);
+        }
+        if (context) {
+            env->DeleteLocalRef(context);
+        }
+    }
+    if (service) {
+        jclass manager = env->FindClass("android/view/WindowManager");
+        clear();
+        jmethodID getDisplay = manager ? env->GetMethodID(manager, "getDefaultDisplay", "()Landroid/view/Display;") : nullptr;
+        clear();
+        if (getDisplay) {
+            display = env->CallObjectMethod(service, getDisplay);
+            clear();
+        }
+        if (manager) {
+            env->DeleteLocalRef(manager);
+        }
+    }
+    if (display) {
+        jclass type = env->FindClass("android/view/Display");
+        clear();
+        jmethodID getRate = type ? env->GetMethodID(type, "getRefreshRate", "()F") : nullptr;
+        clear();
+        if (getRate) {
+            rate = env->CallFloatMethod(display, getRate);
+            clear();
+        }
+        if (type) {
+            env->DeleteLocalRef(type);
+        }
+    }
+    for (jobject local : { display, service, app }) {
+        if (local) {
+            env->DeleteLocalRef(local);
+        }
+    }
+    if (thread) {
+        env->DeleteLocalRef(thread);
+    }
+    return rate > 1.f && rate < 1000.f ? rate : 0.f;
+}
+
+#endif
 
 bool vsyncRead() {
     auto* director = CCDirector::sharedDirector();
@@ -463,7 +559,8 @@ static void beginUnlockFrame() {
         g_vs.average = 0.0;
         return true;
     }
-    if (++g_vs.frames >= VSYNC_SETTLE && g_vs.average > 0.0 && g_vs.average < 1.0 / VSYNC_IGNORED_FPS) {
+    double const ceiling = g_vs.hz > 1.f ? static_cast<double>(g_vs.hz) * 1.8 : VSYNC_IGNORED_FPS;
+    if (++g_vs.frames >= VSYNC_SETTLE && g_vs.average > 0.0 && g_vs.average < 1.0 / ceiling) {
         g_vs.ignored = true;
     }
     return !g_vs.ignored;
@@ -477,6 +574,9 @@ static void beginUnlockFrame() {
         return 1.0 / static_cast<double>(mode.dmDisplayFrequency);
     }
 #endif
+    if (g_vs.hz > 1.f) {
+        return 1.0 / static_cast<double>(g_vs.hz);
+    }
     return g_vs.saved > 0.0 ? g_vs.saved : 1.0 / 60.0;
 }
 
@@ -508,6 +608,10 @@ static void beginVsyncFrame() {
         if (display != EGL_NO_DISPLAY && (!g_vs.applied || ++g_vs.tick >= SWAP_REFRESH)) {
             g_vs.tick = 0;
             eglSwapInterval(display, 1);
+        }
+        if (!g_vs.applied || ++g_vs.hzTick >= 180) {
+            g_vs.hzTick = 0;
+            g_vs.hz = androidRefreshRate();
         }
         noteVsyncPace();
         steadyInterval(director, current);

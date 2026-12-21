@@ -8,6 +8,11 @@
 - Change: Level loading reads the glow setting once per level instead of once per object.
 - Build: Tick Saver, Input Buffer and Orb Buffer are untouched.
 
+- Change: Bismuth remove duplicates finds exact copies by sorting a compact list instead of a hash map with one allocation per object, so level load makes far fewer allocations.
+- Change: Changing only the aggressive strength or flags no longer repeats the duplicate scan; the duplicate result is kept while the level and the option do not change.
+- Change: Aggressive mode no longer marks already hidden objects as changed on every reset, so the batch nodes redo less work.
+- Change: Aggressive VSync on Android asks the system for the real screen refresh rate through JNI. It never requests a rate, it only uses it to detect an ignored vsync and to fall back to the real refresh rate instead of 60.
+
 - New: Bismuth remove duplicates now also thins crowded decoration of any kind. Decoration is grouped in 45 unit cells, the biggest 8 are kept and only a third of the rest survives. Large decorations are always kept. Obstacles, hitboxes, triggers and orbs are never touched.
 - Change: Hidden duplicates are re-hidden in a 1700 unit window instead of 2600, so the per tick pass walks fewer objects.
 - Change: The orb buffer remembers a failed arm for the same tick and position, so spamming clicks on one tick no longer repeats the probe and the plain jump check. The time spent arming now counts against the per frame budget of the orb scan. The 380 tick limit is unchanged.
