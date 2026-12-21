@@ -1,3 +1,11 @@
+# 6.1.8
+
+- Change: Objects discarded by Bismuth (remove duplicates and aggressive mode) are no longer activated again while they stay disabled, so they do not re-enter the batch nodes. Instances are not destroyed.
+- Change: The hidden objects pass and fast reset search a cached list of positions instead of asking every object for its position.
+- Change: Level load sorts the discarded objects with one position read per object.
+- Change: Bismuth re-reads its settings every 60 frames instead of every 20. Changes made from the mod menu still apply at once.
+- Build: Tick Saver, Input Buffer and Orb Buffer are untouched.
+
 # 6.1.7
 
 - New: Aggressive VSync, an independent switch next to the bismuth switch. It locks the swap interval to the screen refresh and removes the game frame cap so every refresh shows a new frame. It does not unlock fps, takes over from Unlock fps while on, and falls back to the screen refresh if the driver ignores vsync.

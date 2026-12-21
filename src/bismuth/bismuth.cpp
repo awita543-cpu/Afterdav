@@ -14,6 +14,7 @@
 #define AFTERDAV_BISMUTH_LOOP 1
 #endif
 #include <Geode/modify/CCDirector.hpp>
+#include <Geode/modify/GameObject.hpp>
 #include <Geode/modify/PlayLayer.hpp>
 
 using namespace geode::prelude;
@@ -47,7 +48,7 @@ constexpr int DEFAULT_RATIO = 3;
 constexpr bool MOBILE = false;
 #endif
 constexpr char const* KEY_TUNED = "bismuth-tuned-606";
-constexpr unsigned RELOAD_FRAMES = 20;
+constexpr unsigned RELOAD_FRAMES = 60;
 
 using Clock = std::chrono::steady_clock;
 
@@ -186,6 +187,8 @@ struct Dedupe {
     unsigned baseCount = 0;
     std::vector<GameObject*> removed;
     std::vector<GameObject*> base;
+    std::vector<float> positions;
+    std::vector<GameObject*> dormant;
 };
 
 Dedupe dedupe;
@@ -328,7 +331,36 @@ struct AggrCand {
 
 void collectAggressive(std::vector<GameObject*> const& pool, Targets const& targets, std::vector<GameObject*>& removed);
 
+void dropIndex() {
+    std::vector<float>().swap(dedupe.positions);
+    std::vector<GameObject*>().swap(dedupe.dormant);
+}
+
+void indexRemoved() {
+    std::vector<std::pair<float, GameObject*>> ordered;
+    ordered.reserve(dedupe.removed.size());
+    for (auto* object : dedupe.removed) {
+        ordered.emplace_back(object->getPositionX(), object);
+    }
+    std::sort(ordered.begin(), ordered.end(), [](auto const& left, auto const& right) {
+        return left.first < right.first;
+    });
+    dedupe.positions.reserve(ordered.size());
+    for (std::size_t index = 0; index < ordered.size(); ++index) {
+        dedupe.positions.push_back(ordered[index].first);
+        dedupe.removed[index] = ordered[index].second;
+    }
+    dedupe.dormant = dedupe.removed;
+    std::sort(dedupe.dormant.begin(), dedupe.dormant.end());
+    dedupe.removed.shrink_to_fit();
+}
+
+std::size_t firstFrom(float position) {
+    return static_cast<std::size_t>(std::lower_bound(dedupe.positions.begin(), dedupe.positions.end(), position) - dedupe.positions.begin());
+}
+
 void clearDedupe() {
+    dropIndex();
     dedupe.removed.clear();
     dedupe.removed.shrink_to_fit();
     dedupe.base.clear();
@@ -346,6 +378,7 @@ void clearDedupe() {
 }
 
 void buildDedupe(PlayLayer* layer) {
+    dropIndex();
     dedupe.removed.clear();
     dedupe.owner = layer;
     dedupe.count = layer->m_objects ? layer->m_objects->count() : 0u;
@@ -512,9 +545,7 @@ void buildDedupe(PlayLayer* layer) {
     if (aggrEnabled()) {
         collectAggressive(pool, targets, dedupe.removed);
     }
-    std::sort(dedupe.removed.begin(), dedupe.removed.end(), [](GameObject* left, GameObject* right) {
-        return left->getPositionX() < right->getPositionX();
-    });
+    indexRemoved();
 }
 
 constexpr char const* KEY_AGGR_ON = "bismuth-aggr-on";
@@ -1065,6 +1096,10 @@ int dedupeRemoved() {
     return static_cast<int>(dedupe.removed.size());
 }
 
+bool dormant(GameObject* object) {
+    return std::binary_search(dedupe.dormant.begin(), dedupe.dormant.end(), object);
+}
+
 namespace {
 
 bool removalActive() {
@@ -1189,6 +1224,7 @@ void applyDedupe(PlayLayer* layer) {
     if (!layer || !removalActive()) {
         if (!dedupe.removed.empty() && layer == dedupe.owner) {
             resumeRemoved();
+            dropIndex();
             dedupe.removed.clear();
             dedupe.signature = 0;
         }
@@ -1211,14 +1247,9 @@ void applyDedupe(PlayLayer* layer) {
     dedupe.fast = tuneOn(Tune::Reset);
     if (dedupe.fast && !rebuilt && dedupe.applied && dedupe.deep == deep && layer->m_player1) {
         float const anchor = layer->m_player1->getPositionX();
-        auto window = std::lower_bound(dedupe.removed.begin(), dedupe.removed.end(), anchor - RESET_WINDOW,
-            [](GameObject* object, float value) { return object->getPositionX() < value; });
         float const reach = anchor + RESET_WINDOW;
-        for (; window != dedupe.removed.end(); ++window) {
-            auto* object = *window;
-            if (object->getPositionX() > reach) {
-                break;
-            }
+        for (std::size_t index = firstFrom(anchor - RESET_WINDOW); index < dedupe.positions.size() && dedupe.positions[index] <= reach; ++index) {
+            auto* object = dedupe.removed[index];
             object->m_isGroupDisabled = true;
             object->m_isNoTouch = true;
             if (object->isVisible()) {
@@ -1253,14 +1284,9 @@ void keepDedupe(PlayLayer* layer) {
         return;
     }
     float const anchor = layer->m_player1 ? layer->m_player1->getPositionX() : 0.f;
-    auto first = std::lower_bound(dedupe.removed.begin(), dedupe.removed.end(), anchor - DEDUPE_WINDOW,
-        [](GameObject* object, float value) { return object->getPositionX() < value; });
     float const limit = anchor + DEDUPE_WINDOW;
-    for (; first != dedupe.removed.end(); ++first) {
-        auto* object = *first;
-        if (object->getPositionX() > limit) {
-            break;
-        }
+    for (std::size_t index = firstFrom(anchor - DEDUPE_WINDOW); index < dedupe.positions.size() && dedupe.positions[index] <= limit; ++index) {
+        auto* object = dedupe.removed[index];
         if (dedupe.fast && !object->m_isGroupDisabled) {
             object->m_isGroupDisabled = true;
             object->m_isNoTouch = true;
@@ -1308,6 +1334,15 @@ class $modify(BismuthDirector, CCDirector) {
         afterdav::bismuth::beginPresent();
         CCDirector::drawScene();
         afterdav::bismuth::endPresent();
+    }
+};
+
+class $modify(BismuthGameObject, GameObject) {
+    void activateObject() {
+        if (this->m_isGroupDisabled && afterdav::bismuth::dormant(this)) {
+            return;
+        }
+        GameObject::activateObject();
     }
 };
 
