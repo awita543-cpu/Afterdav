@@ -130,6 +130,7 @@ struct Diag {
     float forcedRate = 0.f;
 };
 
+void noteFull();
 void noteReuse();
 void noteForced(Reason reason);
 void notePresent(double seconds);

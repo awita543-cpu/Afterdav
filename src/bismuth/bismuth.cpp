@@ -3,6 +3,7 @@
 #include <Geode/Geode.hpp>
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cstdint>
 #include <cmath>
@@ -76,6 +77,16 @@ Loop loop;
 int autoFactor = DEFAULT_RATIO;
 
 Diag diagState;
+
+struct Session {
+    Clock::time_point last{};
+    bool started = false;
+    double seconds = 0.0;
+    unsigned long long frames = 0;
+    unsigned long long slow = 0;
+};
+
+Session session;
 double presentCost = 0.0;
 double visitCost = 0.0;
 Clock::time_point presentStart{};
@@ -138,12 +149,13 @@ struct Key {
     bool flipY = false;
     int mainColor = 0;
     int detailColor = 0;
+    std::array<short, 10> groups{};
 
     bool operator==(Key const& other) const {
         return id == other.id && x == other.x && y == other.y && rotX == other.rotX && rotY == other.rotY
             && scaleX == other.scaleX && scaleY == other.scaleY && zLayer == other.zLayer
             && zOrder == other.zOrder && flipX == other.flipX && flipY == other.flipY
-            && mainColor == other.mainColor && detailColor == other.detailColor;
+            && mainColor == other.mainColor && detailColor == other.detailColor && groups == other.groups;
     }
 };
 
@@ -165,6 +177,9 @@ struct KeyHash {
         mix(key.flipY ? 1 : 0);
         mix(key.mainColor);
         mix(key.detailColor);
+        for (short const group : key.groups) {
+            mix(group);
+        }
         return seed;
     }
 };
@@ -315,7 +330,13 @@ bool eligible(GameObject* object, Targets const& targets) {
     return groupsFree(object, targets);
 }
 
-Key keyOf(GameObject* object) {
+bool copyOnly(GameObject* object) {
+    return object->m_objectType == GameObjectType::Decoration && !essential(object->m_objectID)
+        && !object->m_isDisabled && !object->m_isGroupDisabled && !object->m_isNoTouch
+        && object->m_groupCount > 0 && object->m_groupCount <= 10 && object->m_groups;
+}
+
+Key keyOf(GameObject* object, bool grouped) {
     Key key;
     key.id = object->m_objectID;
     key.x = std::lround(object->getPositionX() * 100.f);
@@ -330,6 +351,12 @@ Key keyOf(GameObject* object) {
     key.flipY = object->isFlipY();
     key.mainColor = object->m_baseColor ? object->m_baseColor->m_colorID : 0;
     key.detailColor = object->m_detailColor ? object->m_detailColor->m_colorID : 0;
+    if (grouped && object->m_groups) {
+        for (int index = 0; index < object->m_groupCount && index < 10; ++index) {
+            key.groups[index] = static_cast<short>((*object->m_groups)[index]);
+        }
+        std::sort(key.groups.begin(), key.groups.end());
+    }
     return key;
 }
 
@@ -554,6 +581,7 @@ void buildDedupe(PlayLayer* layer) {
     bool const reuseBase = dedupe.baseValid && dedupe.baseOwner == layer && nearCount(dedupe.baseCount, dedupe.count) && dedupe.baseDedupe == doDedupe;
     std::vector<GameObject*> live;
     std::vector<char> gone;
+    std::vector<char> tied;
     if (reuseBase) {
         removed.reserve(dedupe.base.size());
         for (auto const& object : dedupe.base) {
@@ -563,17 +591,20 @@ void buildDedupe(PlayLayer* layer) {
     if (doDedupe && !reuseBase) {
     live.reserve(pool.size());
     gone.reserve(pool.size());
+    tied.reserve(pool.size());
     std::vector<std::pair<size_t, std::uint32_t>> hashes;
     hashes.reserve(pool.size());
     KeyHash const hasher;
     for (auto* object : pool) {
-        if (!eligible(object, targets)) {
+        bool const grouped = !eligible(object, targets);
+        if (grouped && !copyOnly(object)) {
             continue;
         }
         std::uint32_t const index = static_cast<std::uint32_t>(live.size());
         live.push_back(object);
         gone.push_back(0);
-        hashes.emplace_back(hasher(keyOf(object)), index);
+        tied.push_back(grouped ? 1 : 0);
+        hashes.emplace_back(hasher(keyOf(object, grouped)), index);
     }
     std::sort(hashes.begin(), hashes.end());
     for (std::size_t first = 0; first < hashes.size();) {
@@ -583,10 +614,10 @@ void buildDedupe(PlayLayer* layer) {
         }
         if (last - first > 1) {
             std::uint32_t rep = hashes[first].second;
-            Key repKey = keyOf(live[rep]);
+            Key repKey = keyOf(live[rep], tied[rep] != 0);
             for (std::size_t at = first + 1; at < last; ++at) {
                 std::uint32_t const next = hashes[at].second;
-                Key const nextKey = keyOf(live[next]);
+                Key const nextKey = keyOf(live[next], tied[next] != 0);
                 if (repKey == nextKey) {
                     gone[rep] = 1;
                     rep = next;
@@ -606,7 +637,7 @@ void buildDedupe(PlayLayer* layer) {
             removed.push_back(live[index]);
             continue;
         }
-        if (live[index]->m_objectType != GameObjectType::Decoration) {
+        if (tied[index] != 0 || live[index]->m_objectType != GameObjectType::Decoration) {
             continue;
         }
         DecorEntry entry;
@@ -1092,6 +1123,10 @@ void noteSplit(double real, double cheap) {
     autoFactor = stepFactor(autoFactor, real - cheap, cheap);
 }
 
+void noteFull() {
+    ++diagState.full;
+}
+
 void noteReuse() {
     ++diagState.reused;
     diagState.forcedRate -= diagState.forcedRate * 0.01f;
@@ -1247,6 +1282,44 @@ bool freezeActive() {
 
 int dedupeRemoved() {
     return static_cast<int>(dedupe.items.size());
+}
+
+void trackFrame() {
+    auto const now = Clock::now();
+    if (session.started) {
+        double const seconds = std::chrono::duration<double>(now - session.last).count();
+        if (seconds > 0.0 && seconds < ITERATION_LIMIT_SECONDS) {
+            session.seconds += seconds;
+            ++session.frames;
+            if (seconds > 1.0 / 30.0) {
+                ++session.slow;
+            }
+        }
+    }
+    session.started = true;
+    session.last = now;
+}
+
+void resetSession() {
+    session = Session{};
+}
+
+void reportSession() {
+    if (session.frames < 120u || !(session.seconds > 0.0)) {
+        return;
+    }
+    log::info("bismuth report: mode {} aggressive {} fps {:.1f} frames {} under30 {:.1f}% hidden {}",
+        masterOn() ? "on" : "off", aggrEnabled() ? "on" : "off",
+        static_cast<double>(session.frames) / session.seconds, session.frames,
+        100.0 * static_cast<double>(session.slow) / static_cast<double>(session.frames), dedupe.items.size());
+    log::info("bismuth report: full {} reused {} logic {:.2f}ms draw {:.2f}ms",
+        diagState.full, diagState.reused, diagState.logicMs, diagState.drawMs);
+    for (int index = 0; index < static_cast<int>(Reason::Count); ++index) {
+        if (diagState.forced[index] != 0) {
+            log::info("bismuth report: not reused because {} x{}", reasonName(static_cast<Reason>(index)), diagState.forced[index]);
+        }
+    }
+    resetSession();
 }
 
 bool dormant(GameObject* object) {
@@ -1537,6 +1610,7 @@ class $modify(BismuthPlayLayer, PlayLayer) {
         afterdav::bismuth::resetDedupe();
         afterdav::bismuth::resetAuto();
         m_fields->owner = this;
+        afterdav::bismuth::resetSession();
         afterdav::bismuth::beginLoad();
         bool const ok = PlayLayer::init(level, dontCreateObjects);
         afterdav::bismuth::endLoad();
@@ -1547,6 +1621,7 @@ class $modify(BismuthPlayLayer, PlayLayer) {
         afterdav::bismuth::resetDedupe();
         afterdav::bismuth::resetAuto();
         m_fields->owner = this;
+        afterdav::bismuth::resetSession();
         afterdav::bismuth::beginLoad();
         bool const ok = PlayLayer::init(level, useReplay, dontCreateObjects);
         afterdav::bismuth::endLoad();
@@ -1555,6 +1630,7 @@ class $modify(BismuthPlayLayer, PlayLayer) {
 #endif
 
     void onQuit() {
+        afterdav::bismuth::reportSession();
         afterdav::bismuth::resetDedupe();
         PlayLayer::onQuit();
         afterdav::bismuth::trimTextures();
@@ -1575,6 +1651,7 @@ class $modify(BismuthPlayLayer, PlayLayer) {
 
     void postUpdate(float dt) {
         PlayLayer::postUpdate(dt);
+        afterdav::bismuth::trackFrame();
         afterdav::bismuth::keepDedupe(this);
     }
 };

@@ -17,6 +17,9 @@
 - Change: With dynamic resolution on (Bismuth trim on phones turns it on), frames are drawn straight to the screen while the resolution is at 100% and no frame is going to be reused. Before, every one of those frames went through an extra render texture pass.
 - Change: Draw Divide and frame extrapolation on the same path pause after 90 frames in a row where the camera or the player make reuse impossible, then tries again with a short probe. While paused at 100% resolution it skips the render texture.
 - Fix: Discarded objects that belong to a group are checked again around the player near the start position, as well as in the fixed number per pass. Before, one that was shown again could stay visible for a while.
+- Change: Bismuth remove duplicates now also removes exact copies of decoration that belongs to groups used by triggers, only when both copies have the same groups. Before, grouped copies were kept when a trigger targeted their group, and all of them in levels with spawn, random or sequence triggers. These copies are never thinned by the crowded decoration rules, and grouped obstacles are handled as before.
+- New: On leaving a level the Geode log gets a short Bismuth report with average FPS, share of frames under 30 FPS, hidden objects, full and reused frames and why frames were not reused. It is written with Bismuth on or off, so both runs can be compared.
+- Fix: On phones the full frame counter of the Bismuth status line always showed 0.
 - Build: Tick Saver, Input Buffer and Orb Buffer are untouched.
 
 # 6.1.7

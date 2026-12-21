@@ -1414,6 +1414,9 @@ void tickFrame() {
     if (g.tickSeen) {
         double const seconds = std::chrono::duration<double>(now - g.lastTick).count();
         turbo::sample(seconds, g.lastReal);
+        if (g.lastReal && afterdav::bismuth::cachedDivideActive()) {
+            afterdav::bismuth::noteFull();
+        }
         if (!g.lastReal && seconds > 0.0 && seconds < SAMPLE_CEILING) {
             g.extraCost = g.extraSeen ? g.extraCost + (seconds - g.extraCost) * 0.1 : seconds;
             g.extraSeen = true;
