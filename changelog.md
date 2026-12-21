@@ -13,6 +13,9 @@
 - Change: Aggressive mode no longer marks already hidden objects as changed on every reset, so the batch nodes redo less work.
 - Change: Aggressive VSync on Android asks the system for the real screen refresh rate through JNI. It never requests a rate, it only uses it to detect an ignored vsync and to fall back to the real refresh rate instead of 60.
 
+- New: Bismuth fast reset (off by default, behind the gear). On restart it only re-hides the discarded objects near the player and finishes the rest as the player gets close, and it stops pausing the schedulers again on every restart.
+- Change: Remove duplicates frees its temporary lists before the aggressive scan, so the memory peak while a level starts is lower.
+
 - New: Bismuth remove duplicates now also thins crowded decoration of any kind. Decoration is grouped in 45 unit cells, the biggest 8 are kept and only a third of the rest survives. Large decorations are always kept. Obstacles, hitboxes, triggers and orbs are never touched.
 - Change: Hidden duplicates are re-hidden in a 1700 unit window instead of 2600, so the per tick pass walks fewer objects.
 - Change: The orb buffer remembers a failed arm for the same tick and position, so spamming clicks on one tick no longer repeats the probe and the plain jump check. The time spent arming now counts against the per frame budget of the orb scan. The 380 tick limit is unchanged.

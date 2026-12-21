@@ -180,6 +180,8 @@ struct Dedupe {
     bool deep = false;
     bool baseValid = false;
     bool baseDedupe = false;
+    bool applied = false;
+    bool fast = false;
     PlayLayer* baseOwner = nullptr;
     unsigned baseCount = 0;
     std::vector<GameObject*> removed;
@@ -190,6 +192,7 @@ Dedupe dedupe;
 
 constexpr int SPAWN_TRIGGER_IDS[] = { 1268, 1912, 2068, 3607 };
 constexpr float DEDUPE_WINDOW = 1700.f;
+constexpr float RESET_WINDOW = 3400.f;
 
 struct Targets {
     std::unordered_set<int> groups;
@@ -331,6 +334,8 @@ void clearDedupe() {
     dedupe.base.clear();
     dedupe.base.shrink_to_fit();
     dedupe.baseValid = false;
+    dedupe.applied = false;
+    dedupe.fast = false;
     dedupe.baseOwner = nullptr;
     dedupe.baseCount = 0;
     dedupe.owner = nullptr;
@@ -495,6 +500,8 @@ void buildDedupe(PlayLayer* layer) {
         first = last;
     }
     }
+    std::vector<GameObject*>().swap(live);
+    std::vector<char>().swap(gone);
     if (!reuseBase) {
         dedupe.base = dedupe.removed;
         dedupe.baseValid = true;
@@ -523,11 +530,12 @@ constexpr int AGGR_DEFAULT_STRENGTH = 80;
 constexpr char const* KEY_TUNE[TUNE_COUNT] = {
     "bismuth-tex",
     "bismuth-steady",
+    "bismuth-fastreset",
 };
 #if defined(GEODE_IS_ANDROID) || defined(GEODE_IS_IOS)
-constexpr bool TUNE_DEFAULTS[TUNE_COUNT] = { true, true };
+constexpr bool TUNE_DEFAULTS[TUNE_COUNT] = { true, true, false };
 #else
-constexpr bool TUNE_DEFAULTS[TUNE_COUNT] = { false, true };
+constexpr bool TUNE_DEFAULTS[TUNE_COUNT] = { false, true, false };
 #endif
 constexpr char const* KEY_RECHECK = "bismuth-recheck";
 constexpr int RECHECK_DEFAULT = 1;
@@ -1184,8 +1192,10 @@ void applyDedupe(PlayLayer* layer) {
             dedupe.removed.clear();
             dedupe.signature = 0;
         }
+        dedupe.applied = false;
         return;
     }
+    bool rebuilt = false;
     unsigned const count = layer->m_objects ? layer->m_objects->count() : 0u;
     unsigned const signature = aggrSignature() ^ (dedupeActive() ? 0x40000000u : 0u);
     if (dedupe.owner != layer || dedupe.count != count || dedupe.signature != signature) {
@@ -1194,8 +1204,30 @@ void applyDedupe(PlayLayer* layer) {
         }
         buildDedupe(layer);
         dedupe.signature = signature;
+        dedupe.applied = false;
+        rebuilt = true;
     }
     bool const deep = aggrEnabled() && aggressiveFlag(Aggr::Deep);
+    dedupe.fast = tuneOn(Tune::Reset);
+    if (dedupe.fast && !rebuilt && dedupe.applied && dedupe.deep == deep && layer->m_player1) {
+        float const anchor = layer->m_player1->getPositionX();
+        auto window = std::lower_bound(dedupe.removed.begin(), dedupe.removed.end(), anchor - RESET_WINDOW,
+            [](GameObject* object, float value) { return object->getPositionX() < value; });
+        float const reach = anchor + RESET_WINDOW;
+        for (; window != dedupe.removed.end(); ++window) {
+            auto* object = *window;
+            if (object->getPositionX() > reach) {
+                break;
+            }
+            object->m_isGroupDisabled = true;
+            object->m_isNoTouch = true;
+            if (object->isVisible()) {
+                object->setVisible(false);
+            }
+        }
+        return;
+    }
+    dedupe.applied = true;
     for (auto* object : dedupe.removed) {
         object->m_isGroupDisabled = true;
         object->m_isNoTouch = true;
@@ -1228,6 +1260,10 @@ void keepDedupe(PlayLayer* layer) {
         auto* object = *first;
         if (object->getPositionX() > limit) {
             break;
+        }
+        if (dedupe.fast && !object->m_isGroupDisabled) {
+            object->m_isGroupDisabled = true;
+            object->m_isNoTouch = true;
         }
         if (object->isVisible()) {
             object->setVisible(false);

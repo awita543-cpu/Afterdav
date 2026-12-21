@@ -71,9 +71,10 @@ int dedupeRemoved();
 enum class Tune {
     Textures,
     Steady,
+    Reset,
 };
 
-inline constexpr int TUNE_COUNT = 2;
+inline constexpr int TUNE_COUNT = 3;
 inline constexpr int RECHECK_MAX = 2;
 
 bool tuneOn(Tune option);
