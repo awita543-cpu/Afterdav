@@ -1,0 +1,576 @@
+diff -ruN a/changelog.md b/changelog.md
+--- a/changelog.md	2026-12-21 07:03:19.906923993 +0000
++++ b/changelog.md	2026-12-21 07:03:19.914726014 +0000
+@@ -1,9 +1,19 @@
+ # 6.1.8
+ 
+-- Change: Objects discarded by Bismuth (remove duplicates and aggressive mode) are no longer activated again while they stay disabled, so they do not re-enter the batch nodes. Instances are not destroyed.
+-- Change: The hidden objects pass and fast reset search a cached list of positions instead of asking every object for its position.
++- Change: Objects discarded by Bismuth (remove duplicates and aggressive mode) are blocked from activating while they are discarded, even if a trigger turns their group back on, so they do not re-enter the batch nodes. Instances are not destroyed.
++- Change: The blocked objects are looked up in a compact hash table with one allocation, in constant time.
++- Change: The hidden objects pass is incremental. It checks everything near the start position, then only the objects that just entered the window plus a fixed budget per pass (384 on mobile, 1024 on PC). If it finds an object shown again it goes back to checking the whole window for that level.
++- Change: Discarded objects that belong to a group are kept in their own list and checked a fixed number per pass, because triggers can move them.
++- Change: Discarded objects without a group are searched by a cached position list.
++- Change: The level is no longer classified again on restart when the object count only changes slightly (up to 512), for example with practice checkpoints.
++- Change: Aggressive deep mode only pauses objects that are running, instead of every discarded object on every restart.
++- Change: Level load releases its temporary decoration lists earlier.
+ - Change: Level load sorts the discarded objects with one position read per object.
+ - Change: Bismuth re-reads its settings every 60 frames instead of every 20. Changes made from the mod menu still apply at once.
++- Fix: Turning off remove duplicates or aggressive mode now restores the discarded objects with their original no touch, group, visibility and scheduler state. Before, they could stay disabled until you left the level.
++- Fix: Changing the aggressive strength or flags, or the remove duplicates option, restores the objects before classifying again. Before, objects that were no longer discarded could stay disabled.
++- Fix: Discarded objects are retained while they are listed, so the lists cannot point to destroyed or reused objects.
++- Fix: Text objects and counter labels are never discarded. Two different texts in the same spot could be treated as duplicates.
+ - Build: Tick Saver, Input Buffer and Orb Buffer are untouched.
+ 
+ # 6.1.7
+diff -ruN a/src/bismuth/bismuth.cpp b/src/bismuth/bismuth.cpp
+--- a/src/bismuth/bismuth.cpp	2026-12-21 07:03:19.911945882 +0000
++++ b/src/bismuth/bismuth.cpp	2026-12-21 07:03:19.919649294 +0000
+@@ -173,25 +173,91 @@
+ AggrCfg const& aggrCfg();
+ bool aggrEnabled();
+ 
++constexpr std::uint8_t WAS_NO_TOUCH = 1u;
++constexpr std::uint8_t WAS_DISABLED = 2u;
++constexpr std::uint8_t HIDDEN_BY_US = 4u;
++constexpr std::uint8_t PAUSED_BY_US = 8u;
++constexpr unsigned COUNT_SLACK = 512u;
++constexpr std::size_t KEEP_BUDGET = MOBILE ? 384u : 1024u;
++
++struct Dropped {
++    Ref<GameObject> object;
++    float x = 0.f;
++    std::uint8_t state = 0u;
++};
++
++class PointerSet {
++    std::vector<GameObject const*> slots;
++    std::size_t mask = 0u;
++
++    std::size_t home(GameObject const* object) const {
++        std::uint64_t const bits = static_cast<std::uint64_t>(reinterpret_cast<std::uintptr_t>(object)) >> 4;
++        return static_cast<std::size_t>((bits * 0x9E3779B97F4A7C15ull) >> 32) & mask;
++    }
++
++public:
++    void build(std::vector<GameObject*> const& objects) {
++        clear();
++        if (objects.empty()) {
++            return;
++        }
++        std::size_t capacity = 16u;
++        while (capacity < objects.size() * 2u) {
++            capacity *= 2u;
++        }
++        slots.assign(capacity, nullptr);
++        mask = capacity - 1u;
++        for (auto* object : objects) {
++            std::size_t at = home(object);
++            while (slots[at] && slots[at] != object) {
++                at = (at + 1u) & mask;
++            }
++            slots[at] = object;
++        }
++    }
++
++    bool contains(GameObject const* object) const {
++        if (slots.empty()) {
++            return false;
++        }
++        for (std::size_t at = home(object); slots[at]; at = (at + 1u) & mask) {
++            if (slots[at] == object) {
++                return true;
++            }
++        }
++        return false;
++    }
++
++    void clear() {
++        std::vector<GameObject const*>().swap(slots);
++        mask = 0u;
++    }
++};
++
+ struct Dedupe {
+     PlayLayer* owner = nullptr;
+     unsigned count = 0;
+     unsigned beat = 0;
+     unsigned signature = 0;
+-    bool deep = false;
+     bool baseValid = false;
+     bool baseDedupe = false;
+     bool applied = false;
+     bool fast = false;
++    bool leaked = false;
+     PlayLayer* baseOwner = nullptr;
+     unsigned baseCount = 0;
+-    std::vector<GameObject*> removed;
+-    std::vector<GameObject*> base;
+-    std::vector<float> positions;
+-    std::vector<GameObject*> dormant;
++    std::size_t fixed = 0u;
++    std::size_t sweptLow = 0u;
++    std::size_t sweptHigh = 0u;
++    std::size_t cursor = 0u;
++    std::size_t tailCursor = 0u;
++    float origin = 0.f;
++    std::vector<Dropped> items;
++    std::vector<Ref<GameObject>> base;
++    PointerSet lookup;
+ };
+ 
+-Dedupe dedupe;
++Dedupe& dedupe = *new Dedupe();
+ 
+ constexpr int SPAWN_TRIGGER_IDS[] = { 1268, 1912, 2068, 3607 };
+ constexpr float DEDUPE_WINDOW = 1700.f;
+@@ -227,7 +293,14 @@
+     return true;
+ }
+ 
++bool essential(int id) {
++    return id == 914 || id == 1615;
++}
++
+ bool eligible(GameObject* object, Targets const& targets) {
++    if (essential(object->m_objectID)) {
++        return false;
++    }
+     switch (object->m_objectType) {
+         case GameObjectType::Solid:
+         case GameObjectType::Hazard:
+@@ -331,55 +404,124 @@
+ 
+ void collectAggressive(std::vector<GameObject*> const& pool, Targets const& targets, std::vector<GameObject*>& removed);
+ 
+-void dropIndex() {
+-    std::vector<float>().swap(dedupe.positions);
+-    std::vector<GameObject*>().swap(dedupe.dormant);
++void dropItems() {
++    std::vector<Dropped>().swap(dedupe.items);
++    dedupe.lookup.clear();
++    dedupe.fixed = 0u;
++    dedupe.sweptLow = 0u;
++    dedupe.sweptHigh = 0u;
++    dedupe.cursor = 0u;
++    dedupe.tailCursor = 0u;
++    dedupe.applied = false;
+ }
+ 
+-void indexRemoved() {
+-    std::vector<std::pair<float, GameObject*>> ordered;
+-    ordered.reserve(dedupe.removed.size());
+-    for (auto* object : dedupe.removed) {
+-        ordered.emplace_back(object->getPositionX(), object);
++void adopt(std::vector<GameObject*> const& removed) {
++    std::vector<std::pair<float, GameObject*>> still;
++    std::vector<GameObject*> moving;
++    still.reserve(removed.size());
++    for (auto* object : removed) {
++        if (object->m_groupCount > 0) {
++            moving.push_back(object);
++        }
++        else {
++            still.emplace_back(object->getPositionX(), object);
++        }
+     }
+-    std::sort(ordered.begin(), ordered.end(), [](auto const& left, auto const& right) {
++    std::sort(still.begin(), still.end(), [](auto const& left, auto const& right) {
+         return left.first < right.first;
+     });
+-    dedupe.positions.reserve(ordered.size());
+-    for (std::size_t index = 0; index < ordered.size(); ++index) {
+-        dedupe.positions.push_back(ordered[index].first);
+-        dedupe.removed[index] = ordered[index].second;
+-    }
+-    dedupe.dormant = dedupe.removed;
+-    std::sort(dedupe.dormant.begin(), dedupe.dormant.end());
+-    dedupe.removed.shrink_to_fit();
++    dedupe.items.reserve(removed.size());
++    auto const keep = [](GameObject* object, float x) {
++        std::uint8_t state = 0u;
++        if (object->m_isNoTouch) {
++            state |= WAS_NO_TOUCH;
++        }
++        if (object->m_isGroupDisabled) {
++            state |= WAS_DISABLED;
++        }
++        dedupe.items.push_back(Dropped{ Ref<GameObject>(object), x, state });
++    };
++    for (auto const& entry : still) {
++        keep(entry.second, entry.first);
++    }
++    for (auto* object : moving) {
++        keep(object, 0.f);
++    }
++    dedupe.fixed = still.size();
++    dedupe.lookup.build(removed);
+ }
+ 
+ std::size_t firstFrom(float position) {
+-    return static_cast<std::size_t>(std::lower_bound(dedupe.positions.begin(), dedupe.positions.end(), position) - dedupe.positions.begin());
++    auto const begin = dedupe.items.begin();
++    auto const found = std::lower_bound(begin, begin + static_cast<std::ptrdiff_t>(dedupe.fixed), position,
++        [](Dropped const& item, float value) { return item.x < value; });
++    return static_cast<std::size_t>(found - begin);
++}
++
++bool hide(Dropped& item) {
++    GameObject* object = item.object.data();
++    if (!object->isVisible()) {
++        return false;
++    }
++    object->setVisible(false);
++    item.state |= HIDDEN_BY_US;
++    return true;
++}
++
++void disable(Dropped& item) {
++    GameObject* object = item.object.data();
++    object->m_isGroupDisabled = true;
++    object->m_isNoTouch = true;
++    hide(item);
++}
++
++bool tend(Dropped& item) {
++    GameObject* object = item.object.data();
++    if (dedupe.fast && !object->m_isGroupDisabled) {
++        object->m_isGroupDisabled = true;
++        object->m_isNoTouch = true;
++    }
++    return hide(item);
++}
++
++void releaseItems() {
++    for (auto& item : dedupe.items) {
++        GameObject* object = item.object.data();
++        object->m_isGroupDisabled = (item.state & WAS_DISABLED) != 0;
++        object->m_isNoTouch = (item.state & WAS_NO_TOUCH) != 0;
++        if ((item.state & HIDDEN_BY_US) != 0) {
++            object->setVisible(true);
++        }
++        if ((item.state & PAUSED_BY_US) != 0 && object->isRunning()) {
++            object->resumeSchedulerAndActions();
++        }
++    }
++    dropItems();
++    dedupe.signature = 0;
++}
++
++bool nearCount(unsigned left, unsigned right) {
++    return left <= right + COUNT_SLACK && right <= left + COUNT_SLACK;
+ }
+ 
+ void clearDedupe() {
+-    dropIndex();
+-    dedupe.removed.clear();
+-    dedupe.removed.shrink_to_fit();
+-    dedupe.base.clear();
+-    dedupe.base.shrink_to_fit();
++    dropItems();
++    std::vector<Ref<GameObject>>().swap(dedupe.base);
+     dedupe.baseValid = false;
+-    dedupe.applied = false;
+     dedupe.fast = false;
++    dedupe.leaked = false;
+     dedupe.baseOwner = nullptr;
+     dedupe.baseCount = 0;
+     dedupe.owner = nullptr;
+     dedupe.count = 0;
+     dedupe.beat = 0;
+     dedupe.signature = 0;
+-    dedupe.deep = false;
++    dedupe.origin = 0.f;
+ }
+ 
+ void buildDedupe(PlayLayer* layer) {
+-    dropIndex();
+-    dedupe.removed.clear();
++    dropItems();
++    std::vector<GameObject*> removed;
+     dedupe.owner = layer;
+     dedupe.count = layer->m_objects ? layer->m_objects->count() : 0u;
+     if (!layer->m_objects || dedupe.count == 0u) {
+@@ -403,11 +545,14 @@
+         pool.push_back(object);
+     }
+     bool const doDedupe = dedupeActive();
+-    bool const reuseBase = dedupe.baseValid && dedupe.baseOwner == layer && dedupe.baseCount == dedupe.count && dedupe.baseDedupe == doDedupe;
++    bool const reuseBase = dedupe.baseValid && dedupe.baseOwner == layer && nearCount(dedupe.baseCount, dedupe.count) && dedupe.baseDedupe == doDedupe;
+     std::vector<GameObject*> live;
+     std::vector<char> gone;
+     if (reuseBase) {
+-        dedupe.removed = dedupe.base;
++        removed.reserve(dedupe.base.size());
++        for (auto const& object : dedupe.base) {
++            removed.push_back(object.data());
++        }
+     }
+     if (doDedupe && !reuseBase) {
+     live.reserve(pool.size());
+@@ -452,7 +597,7 @@
+     survivors.reserve(live.size());
+     for (std::uint32_t index = 0; index < live.size(); ++index) {
+         if (gone[index] != 0) {
+-            dedupe.removed.push_back(live[index]);
++            removed.push_back(live[index]);
+             continue;
+         }
+         if (live[index]->m_objectType != GameObjectType::Decoration) {
+@@ -482,7 +627,7 @@
+         if (total > 1) {
+             for (std::size_t rank = 1; rank < total; ++rank) {
+                 if (decorDrops(rank, total)) {
+-                    dedupe.removed.push_back(live[entries[first + rank].index]);
++                    removed.push_back(live[entries[first + rank].index]);
+                 } else {
+                     survivors.push_back(entries[first + rank]);
+                 }
+@@ -490,6 +635,7 @@
+         }
+         first = last;
+     }
++    std::vector<DecorEntry>().swap(entries);
+     std::vector<ClusterEntry> clusters;
+     clusters.reserve(survivors.size());
+     for (auto const& entry : survivors) {
+@@ -506,6 +652,7 @@
+         cluster.index = entry.index;
+         clusters.push_back(cluster);
+     }
++    std::vector<DecorEntry>().swap(survivors);
+     std::sort(clusters.begin(), clusters.end(), [](ClusterEntry const& left, ClusterEntry const& right) {
+         if (left.key != right.key) {
+             return left.key < right.key;
+@@ -527,7 +674,7 @@
+                 if (clusters[first + rank].weight >= CLUSTER_PROTECT_WEIGHT) {
+                     continue;
+                 }
+-                dedupe.removed.push_back(live[clusters[first + rank].index]);
++                removed.push_back(live[clusters[first + rank].index]);
+             }
+         }
+         first = last;
+@@ -536,16 +683,16 @@
+     std::vector<GameObject*>().swap(live);
+     std::vector<char>().swap(gone);
+     if (!reuseBase) {
+-        dedupe.base = dedupe.removed;
++        dedupe.base.assign(removed.begin(), removed.end());
+         dedupe.baseValid = true;
+         dedupe.baseOwner = layer;
+         dedupe.baseCount = dedupe.count;
+         dedupe.baseDedupe = doDedupe;
+     }
+     if (aggrEnabled()) {
+-        collectAggressive(pool, targets, dedupe.removed);
++        collectAggressive(pool, targets, removed);
+     }
+-    indexRemoved();
++    adopt(removed);
+ }
+ 
+ constexpr char const* KEY_AGGR_ON = "bismuth-aggr-on";
+@@ -694,7 +841,7 @@
+             continue;
+         }
+         int const id = object->m_objectID;
+-        if (id <= 0 || id > DECOR_ID_LIMIT) {
++        if (id <= 0 || id > DECOR_ID_LIMIT || essential(id)) {
+             continue;
+         }
+         if (object->m_isDisabled || std::binary_search(taken.begin(), taken.end(), object)) {
+@@ -1093,11 +1240,11 @@
+ }
+ 
+ int dedupeRemoved() {
+-    return static_cast<int>(dedupe.removed.size());
++    return static_cast<int>(dedupe.items.size());
+ }
+ 
+ bool dormant(GameObject* object) {
+-    return std::binary_search(dedupe.dormant.begin(), dedupe.dormant.end(), object);
++    return dedupe.lookup.contains(object);
+ }
+ 
+ namespace {
+@@ -1106,13 +1253,8 @@
+     return dedupeActive() || aggrEnabled();
+ }
+ 
+-void resumeRemoved() {
+-    if (dedupe.deep) {
+-        for (auto* object : dedupe.removed) {
+-            object->resumeSchedulerAndActions();
+-        }
+-    }
+-    dedupe.deep = false;
++unsigned removalSignature() {
++    return aggrSignature() ^ (dedupeActive() ? 0x40000000u : 0u);
+ }
+ 
+ }
+@@ -1220,80 +1362,105 @@
+     reload();
+ }
+ 
++void syncDedupe(PlayLayer* layer) {
++    if (dedupe.owner != layer || dedupe.items.empty()) {
++        return;
++    }
++    if (!removalActive() || dedupe.signature != removalSignature()) {
++        releaseItems();
++    }
++}
++
+ void applyDedupe(PlayLayer* layer) {
+-    if (!layer || !removalActive()) {
+-        if (!dedupe.removed.empty() && layer == dedupe.owner) {
+-            resumeRemoved();
+-            dropIndex();
+-            dedupe.removed.clear();
+-            dedupe.signature = 0;
++    if (!layer) {
++        return;
++    }
++    if (!removalActive()) {
++        if (dedupe.owner == layer) {
++            releaseItems();
+         }
+-        dedupe.applied = false;
+         return;
+     }
+     bool rebuilt = false;
+     unsigned const count = layer->m_objects ? layer->m_objects->count() : 0u;
+-    unsigned const signature = aggrSignature() ^ (dedupeActive() ? 0x40000000u : 0u);
+-    if (dedupe.owner != layer || dedupe.count != count || dedupe.signature != signature) {
++    unsigned const signature = removalSignature();
++    if (dedupe.owner != layer || dedupe.signature != signature || !nearCount(dedupe.count, count)) {
+         if (dedupe.owner == layer) {
+-            resumeRemoved();
++            releaseItems();
+         }
+         buildDedupe(layer);
+         dedupe.signature = signature;
+-        dedupe.applied = false;
+         rebuilt = true;
+     }
+-    bool const deep = aggrEnabled() && aggressiveFlag(Aggr::Deep);
+     dedupe.fast = tuneOn(Tune::Reset);
+-    if (dedupe.fast && !rebuilt && dedupe.applied && dedupe.deep == deep && layer->m_player1) {
+-        float const anchor = layer->m_player1->getPositionX();
++    float const anchor = layer->m_player1 ? layer->m_player1->getPositionX() : 0.f;
++    dedupe.origin = anchor;
++    dedupe.sweptLow = 0u;
++    dedupe.sweptHigh = 0u;
++    if (dedupe.fast && !rebuilt && dedupe.applied && layer->m_player1) {
+         float const reach = anchor + RESET_WINDOW;
+-        for (std::size_t index = firstFrom(anchor - RESET_WINDOW); index < dedupe.positions.size() && dedupe.positions[index] <= reach; ++index) {
+-            auto* object = dedupe.removed[index];
+-            object->m_isGroupDisabled = true;
+-            object->m_isNoTouch = true;
+-            if (object->isVisible()) {
+-                object->setVisible(false);
+-            }
++        for (std::size_t index = firstFrom(anchor - RESET_WINDOW); index < dedupe.fixed && dedupe.items[index].x <= reach; ++index) {
++            disable(dedupe.items[index]);
++        }
++        for (std::size_t index = dedupe.fixed; index < dedupe.items.size(); ++index) {
++            disable(dedupe.items[index]);
+         }
+         return;
+     }
++    bool const deep = aggrEnabled() && aggressiveFlag(Aggr::Deep);
+     dedupe.applied = true;
+-    for (auto* object : dedupe.removed) {
+-        object->m_isGroupDisabled = true;
+-        object->m_isNoTouch = true;
+-        if (object->isVisible()) {
+-            object->setVisible(false);
+-        }
+-        if (deep) {
+-            object->pauseSchedulerAndActions();
++    for (auto& item : dedupe.items) {
++        disable(item);
++        if (deep && item.object->isRunning()) {
++            item.object->pauseSchedulerAndActions();
++            item.state |= PAUSED_BY_US;
+         }
+     }
+-    dedupe.deep = deep;
+ }
+ 
+ void keepDedupe(PlayLayer* layer) {
+-    if (dedupe.removed.empty() || dedupe.owner != layer || !removalActive()) {
++    if (dedupe.items.empty() || dedupe.owner != layer) {
+         return;
+     }
+-    unsigned const count = layer->m_objects ? layer->m_objects->count() : 0u;
+-    if (count != dedupe.count) {
++    if (!removalActive()) {
++        releaseItems();
+         return;
+     }
+     if ((++dedupe.beat & recheckMask) != 0u) {
+         return;
+     }
+     float const anchor = layer->m_player1 ? layer->m_player1->getPositionX() : 0.f;
+-    float const limit = anchor + DEDUPE_WINDOW;
+-    for (std::size_t index = firstFrom(anchor - DEDUPE_WINDOW); index < dedupe.positions.size() && dedupe.positions[index] <= limit; ++index) {
+-        auto* object = dedupe.removed[index];
+-        if (dedupe.fast && !object->m_isGroupDisabled) {
+-            object->m_isGroupDisabled = true;
+-            object->m_isNoTouch = true;
++    std::size_t const low = firstFrom(anchor - DEDUPE_WINDOW);
++    std::size_t const high = firstFrom(anchor + DEDUPE_WINDOW);
++    if (dedupe.leaked || std::abs(anchor - dedupe.origin) < DEDUPE_WINDOW * 2.f) {
++        for (std::size_t index = low; index < high; ++index) {
++            tend(dedupe.items[index]);
++        }
++    }
++    else {
++        for (std::size_t index = low; index < std::min(high, dedupe.sweptLow); ++index) {
++            tend(dedupe.items[index]);
++        }
++        for (std::size_t index = std::max(low, dedupe.sweptHigh); index < high; ++index) {
++            tend(dedupe.items[index]);
++        }
++        for (std::size_t step = 0; step < std::min(high - low, KEEP_BUDGET); ++step) {
++            if (dedupe.cursor < low || dedupe.cursor >= high) {
++                dedupe.cursor = low;
++            }
++            if (tend(dedupe.items[dedupe.cursor++])) {
++                dedupe.leaked = true;
++            }
+         }
+-        if (object->isVisible()) {
+-            object->setVisible(false);
++    }
++    dedupe.sweptLow = low;
++    dedupe.sweptHigh = high;
++    std::size_t const tail = dedupe.items.size() - dedupe.fixed;
++    for (std::size_t step = 0; step < std::min(tail, KEEP_BUDGET); ++step) {
++        if (dedupe.tailCursor >= tail) {
++            dedupe.tailCursor = 0u;
+         }
++        tend(dedupe.items[dedupe.fixed + dedupe.tailCursor++]);
+     }
+ }
+ 
+@@ -1339,7 +1506,7 @@
+ 
+ class $modify(BismuthGameObject, GameObject) {
+     void activateObject() {
+-        if (this->m_isGroupDisabled && afterdav::bismuth::dormant(this)) {
++        if (afterdav::bismuth::dormant(this)) {
+             return;
+         }
+         GameObject::activateObject();
+@@ -1391,6 +1558,7 @@
+     }
+ 
+     void resetLevel() {
++        afterdav::bismuth::syncDedupe(this);
+         PlayLayer::resetLevel();
+         afterdav::bismuth::applyDedupe(this);
+     }
