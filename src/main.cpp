@@ -4,6 +4,7 @@
 #include "spam/spam.hpp"
 #include "core/afterdav.hpp"
 #include "core/delay_search.hpp"
+#include "dht/dht.hpp"
 #include "customization/themes.hpp"
 #include "spam/spam_config.hpp"
 #include "path/path.hpp"
@@ -451,6 +452,45 @@ namespace {
         }
         loadCustomStages();
         return index >= STAGE_TABLE_SIZE && index < stageTotalCount();
+    }
+
+    struct DhtConfig {
+        bool loaded = false;
+        bool enabled = true;
+        bool autoRefresh = true;
+        int quality = 1;
+        int horizon = MAX_DELAY_TICKS;
+    };
+
+    struct DhtProfile {
+        char const* en;
+        char const* es;
+        float ahead;
+        float maxError;
+        int stride;
+    };
+
+    constexpr DhtProfile DHT_PROFILES[3] = {
+        { "light", "ligero", 600.f, 3.f, 2 },
+        { "balanced", "equilibrado", 900.f, 3.f, 1 },
+        { "precise", "preciso", 1200.f, 1.5f, 1 },
+    };
+    constexpr int DHT_HORIZONS[5] = { 30, 60, 120, 240, MAX_DELAY_TICKS };
+    constexpr int DHT_SLOW_STRIDE = 8;
+
+    dvdht::Tracker g_dht(384);
+
+    DhtConfig& dhtConfig() {
+        static DhtConfig config;
+        if (!config.loaded) {
+            config.loaded = true;
+            auto* mod = Mod::get();
+            config.enabled = mod->getSavedValue<bool>("dht-enabled", true);
+            config.autoRefresh = mod->getSavedValue<bool>("dht-auto-refresh", true);
+            config.quality = static_cast<int>(std::clamp<int64_t>(mod->getSavedValue<int64_t>("dht-quality", 1), 0, 2));
+            config.horizon = static_cast<int>(std::clamp<int64_t>(mod->getSavedValue<int64_t>("dht-horizon", MAX_DELAY_TICKS), DHT_HORIZONS[0], MAX_DELAY_TICKS));
+        }
+        return config;
     }
 
     int g_modeTicks[MODE_TICK_COUNT] = {};
@@ -5245,6 +5285,11 @@ finally {
         return CCRect(CONTENT_RIGHT - 22.f - 104.f - 8.f - 88.f - 8.f - 88.f, STAGE_META_Y - 15.f, 88.f, 30.f);
     }
 
+    CCRect dhtRect(int index) {
+        float const width = (CONTENT_WIDTH - 24.f - 18.f) / 4.f;
+        return CCRect(LOG_X + 12.f + static_cast<float>(index) * (width + 6.f), 45.f, width, 20.f);
+    }
+
     CCRect stageKeyRect() {
         return CCRect(CONTENT_RIGHT - 22.f - 104.f - 8.f - 88.f - 8.f - 88.f - 8.f - 110.f, STAGE_META_Y - 15.f, 110.f, 30.f);
     }
@@ -6662,6 +6707,7 @@ finally {
             Help,
             Mini,
             Logo,
+            Dht
         };
 
         void buildDeck();
@@ -6875,6 +6921,7 @@ finally {
         CCLabelBMFont* m_tickValueLabels[3] = {};
         CCLabelBMFont* m_orbNameLabel = nullptr;
         CCLabelBMFont* m_orbSwitchLabel = nullptr;
+        CCLabelBMFont* m_dhtLabels[4] = {};
         CCNode* m_tutorialLayer = nullptr;
         int m_tutorialStep = -1;
         CCDrawNode* m_tutShade = nullptr;
@@ -8757,6 +8804,7 @@ finally {
         for (int index = 0; index < 3; ++index) { m_tickInputs[index] = nullptr; }
         m_orbNameLabel = nullptr;
         m_orbSwitchLabel = nullptr;
+        for (auto*& label : m_dhtLabels) { label = nullptr; }
         m_tutorialLayer = nullptr;
         m_tutShade = nullptr;
         m_tutFx = nullptr;
@@ -9038,6 +9086,14 @@ finally {
                     m_deck->addChild(glyph, 3);
                     m_tickBtnLabels[row * 4 + which] = glyph;
                 }
+            }
+        }
+        for (int index = 0; index < 4; ++index) {
+            if (auto* label = makeLabel("dht", false, 0.52f, softTextColor())) {
+                auto const rect = dhtRect(index);
+                label->setPosition(CCPoint(rect.getMidX(), rect.getMidY()));
+                m_deck->addChild(label, 3);
+                m_dhtLabels[index] = label;
             }
         }
         if (auto* addLabel = makeLabel("+ custom", false, 0.62f, accentColor())) {
@@ -11448,6 +11504,7 @@ finally {
         }
         if (m_orbNameLabel) { m_orbNameLabel->setVisible(showStage); }
         if (m_orbSwitchLabel) { m_orbSwitchLabel->setVisible(showStage); }
+        for (auto* label : m_dhtLabels) { if (label) { label->setVisible(showStage); } }
         if (m_customAddLabel) { m_customAddLabel->setVisible(showStage); }
         if (m_configsLabel) { m_configsLabel->setVisible(showStage); }
         if (m_customRemoveLabel) { m_customRemoveLabel->setVisible(showStage && customStageFor(state.stageIndex)); }
@@ -13044,6 +13101,29 @@ finally {
                         glyph->setOpacity(static_cast<GLubyte>(atLimit ? 90 : (orbSwitchOn ? 255 : 170)));
                     }
                 }
+            }
+
+            auto const& dht = dhtConfig();
+            bool const spanish = Mod::get()->getSettingValue<std::string>("ui-language") == "es";
+            for (int index = 0; index < 4; ++index) {
+                if (!m_dhtLabels[index]) {
+                    continue;
+                }
+                m_dhtLabels[index]->setVisible(showStageTab);
+                if (!showStageTab) {
+                    continue;
+                }
+                bool const lit = dht.enabled && (index != 3 || dht.autoRefresh);
+                drawCurvedRect(m_stageTrack, dhtRect(index), 6.f, color4(accentColor(), lit ? 30 : 8), color4(accentColor(), lit ? 95 : 40), 1.f);
+                auto const& profile = DHT_PROFILES[dht.quality];
+                std::string const text = index == 0 ? fmt::format("Dynamic Hazard Tracking: {}", dht.enabled ? "on" : "off")
+                    : index == 1 ? std::string(spanish ? profile.es : profile.en)
+                    : index == 2 ? fmt::format("{} {}t", spanish ? "horizonte" : "horizon", dht.horizon)
+                    : fmt::format("{}: {}", spanish ? "auto refresco" : "auto refresh", dht.autoRefresh ? "on" : "off");
+                locSet(m_dhtLabels[index], text.c_str());
+                m_dhtLabels[index]->setColor(lit ? accentColor() : softTextColor());
+                m_dhtLabels[index]->setScale(0.52f * getUIFontScale());
+                fitLabelToWidth(m_dhtLabels[index], dhtRect(index).size.width - 10.f);
             }
 
             bool canAddCustom = stageTotalCount() - STAGE_TABLE_SIZE < CUSTOM_STAGE_LIMIT;
@@ -15151,6 +15231,12 @@ finally {
                     return HitTarget::TickAdjust;
                 }
             }
+            for (int index = 0; index < 4; ++index) {
+                if (dhtRect(index).containsPoint(point)) {
+                    if (stageSlot) { *stageSlot = index; }
+                    return HitTarget::Dht;
+                }
+            }
             if (!isMobileHost() && stageKeyRect().containsPoint(point)) {
                 return HitTarget::StageKey;
             }
@@ -15897,6 +15983,38 @@ finally {
             case HitTarget::StageSlot:
                 setStageIndex(m_pressedStageSlot);
                 break;
+            case HitTarget::Dht: {
+                auto& dht = dhtConfig();
+                auto* mod = Mod::get();
+                if (m_pressedStageSlot == 0) {
+                    dht.enabled = !dht.enabled;
+                    mod->setSavedValue<bool>("dht-enabled", dht.enabled);
+                }
+                else if (m_pressedStageSlot == 1) {
+                    dht.quality = (dht.quality + 1) % 3;
+                    mod->setSavedValue<int64_t>("dht-quality", dht.quality);
+                }
+                else if (m_pressedStageSlot == 2) {
+                    int next = DHT_HORIZONS[0];
+                    for (int value : DHT_HORIZONS) {
+                        if (value > dht.horizon) {
+                            next = value;
+                            break;
+                        }
+                    }
+                    dht.horizon = next;
+                    mod->setSavedValue<int64_t>("dht-horizon", dht.horizon);
+                }
+                else if (m_pressedStageSlot == 3) {
+                    dht.autoRefresh = !dht.autoRefresh;
+                    mod->setSavedValue<bool>("dht-auto-refresh", dht.autoRefresh);
+                }
+                if (m_pressedStageSlot < 2) {
+                    g_dht.clear();
+                }
+                refresh();
+                break;
+            }
             default:
                 break;
         }
@@ -16947,6 +17065,26 @@ finally {
     constexpr size_t HAZARD_SYNC_SLICE = 256;
     constexpr unsigned HAZARD_REBUILD_GAP_FRAMES = 12;
 
+    bool hazardShift(GameObject* gameObject, float& shiftX, float& shiftY) {
+        auto const& config = dhtConfig();
+        if (!config.enabled || !state.isEnabled || state.pathPlanning || state.simulationTick >= config.horizon) {
+            return false;
+        }
+        auto const key = reinterpret_cast<std::uintptr_t>(gameObject);
+        auto const* track = g_dht.find(key);
+        auto const tick = static_cast<std::uint32_t>(currentTick);
+        if (!track || !track->dynamic() || tick - track->tick > static_cast<std::uint32_t>(dvdht::IDLE_INTERVAL_MAX)) {
+            return false;
+        }
+        auto const prediction = g_dht.predictAt(key, tick + static_cast<std::uint32_t>(state.simulationTick + 1));
+        if (!prediction.reliable || prediction.error > DHT_PROFILES[config.quality].maxError) {
+            return false;
+        }
+        shiftX = prediction.x - gameObject->getPositionX();
+        shiftY = prediction.y - gameObject->getPositionY();
+        return std::fabs(shiftX) > dvdht::MOVE_EPS || std::fabs(shiftY) > dvdht::MOVE_EPS;
+    }
+
     uintptr_t harmlessKey(GameObject* gameObject, PlayerObject* ghost) {
         return reinterpret_cast<uintptr_t>(gameObject) + (ghost == state.ghostPlayer2 ? 1u : 0u);
     }
@@ -17030,16 +17168,42 @@ finally {
         g_hazardCount = count;
     }
 
+    void observeHazards(PlayLayer* gameLayer, float playerX) {
+        auto const& config = dhtConfig();
+        auto const& profile = DHT_PROFILES[config.quality];
+        int const stride = config.autoRefresh ? profile.stride : DHT_SLOW_STRIDE;
+        if (currentTick % stride != 0) {
+            return;
+        }
+        dvdht::Window window;
+        window.ahead = profile.ahead;
+        indexHazards(gameLayer);
+        auto it = std::lower_bound(g_hazards.begin(), g_hazards.end(), playerX - window.behind - HAZARD_DRIFT_SLACK,
+            [](GhostHazard const& entry, float value) { return entry.x < value; });
+        for (; it != g_hazards.end() && it->x <= playerX + window.ahead + HAZARD_DRIFT_SLACK; ++it) {
+            dvdht::observeObject(g_dht, it->object, static_cast<std::uint32_t>(currentTick), playerX, window);
+        }
+    }
+
     bool ghostHitsHazard(PlayerObject* ghost) {
         CCRect const full = ghost->getObjectRect();
         CCRect const box = CCRect(full.origin.x + 0.5f, full.origin.y + 0.5f, full.size.width - 1.f, full.size.height - 1.f);
         float const x = box.getMidX();
-        float const windowReach = HAZARD_REACH_X + HAZARD_DRIFT_SLACK;
+        auto const& config = dhtConfig();
+        float const extraReach = config.enabled && state.isEnabled && !state.pathPlanning ? DHT_PROFILES[config.quality].ahead : 0.f;
+        float const windowReach = std::max(HAZARD_REACH_X, extraReach) + HAZARD_DRIFT_SLACK;
         auto it = std::lower_bound(g_hazards.begin(), g_hazards.end(), x - windowReach,
             [](GhostHazard const& entry, float value) { return entry.x < value; });
         for (; it != g_hazards.end() && it->x <= x + windowReach; ++it) {
             auto* gameObject = it->object;
-            if (std::fabs(gameObject->getPositionX() - x) > it->reach) {
+            float const gap = std::fabs(gameObject->getPositionX() - x);
+            if (gap > it->reach + extraReach) {
+                continue;
+            }
+            float shiftX = 0.f;
+            float shiftY = 0.f;
+            bool const shifted = hazardShift(gameObject, shiftX, shiftY);
+            if (std::fabs(gameObject->getPositionX() + shiftX - x) > it->reach) {
                 continue;
             }
             if (gameObject->m_isDisabled || gameObject->m_isGroupDisabled || gameObject->m_isNoTouch) {
@@ -17048,7 +17212,8 @@ finally {
             if (!state.harmlessObjects.empty() && state.harmlessObjects.contains(harmlessKey(gameObject, ghost))) {
                 continue;
             }
-            if (objectTouchesRect(gameObject, box)) {
+            CCRect const target = shifted ? CCRect(box.origin.x - shiftX, box.origin.y - shiftY, box.size.width, box.size.height) : box;
+            if (objectTouchesRect(gameObject, target)) {
                 return true;
             }
         }
@@ -17513,6 +17678,7 @@ finally {
     std::vector<XRef> g_teleportCache;
 
     void clearOrbCache() {
+        g_dht.clear();
         g_hazardOwner = nullptr;
         g_hazards.clear();
         g_hazardObjectsOwner = nullptr;
@@ -20031,6 +20197,7 @@ class $modify(BufPlayLayer, PlayLayer) {
     }
 
     void resetLevel() {
+        g_dht.clear();
         lift::beginSwitch();
         spamReset();
         resetPending();
@@ -20620,6 +20787,9 @@ class $modify(BufPlayerObject, PlayerObject) {
             if (state.isEnabled && state.ghostPlayer1 && gameLayer && (currentTick & 1) == 0) {
                 warmBufferCaches(gameLayer);
             }
+            if (dhtConfig().enabled && state.isEnabled && state.ghostPlayer1 && gameLayer) {
+                observeHazards(gameLayer, getPositionX());
+            }
             if (((g_pathCfg.enabled && g_pathPrewarm) || state.isEnabled) && state.ghostPlayer1 && g_pathWarmed != state.ghostPlayer1 && gameLayer && currentTick > 2) {
                 g_pathWarmed = state.ghostPlayer1;
                 pathWarm(gameLayer, this);
@@ -20979,6 +21149,11 @@ class $modify(BufBaseGameLayer, GJBaseGameLayer) {
                             continue;
                         }
                     }
+                }
+                float shiftX = 0.f;
+                float shiftY = 0.f;
+                if ((typeBitMask & HAZARD_OBJECT_TYPES) && hazardShift(gameObject, shiftX, shiftY)) {
+                    continue;
                 }
                 relevantObjects.push_back(gameObject);
                 continue;
