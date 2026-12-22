@@ -1,3 +1,13 @@
+# 6.2.0 — Hotfix de rendimiento y estabilidad (sin compilar ni probar)
+
+- Change: en DHT, el horizonte ahora es una barra de 30, 60, 120, 240 y 380 ticks; activar, calidad y auto refresco siguen como botones en la misma fila.
+- Performance: DHT no consulta ni vacía el registro cuando está vacío.
+- UI: los botones del panel crecen al presionarlos y vuelven suavemente al soltar.
+- Fix: cada Stage custom guarda su propio valor de Orb Buffer y su estado on/off; los Stages fijos usan su valor de tabla. Antes un Stage custom cargaba sus ticks generales como valor de Orb Buffer.
+- Change: Input Buffer / Tick Saver con hasta 10% más de presupuesto de búsqueda en los valores altos (no aplica en Potato Mode). El límite sigue en 380.
+- Performance: la lista de retrasos de la búsqueda se reutiliza en lugar de crearse en cada clic.
+- Performance: cambiar ticks de Orb Buffer ya no escribe en disco en cada paso de la barra.
+
 # 6.2.0 — en desarrollo
 
 ## Dynamic Hazard Tracking, Stage

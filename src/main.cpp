@@ -3394,6 +3394,9 @@ finally {
             }
             ceiling = std::min(ceiling, cap);
         }
+        if (!potatoMode()) {
+            ceiling *= 1.0 + 0.1 * stallReach;
+        }
         return std::max(ceiling, g_workFloorMs);
     }
 
@@ -3432,15 +3435,14 @@ finally {
         return state.stageIndex >= 0 && state.stageIndex < STAGE_TABLE_SIZE;
     }
 
+    void loadStageOrb();
+
     void applyStage() {
         if (state.stageIndex >= 0 && state.stageIndex < STAGE_TABLE_SIZE) {
             auto const& stageDefinition = STAGE_TABLE[state.stageIndex];
             state.isEnabled = stageDefinition.isEnabled;
             state.ticksAllModes = stageDefinition.ticksAllModes;
             state.ticksWaveMode = stageDefinition.ticksWaveMode;
-            if (stageDefinition.orbTicks >= 0) {
-                state.orbBufferTicks = stageDefinition.orbTicks;
-            }
         } else if (auto* custom = customStageFor(state.stageIndex)) {
             state.isEnabled = true;
             state.ticksAllModes = custom->ticksAll;
@@ -3450,6 +3452,7 @@ finally {
             state.ticksAllModes = 2;
             state.ticksWaveMode = 2;
         }
+        loadStageOrb();
     }
 
     int stageOrbTicks(int index) {
@@ -3462,20 +3465,51 @@ finally {
         return -1;
     }
 
+    std::string stageOrbKey(char const* name, int index) {
+        return fmt::format("{}-s{}", name, index);
+    }
+
+    void loadStageOrb() {
+        auto* mod = Mod::get();
+        int const index = state.stageIndex;
+        int ticks = orbBufferLocked() ? -1 : mod->getSavedValue<int>(stageOrbKey("orb-ticks", index), -1);
+        if (ticks < 0) {
+            ticks = stageOrbTicks(index);
+        }
+        state.orbBufferTicks = std::clamp(ticks < 0 ? ORB_BUFFER_DEFAULT : ticks, 0, ORB_BUFFER_MAX);
+        int const on = mod->getSavedValue<int>(stageOrbKey("orb-on", index), -1);
+        state.orbBufferEnabled = on < 0 ? mod->getSavedValue<bool>("orb-buffer-on", false) : on != 0;
+    }
+
+    void storeOrbBuffer() {
+        auto* mod = Mod::get();
+        mod->setSavedValue<int>(stageOrbKey("orb-on", state.stageIndex), state.orbBufferEnabled ? 1 : 0);
+        if (!orbBufferLocked()) {
+            mod->setSavedValue<int>(stageOrbKey("orb-ticks", state.stageIndex), state.orbBufferTicks);
+        }
+    }
+
     void loadOrbBuffer() {
-        state.orbBufferEnabled = Mod::get()->getSavedValue<bool>("orb-buffer-on", false);
-        state.orbBufferTicks = std::clamp(Mod::get()->getSavedValue<int>("orb-buffer-ticks", ORB_BUFFER_DEFAULT), 0, ORB_BUFFER_MAX);
+        auto* mod = Mod::get();
+        state.stageIndex = mod->getSavedValue<int>("stage", state.stageIndex);
+        if (!mod->getSavedValue<bool>("orb-stage-migrated", false)) {
+            mod->setSavedValue<bool>("orb-stage-migrated", true);
+            int const legacy = mod->getSavedValue<int>("orb-buffer-ticks", -1);
+            if (legacy >= 0 && !orbBufferLocked()) {
+                mod->setSavedValue<int>(stageOrbKey("orb-ticks", state.stageIndex), legacy);
+            }
+        }
+        loadStageOrb();
     }
 
     void saveOrbBuffer() {
-        Mod::get()->setSavedValue<bool>("orb-buffer-on", state.orbBufferEnabled);
-        Mod::get()->setSavedValue<int>("orb-buffer-ticks", state.orbBufferTicks);
+        storeOrbBuffer();
         (void)Mod::get()->saveData();
     }
 
     void setOrbBufferTicks(int value) {
         state.orbBufferTicks = std::clamp(value, 0, ORB_BUFFER_MAX);
-        saveOrbBuffer();
+        storeOrbBuffer();
         rearmAssist();
     }
 
@@ -5286,8 +5320,13 @@ finally {
     }
 
     CCRect dhtRect(int index) {
-        float const width = (CONTENT_WIDTH - 24.f - 18.f) / 4.f;
-        return CCRect(LOG_X + 12.f + static_cast<float>(index) * (width + 6.f), 45.f, width, 20.f);
+        static float const shares[4] = { 0.25f, 0.20f, 0.35f, 0.20f };
+        float const width = CONTENT_WIDTH - 24.f - 18.f;
+        float x = LOG_X + 12.f;
+        for (int before = 0; before < index; ++before) {
+            x += width * shares[before] + 6.f;
+        }
+        return CCRect(x, 45.f, width * shares[index], 20.f);
     }
 
     CCRect stageKeyRect() {
@@ -6749,7 +6788,7 @@ finally {
         void launcherHoldTick(float dt);
         HitTarget hitTest(CCPoint const& point, int* stageSlot = nullptr) const;
         CCNode* nodeForTarget(HitTarget target) const;
-        void pressTarget(HitTarget target);
+        void pressTarget(HitTarget target, CCPoint const& world);
         void restorePressed();
         void performTarget(HitTarget target);
         void startTutorial();
@@ -6957,6 +6996,10 @@ finally {
         int m_editingRow = -1;
         bool m_suppressTickInput = false;
         bool m_draggingSlider = false;
+        bool m_draggingDht = false;
+        void setDhtFromX(float x);
+        CCNode* m_scaleNode = nullptr;
+        float m_scaleBase = 1.f;
         bool m_sliderStartedOver = false;
         int m_sliderRow = -1;
         CCLabelBMFont* m_customAddLabel = nullptr;
@@ -9091,7 +9134,7 @@ finally {
         for (int index = 0; index < 4; ++index) {
             if (auto* label = makeLabel("dht", false, 0.52f, softTextColor())) {
                 auto const rect = dhtRect(index);
-                label->setPosition(CCPoint(rect.getMidX(), rect.getMidY()));
+                label->setPosition(CCPoint(rect.getMidX(), rect.getMidY() + (index == 2 ? 3.f : 0.f)));
                 m_deck->addChild(label, 3);
                 m_dhtLabels[index] = label;
             }
@@ -9779,6 +9822,7 @@ finally {
         endTickEdit();
         m_pressedTarget = HitTarget::None;
         m_pressedNode = nullptr;
+        m_scaleNode = nullptr;
         m_creditsLayer = nullptr;
         m_prefsLayer = nullptr;
         m_soundLayer = nullptr;
@@ -13115,6 +13159,20 @@ finally {
                 }
                 bool const lit = dht.enabled && (index != 3 || dht.autoRefresh);
                 drawCurvedRect(m_stageTrack, dhtRect(index), 6.f, color4(accentColor(), lit ? 30 : 8), color4(accentColor(), lit ? 95 : 40), 1.f);
+                if (index == 2) {
+                    auto const rect = dhtRect(index);
+                    int step = 0;
+                    while (step < 4 && DHT_HORIZONS[step] < dht.horizon) {
+                        ++step;
+                    }
+                    float const left = rect.getMinX() + 8.f;
+                    float const span = rect.size.width - 16.f;
+                    float const filled = span * static_cast<float>(step) / 4.f;
+                    float const barY = rect.getMinY() + 4.f;
+                    drawCurvedRect(m_stageTrack, CCRect(left, barY - 2.f, span, 4.f), 2.f, color4(0, 0, 0, 70), color4(0, 0, 0, 0), 0.f);
+                    drawCurvedRect(m_stageTrack, CCRect(left, barY - 2.f, std::max(4.f, filled), 4.f), 2.f, color4(accentColor(), lit ? 235 : 90), color4(0, 0, 0, 0), 0.f);
+                    m_stageTrack->drawCircle(CCPoint(left + filled, barY), 4.5f, color4(255, 250, 235, lit ? 255 : 130), 0.f, color4(0, 0, 0, 0), 16);
+                }
                 auto const& profile = DHT_PROFILES[dht.quality];
                 std::string const text = index == 0 ? fmt::format("Dynamic Hazard Tracking: {}", dht.enabled ? "on" : "off")
                     : index == 1 ? std::string(spanish ? profile.es : profile.en)
@@ -13873,6 +13931,11 @@ finally {
                 setExtraFromX(deckPoint.x);
                 return true;
             }
+            if (m_pressedTarget == HitTarget::Dht && stageSlot == 2) {
+                m_draggingDht = true;
+                setDhtFromX(deckPoint.x);
+                return true;
+            }
             if (m_pressedTarget == HitTarget::TickSlider) {
                 m_draggingSlider = true;
                 m_sliderRow = stageSlot;
@@ -13888,7 +13951,7 @@ finally {
                 return true;
             }
             if (m_pressedTarget != HitTarget::None) {
-                pressTarget(m_pressedTarget);
+                pressTarget(m_pressedTarget, touch->getLocation());
             }
             return true;
         }
@@ -13987,6 +14050,13 @@ finally {
             return;
         }
 
+        if (m_draggingDht) {
+            if (m_isOpen) {
+                setDhtFromX(m_deck->convertToNodeSpace(touch->getLocation()).x);
+            }
+            return;
+        }
+
         if (m_draggingSlider) {
             if (m_isOpen) {
                 setSliderFromX(m_deck->convertToNodeSpace(touch->getLocation()).x);
@@ -14068,6 +14138,12 @@ finally {
             m_extraRow = -1;
             m_pressedTarget = HitTarget::None;
             refreshFps();
+            return;
+        }
+
+        if (m_draggingDht) {
+            m_draggingDht = false;
+            m_pressedTarget = HitTarget::None;
             return;
         }
 
@@ -14227,7 +14303,9 @@ finally {
             m_draggingSlider = false;
             m_sliderRow = -1;
             saveCustomStages();
+            saveOrbBuffer();
         }
+        m_draggingDht = false;
         if (m_isDraggingLauncher) {
             m_isDraggingLauncher = false;
             m_launcherLongPressed = false;
@@ -14909,6 +14987,18 @@ finally {
         }
     }
 
+    void AfterdavOverlay::setDhtFromX(float x) {
+        auto const rect = dhtRect(2);
+        float const ratio = std::clamp((x - rect.getMinX() - 8.f) / (rect.size.width - 16.f), 0.f, 1.f);
+        int const value = DHT_HORIZONS[static_cast<int>(std::lround(ratio * 4.f))];
+        auto& dht = dhtConfig();
+        if (value != dht.horizon) {
+            dht.horizon = value;
+            Mod::get()->setSavedValue<int64_t>("dht-horizon", value);
+            refresh();
+        }
+    }
+
     void AfterdavOverlay::setSliderFromX(float x) {
         if (m_sliderRow == 2) {
             if (orbBufferLocked()) {
@@ -15301,19 +15391,53 @@ finally {
         }
     }
 
-    void AfterdavOverlay::pressTarget(HitTarget target) {
-        m_pressedNode = nodeForTarget(target);
-        if (m_pressedNode) {
-            m_pressedNode->stopAllActions();
-            m_pressedNode->runAction(CCEaseOut::create(CCScaleTo::create(animTime(0.06f), 0.93f), 2.f));
+    static void findPressLabel(CCNode* parent, CCPoint const& world, CCNode*& best, float& bestScore) {
+        for (auto* child : CCArrayExt<CCNode*>(parent->getChildren())) {
+            if (!child->isVisible()) {
+                continue;
+            }
+            if (typeinfo_cast<CCLabelBMFont*>(child)) {
+                CCPoint const position = parent->convertToWorldSpace(child->getPosition());
+                float const dx = std::fabs(position.x - world.x);
+                float const dy = std::fabs(position.y - world.y);
+                float const score = dx * 0.25f + dy;
+                if (dx <= 60.f && dy <= 16.f && score < bestScore) {
+                    best = child;
+                    bestScore = score;
+                }
+            }
+            else {
+                findPressLabel(child, world, best, bestScore);
+            }
         }
+    }
+
+    void AfterdavOverlay::pressTarget(HitTarget target, CCPoint const& world) {
+        m_pressedNode = nodeForTarget(target);
+        if (!m_pressedNode && m_deck && target != HitTarget::Outside && target != HitTarget::TickField
+            && target != HitTarget::LogPane && target != HitTarget::ExtraSlider) {
+            float bestScore = 1000.f;
+            findPressLabel(m_deck, world, m_pressedNode, bestScore);
+        }
+        if (!m_pressedNode) {
+            return;
+        }
+        if (m_pressedNode != m_scaleNode || !m_pressedNode->numberOfRunningActions()) {
+            m_scaleBase = m_pressedNode->getScale();
+            m_scaleNode = m_pressedNode;
+        }
+        m_pressedNode->stopAllActions();
+        m_pressedNode->runAction(CCEaseOut::create(CCScaleTo::create(animTime(0.06f), m_scaleBase * 1.08f), 2.f));
     }
 
     void AfterdavOverlay::restorePressed() {
         glass::release();
         if (m_pressedNode) {
             m_pressedNode->stopAllActions();
-            m_pressedNode->runAction(CCEaseBackOut::create(CCScaleTo::create(animTime(0.12f), 1.f)));
+            m_pressedNode->runAction(CCSequence::create(
+                CCScaleTo::create(0.f, m_scaleBase * 1.08f),
+                CCEaseBackOut::create(CCScaleTo::create(animTime(0.12f), m_scaleBase)),
+                nullptr));
             m_pressedNode = nullptr;
         }
     }
@@ -15901,8 +16025,11 @@ finally {
                     int copyWave = state.isEnabled ? state.ticksWaveMode : 8;
                     g_customStages.push_back({ clampCustomTicks(copyAll), clampCustomTicks(copyWave) });
                     saveCustomStages();
+                    int const added = STAGE_TABLE_SIZE + static_cast<int>(g_customStages.size()) - 1;
+                    Mod::get()->setSavedValue<int>(stageOrbKey("orb-ticks", added), -1);
+                    Mod::get()->setSavedValue<int>(stageOrbKey("orb-on", added), -1);
                     rebuildDeck();
-                    setStageIndex(STAGE_TABLE_SIZE + static_cast<int>(g_customStages.size()) - 1);
+                    setStageIndex(added);
                 }
                 break;
             }
@@ -15910,6 +16037,11 @@ finally {
                 loadCustomStages();
                 int custom = state.stageIndex - STAGE_TABLE_SIZE;
                 if (custom >= 0 && custom < static_cast<int>(g_customStages.size())) {
+                    for (int index = state.stageIndex; index < STAGE_TABLE_SIZE + static_cast<int>(g_customStages.size()) - 1; ++index) {
+                        for (char const* name : { "orb-ticks", "orb-on" }) {
+                            Mod::get()->setSavedValue<int>(stageOrbKey(name, index), Mod::get()->getSavedValue<int>(stageOrbKey(name, index + 1), -1));
+                        }
+                    }
                     g_customStages.erase(g_customStages.begin() + custom);
                     saveCustomStages();
                     int nextIndex = custom > 0 ? STAGE_TABLE_SIZE + custom - 1 : STAGE_TABLE_SIZE - 2;
@@ -15994,22 +16126,11 @@ finally {
                     dht.quality = (dht.quality + 1) % 3;
                     mod->setSavedValue<int64_t>("dht-quality", dht.quality);
                 }
-                else if (m_pressedStageSlot == 2) {
-                    int next = DHT_HORIZONS[0];
-                    for (int value : DHT_HORIZONS) {
-                        if (value > dht.horizon) {
-                            next = value;
-                            break;
-                        }
-                    }
-                    dht.horizon = next;
-                    mod->setSavedValue<int64_t>("dht-horizon", dht.horizon);
-                }
                 else if (m_pressedStageSlot == 3) {
                     dht.autoRefresh = !dht.autoRefresh;
                     mod->setSavedValue<bool>("dht-auto-refresh", dht.autoRefresh);
                 }
-                if (m_pressedStageSlot < 2) {
+                if (m_pressedStageSlot < 2 && g_dht.size()) {
                     g_dht.clear();
                 }
                 refresh();
@@ -17067,7 +17188,7 @@ finally {
 
     bool hazardShift(GameObject* gameObject, float& shiftX, float& shiftY) {
         auto const& config = dhtConfig();
-        if (!config.enabled || !state.isEnabled || state.pathPlanning || state.simulationTick >= config.horizon) {
+        if (!config.enabled || !g_dht.size() || !state.isEnabled || state.pathPlanning || state.simulationTick >= config.horizon) {
             return false;
         }
         auto const key = reinterpret_cast<std::uintptr_t>(gameObject);
@@ -18454,8 +18575,14 @@ finally {
         return baseResult;
     }
 
-    std::vector<int> delayLadder(int maxDelayTicks) {
-        return makeDelayLadder(maxDelayTicks);
+    std::vector<int> const& delayLadder(int maxDelayTicks) {
+        static std::vector<int> ladder;
+        static int builtFor = -1;
+        if (builtFor != maxDelayTicks) {
+            builtFor = maxDelayTicks;
+            ladder = makeDelayLadder(maxDelayTicks);
+        }
+        return ladder;
     }
 
     constexpr int SAVE_WINDOW_MAX_TICKS = 120;
@@ -19558,12 +19685,6 @@ finally {
             sendButton(gameLayer, state.hasRealInput, true);
         }
         applyStage();
-        if (didChange) {
-            int const stageOrb = stageOrbTicks(state.stageIndex);
-            if (stageOrb >= 0 && stageOrb != state.orbBufferTicks) {
-                setOrbBufferTicks(stageOrb);
-            }
-        }
         rearmAssist();
         refreshAfterdavOverlay();
         if (didChange) {
