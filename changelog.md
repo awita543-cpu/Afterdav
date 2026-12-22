@@ -1,6 +1,6 @@
 # 6.2.0 — en desarrollo
 
-## Dynamic Hazard Tracking, Stage (sin compilar ni probar)
+## Dynamic Hazard Tracking, Stage
 - New: fila Dynamic Hazard Tracking en la pestaña Stage: activar, calidad, horizonte y auto refresco, guardados entre sesiones. Funciona junto al Stage de ticks elegido.
 - New: Light observa cada 2 ticks con 600 de alcance; Balanced cada tick con 900; Precise cada tick con 1200 y error máximo 1.5.
 - New: horizonte de 30, 60, 120, 240 o 380 ticks; más allá se usa el comportamiento original.
@@ -8,14 +8,14 @@
 - Performance: con DHT apagado no se observa ni se predice y la búsqueda de peligros usa el alcance original.
 - Change: versión 6.2.0.
 
-## Dynamic Hazard Tracking, parte 2: integración con Tick Saver (sin compilar ni probar en el juego)
+## Dynamic Hazard Tracking, parte 2: integración con Tick Saver
 - New: los peligros cercanos (240 atrás, 900 adelante) se observan una vez por tick real, fuera de la simulación.
 - New: la simulación de Tick Saver evalúa los peligros en movimiento en su posición predicha; si la predicción no es fiable se conserva el comportamiento anterior. La planificación de ruta no usa DHT.
 - New: la búsqueda de peligros se amplía para incluir los que pueden acercarse durante la simulación.
 - Fix: DHT se vacía al entrar, salir o reiniciar un nivel.
 - Note: capacidad de 384 objetos (compartida con peligros estáticos). Orb Buffer, Input Buffer y el límite de 380 ticks no se modifican.
 
-## Dynamic Hazard Tracking, parte 1: motor (sin integrar en el juego)
+## Dynamic Hazard Tracking, parte 1: motor
 - New: módulo independiente `src/dht/dht.hpp`. Registra posiciones, estima velocidad y aceleración, detecta cambios de dirección y clasifica cada objeto como estático, lineal, curvo, oscilatorio o errático.
 - New: predicción de hasta 380 ticks con estimación de error y marca de fiabilidad. Los ciclos periódicos se reproducen a partir del historial.
 - Performance: memoria reservada una sola vez (192 objetos, unos 820 KB), sin asignaciones al observar, muestreo reducido de objetos estáticos y filtro por ventana alrededor del jugador.
@@ -24,11 +24,11 @@
 
 # 6.1.6 — ESTABLE
 
-## Wave spam performance patch (not yet compiled or tested in game)
+## Wave spam performance patch
 - Performance: The Wave save search no longer simulates the first safe delay a second time while choosing the save tick; the result already calculated in the same search is reused.
 - Note: Prediction, tick limits, assist timings, input buffer and other gamemodes are not modified.
 
-## Input Buffer fixes on Windows (not yet compiled or tested in game)
+## Input Buffer fixes on Windows
 - Fix: A queued press and the opposite input can no longer be delivered on the same tick; the second one now waits at least one tick, so a buffered click or wave direction change is not cancelled at once.
 - Fix: A sub tick input still waiting to be delivered is now sent before a new input is processed, so their order is kept.
 - Fix: Clearing the buffer (death, reset, stage change) now also discards the waiting sub tick input, which could otherwise fire later.
