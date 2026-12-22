@@ -1,4 +1,4 @@
-# 6.2.0 — Hotfix de rendimiento y estabilidad (sin compilar ni probar)
+# 6.2.0 — Hotfix de rendimiento y estabilidad
 
 - Change: en DHT, el horizonte ahora es una barra de 30, 60, 120, 240 y 380 ticks; activar, calidad y auto refresco siguen como botones en la misma fila.
 - Performance: DHT no consulta ni vacía el registro cuando está vacío.
