@@ -1,4 +1,18 @@
-# 6.2.0 — Hotfix de rendimiento y estabilidad
+# 6.2.0 — actualización de interfaz y comunidad
+
+- New: Dynamic Hazard Tracking se activa y desactiva con botones SÍ / NO.
+- New: etapas fijas de Dynamic Tracking: tight, quick, steady, flow, deep, wide, max, ultra y raw (raw no predice). Reemplazan los controles de calidad, horizonte y auto refresco; los ajustes anteriores se convierten a la etapa equivalente.
+- New: Orb Buffer usa los mismos botones SÍ / NO.
+- New: CONFIGS tiene las pestañas Incluidas, Las tuyas y Comunidad.
+- New: integración para publicar, probar, guardar, actualizar y borrar configuraciones de la comunidad sin cuenta. Requiere desplegar el servidor de `server/` y poner su URL en `src/configs/server.hpp`.
+- New: las configuraciones guardan el estado y la etapa de Dynamic Tracking.
+- UI: nuevo estilo de esquinas cortadas en paneles y botones, barra de pestañas con marca lateral y CONFIGS rediseñado.
+- UI: el efecto cristal queda solo en las superficies grandes.
+- Performance: los paneles y botones se dibujan con 6 vértices en lugar de curvas.
+- Performance: los textos del panel solo se regeneran cuando cambian.
+- Traducciones: corregidos textos en español del panel y de CONFIGS.
+
+## Hotfix de rendimiento y estabilidad
 
 - Change: en DHT, el horizonte ahora es una barra de 30, 60, 120, 240 y 380 ticks; activar, calidad y auto refresco siguen como botones en la misma fila.
 - Performance: DHT no consulta ni vacía el registro cuando está vacío.
@@ -8,7 +22,7 @@
 - Performance: la lista de retrasos de la búsqueda se reutiliza en lugar de crearse en cada clic.
 - Performance: cambiar ticks de Orb Buffer ya no escribe en disco en cada paso de la barra.
 
-# 6.2.0 — en desarrollo
+## Dynamic Hazard Tracking — desarrollo e integración
 
 ## Dynamic Hazard Tracking, Stage
 - New: fila Dynamic Hazard Tracking en la pestaña Stage: activar, calidad, horizonte y auto refresco, guardados entre sesiones. Funciona junto al Stage de ticks elegido.

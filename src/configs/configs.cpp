@@ -1,8 +1,14 @@
 #include "configs.hpp"
 #include "presets.hpp"
+#include "server.hpp"
 #include "../simple/simple.hpp"
 #include "../turbo/boost.hpp"
+#include <Geode/ui/TextInput.hpp>
+#include <Geode/utils/async.hpp>
+#include <Geode/utils/cocos.hpp>
+#include <Geode/utils/web.hpp>
 #include <algorithm>
+#include <random>
 #include <cmath>
 #include <cstdlib>
 #include <map>
@@ -38,11 +44,11 @@ namespace {
     };
 
     constexpr Preset PRESET_LIST[PRESETS] = {
-        { "Extreme", "Extrema", "maximum help", "ayuda al maximo", 7, true, 380, 380 },
+        { "Extreme", "Extrema", "maximum help", "ayuda al máximo", 7, true, 380, 380 },
         { "Strong", "Fuerte", "a lot of help", "mucha ayuda", 5, true, 32, 0 },
         { "Balanced", "Equilibrada", "normal help", "ayuda normal", 3, true, 16, 0 },
         { "Soft", "Suave", "little help", "poca ayuda", 1, true, 4, 0 },
-        { "Minimal", "Minima", "1 tick, almost none", "1 tick, casi nada", 0, false, 2, 1 },
+        { "Minimal", "Mínima", "1 tick, almost none", "1 tick, casi nada", 0, false, 2, 1 },
     };
 
     ccColor4F rgba(ccColor3B color, int alpha) {
@@ -52,25 +58,19 @@ namespace {
     CCDrawNode* panel(CCRect const& rect, float radius, ccColor4F fill, ccColor4F border) {
         auto node = CCDrawNode::create();
         node->setBlendFunc({ GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA });
-        radius = std::max(1.f, std::min(radius, std::min(rect.size.width, rect.size.height) * 0.5f - 0.75f));
-        CCPoint points[36];
-        int count = 0;
-        CCPoint const centers[4] = {
-            { rect.getMaxX() - radius, rect.getMinY() + radius },
-            { rect.getMaxX() - radius, rect.getMaxY() - radius },
-            { rect.getMinX() + radius, rect.getMaxY() - radius },
-            { rect.getMinX() + radius, rect.getMinY() + radius },
+        float const cut = std::min(radius, std::min(rect.size.width, rect.size.height) * 0.4f);
+        CCPoint points[6] = {
+            { rect.getMinX(), rect.getMinY() },
+            { rect.getMaxX() - cut, rect.getMinY() },
+            { rect.getMaxX(), rect.getMinY() + cut },
+            { rect.getMaxX(), rect.getMaxY() },
+            { rect.getMinX() + cut, rect.getMaxY() },
+            { rect.getMinX(), rect.getMaxY() - cut },
         };
-        for (int corner = 0; corner < 4; ++corner) {
-            for (int step = 0; step < 9; ++step) {
-                float const angle = (static_cast<float>(corner - 1) + step / 8.f) * 1.57079632f;
-                points[count++] = CCPoint(centers[corner].x + std::cos(angle) * radius, centers[corner].y + std::sin(angle) * radius);
-            }
-        }
-        node->drawPolygon(points, count, fill, 0.f, ccc4f(0.f, 0.f, 0.f, 0.f));
+        node->drawPolygon(points, 6, fill, 0.f, ccc4f(0.f, 0.f, 0.f, 0.f));
         if (border.a > 0.f) {
-            for (int i = 0; i < count; ++i) {
-                node->drawSegment(points[i], points[(i + 1) % count], 0.5f, border);
+            for (int i = 0; i < 6; ++i) {
+                node->drawSegment(points[i], points[(i + 1) % 6], 0.5f, border);
             }
         }
         return node;
@@ -172,6 +172,8 @@ namespace {
         values["@stage"] = std::to_string(core.stage);
         values["@orbon"] = core.orbOn ? "1" : "0";
         values["@orb"] = std::to_string(core.orbTicks);
+        values["@dhton"] = core.dhtOn ? "1" : "0";
+        values["@dht"] = std::to_string(core.dhtStage);
         for (int mode = 0; mode < 8; ++mode) {
             values["@mode" + std::to_string(mode)] = std::to_string(core.modeTicks[mode]);
         }
@@ -209,12 +211,57 @@ namespace {
         core.stage = number(values, "@stage", 3);
         core.orbOn = number(values, "@orbon", 0) != 0;
         core.orbTicks = number(values, "@orb", 16);
+        core.dhtOn = number(values, "@dhton", 1) != 0;
+        core.dhtStage = number(values, "@dht", -1);
         for (int mode = 0; mode < 8; ++mode) {
             core.modeTicks[mode] = number(values, "@mode" + std::to_string(mode), 0);
         }
         write(core);
         (void)mod->saveData();
     }
+
+    struct Shared {
+        int id = 0;
+        std::string name;
+        std::string author;
+        std::string data;
+    };
+
+    std::string tidy(std::string value) {
+        std::erase_if(value, [](char c) { return c == ';' || c == '=' || c == '\n' || c == '\r'; });
+        return value;
+    }
+
+    std::string ownerToken() {
+        auto token = Mod::get()->getSavedValue<std::string>("share-token", "");
+        if (token.size() != 32) {
+            std::random_device device;
+            token = fmt::format("{:08x}{:08x}{:08x}{:08x}",
+                static_cast<unsigned>(device()), static_cast<unsigned>(device()),
+                static_cast<unsigned>(device()), static_cast<unsigned>(device()));
+            Mod::get()->setSavedValue<std::string>("share-token", token);
+            (void)Mod::get()->saveData();
+        }
+        return token;
+    }
+
+    bool isMine(int id) {
+        auto const list = Mod::get()->getSavedValue<std::string>("share-mine", ",");
+        return list.find("," + std::to_string(id) + ",") != std::string::npos;
+    }
+
+    void rememberMine(int id) {
+        if (id <= 0 || isMine(id)) {
+            return;
+        }
+        auto list = Mod::get()->getSavedValue<std::string>("share-mine", ",");
+        list += std::to_string(id) + ",";
+        Mod::get()->setSavedValue<std::string>("share-mine", list);
+        (void)Mod::get()->saveData();
+    }
+
+    class ConfigsLayer;
+    ConfigsLayer* g_open = nullptr;
 
     class ConfigsLayer : public FLAlertLayer {
     protected:
@@ -227,6 +274,15 @@ namespace {
         CCLabelBMFont* m_status = nullptr;
         CCMenuItemSpriteExtra* m_previous = nullptr;
         CCMenuItemSpriteExtra* m_next = nullptr;
+        std::vector<Shared> m_shared;
+        TextInput* m_nameInput = nullptr;
+        TextInput* m_authorInput = nullptr;
+        Values m_draft;
+        int m_view = 0;
+        int m_editId = 0;
+        int m_request = 0;
+        bool m_more = false;
+        bool m_busy = false;
         int m_page = 0;
         int m_armed = -1;
         bool m_spanish = false;
@@ -238,7 +294,7 @@ namespace {
         }
 
         CCLabelBMFont* label(std::string const& value, float height, float maxWidth, ccColor3B color) {
-            auto node = CCLabelBMFont::create(value.c_str(), "bigFont.fnt");
+            auto node = CCLabelBMFont::create(value.c_str(), "afterdav-body.fnt"_spr);
             node->setScale(height / std::max(node->getContentSize().height, 1.f));
             if (node->getScaledContentSize().width > maxWidth) {
                 node->setScale(node->getScale() * maxWidth / node->getScaledContentSize().width);
@@ -251,8 +307,7 @@ namespace {
             auto root = CCNode::create();
             root->setContentSize({ width, 26.f });
             root->setAnchorPoint({ 0.5f, 0.5f });
-            root->addChild(panel(CCRect(0.f, 0.f, width, 26.f), 13.f, rgba(tint, fill), rgba(tint, 190)));
-            root->addChild(panel(CCRect(3.f, 14.f, width - 6.f, 9.f), 4.5f, rgba({ 255, 255, 255 }, 34), rgba({ 255, 255, 255 }, 0)));
+            root->addChild(panel(CCRect(0.f, 0.f, width, 26.f), 8.f, rgba(tint, fill), rgba(tint, 190)));
             auto title = label(caption, 11.f, width - 12.f, { 255, 255, 255 });
             title->setPosition({ width * 0.5f, 13.f });
             root->addChild(title);
@@ -287,10 +342,8 @@ namespace {
 
             m_mainLayer = CCLayer::create();
             this->addChild(m_mainLayer);
-            m_mainLayer->addChild(panel(CCRect(left - 6.f, bottom - 6.f, PANEL_W + 12.f, PANEL_H + 12.f), 25.f, rgba(m_accent, 26), rgba(m_accent, 0)));
-            m_mainLayer->addChild(panel(CCRect(left, bottom, PANEL_W, PANEL_H), 20.f, rgba({ 14, 20, 36 }, 175), rgba({ 255, 255, 255 }, 120)));
-            m_mainLayer->addChild(panel(CCRect(left + 4.f, center.y + 70.f, PANEL_W - 8.f, PANEL_H * 0.5f - 74.f), 16.f, rgba({ 255, 255, 255 }, 20), rgba({ 255, 255, 255 }, 0)));
-
+            m_mainLayer->addChild(panel(CCRect(left, bottom, PANEL_W, PANEL_H), 22.f, rgba({ 18, 11, 13 }, 250), rgba(m_accent, 170)));
+            m_mainLayer->addChild(panel(CCRect(left, center.y + 105.f, 6.f, 32.f), 3.f, rgba(m_accent, 255), rgba(m_accent, 0)));
             auto title = label("Configs", 22.f, 160.f, { 244, 245, 250 });
             title->setAnchorPoint({ 0.f, 0.5f });
             title->setPosition({ left + 22.f, center.y + 121.f });
@@ -298,7 +351,7 @@ namespace {
 
             m_rows = CCNode::create();
             m_mainLayer->addChild(m_rows);
-            m_status = CCLabelBMFont::create("", "bigFont.fnt");
+            m_status = CCLabelBMFont::create("", "afterdav-body.fnt"_spr);
             m_status->setPosition({ center.x, bottom + 20.f });
             m_mainLayer->addChild(m_status);
 
@@ -312,9 +365,16 @@ namespace {
             auto close = button("X", 28.f, m_accent, 40, menu_selector(ConfigsLayer::onClose));
             close->setPosition({ left + PANEL_W - 28.f, center.y + 121.f });
             m_buttonMenu->addChild(close);
-            auto add = button(text("+ Save mine", "+ Guardar la mia"), 126.f, m_accent, 150, menu_selector(ConfigsLayer::onAdd));
+            auto add = button(text("+ Save mine", "+ Guardar la mía"), 126.f, m_accent, 150, menu_selector(ConfigsLayer::onAdd));
             add->setPosition({ left + PANEL_W - 113.f, center.y + 121.f });
             m_buttonMenu->addChild(add);
+            char const* views[3] = { text("Included", "Incluidas"), text("Yours", "Las tuyas"), text("Community", "Comunidad") };
+            for (int view = 0; view < 3; ++view) {
+                auto tab = button(views[view], 122.f, m_accent, 30, menu_selector(ConfigsLayer::onView));
+                tab->setTag(view);
+                tab->setPosition({ center.x + (view - 1) * 128.f, center.y + 90.f });
+                m_buttonMenu->addChild(tab);
+            }
             m_previous = button("<", 40.f, m_accent, 40, menu_selector(ConfigsLayer::onPrevious));
             m_previous->setPosition({ left + 40.f, bottom + 20.f });
             m_buttonMenu->addChild(m_previous);
@@ -335,77 +395,301 @@ namespace {
         }
 
         int pages() const {
-            int const mine = static_cast<int>(m_custom.size());
-            return 1 + (mine + PER_PAGE - 1) / PER_PAGE;
+            if (m_view != 1) {
+                return 1;
+            }
+            return std::max(1, (static_cast<int>(m_custom.size()) + PER_PAGE - 1) / PER_PAGE);
         }
 
         void status(std::string const& value) {
             m_status->setString(value.c_str());
-            m_status->setScale(std::min(0.32f, 260.f / std::max(m_status->getContentSize().width, 1.f)));
+            m_status->setScale(std::min(0.34f, 260.f / std::max(m_status->getContentSize().width, 1.f)));
+        }
+
+        void rowButton(std::string const& caption, float x, float y, int tag, int fill, ccColor3B tint, cocos2d::SEL_MenuHandler handler, int order, float direction) {
+            auto item = button(caption, 58.f, tint, fill, handler);
+            item->setTag(tag);
+            item->setPosition({ x, y });
+            m_rowMenu->addChild(item);
+            slideIn(item, order, direction);
         }
 
         void show_page(float direction) {
-            m_page = std::clamp(m_page, 0, pages() - 1);
+            m_nameInput = nullptr;
+            m_authorInput = nullptr;
+            m_page = std::max(0, m_view == 2 ? m_page : std::min(m_page, pages() - 1));
             m_rows->removeAllChildren();
             m_rowMenu->removeAllChildren();
             auto const size = CCDirector::get()->getWinSize();
             float const cy = size.height / 2.f;
             float const left = size.width / 2.f - ROW_W * 0.5f;
+            float const right = left + ROW_W;
             std::string const active = Mod::get()->getSavedValue<std::string>("configs-active", "");
-            int const first = m_page == 0 ? 0 : (m_page - 1) * PER_PAGE;
-            int const total = m_page == 0 ? PRESETS : std::min(PER_PAGE, static_cast<int>(m_custom.size()) - first);
+            int const first = m_view == 1 ? m_page * PER_PAGE : 0;
+            int total = PRESETS;
+            if (m_view == 1) {
+                total = std::clamp(static_cast<int>(m_custom.size()) - first, 0, PER_PAGE);
+            }
+            else if (m_view == 2) {
+                total = static_cast<int>(m_shared.size());
+            }
             for (int order = 0; order < total; ++order) {
-                int const index = m_page == 0 ? order : PRESETS + first + order;
-                float const y = cy + 77.f - order * ROW_PITCH;
-                bool const selected = active == std::to_string(index);
+                int const index = m_view == 0 ? order : (m_view == 1 ? PRESETS + first + order : order);
+                float const y = cy + 56.f - order * 35.f;
+                bool const selected = m_view != 2 && active == std::to_string(index);
                 std::string name;
                 std::string info;
-                if (m_page == 0) {
+                if (m_view == 0) {
                     auto const& entry = PRESET_LIST[order];
                     name = text(entry.english, entry.spanish);
                     info = text(entry.englishInfo, entry.spanishInfo);
                 }
+                else if (m_view == 1) {
+                    auto const& values = m_custom[first + order];
+                    auto const saved = values.find("@name");
+                    auto const author = values.find("@author");
+                    name = saved != values.end() ? saved->second : fmt::format("{} {}", text("My config", "Mi config"), first + order + 1);
+                    info = author != values.end() ? fmt::format("{} {}", text("by", "de"), author->second) : text("saved by you", "guardada por ti");
+                }
                 else {
-                    name = fmt::format("{} {}", text("My config", "Mi config"), first + order + 1);
-                    info = text("saved by you", "guardada por ti");
+                    name = m_shared[order].name;
+                    info = fmt::format("{} {}", text("by", "de"), m_shared[order].author);
                 }
                 auto row = CCNode::create();
                 m_rows->addChild(row);
-                row->addChild(panel(CCRect(left, y - ROW_H * 0.5f, ROW_W, ROW_H), 12.f,
-                    selected ? rgba(m_accent, 70) : rgba({ 255, 255, 255 }, 22),
-                    selected ? rgba(m_accent, 220) : rgba({ 255, 255, 255 }, 90)));
-                row->addChild(panel(CCRect(left + 3.f, y, ROW_W - 6.f, ROW_H * 0.5f - 3.f), 7.f, rgba({ 255, 255, 255 }, 18), rgba({ 255, 255, 255 }, 0)));
-                auto title = label(name, 13.f, 130.f, { 244, 245, 250 });
+                row->addChild(panel(CCRect(left, y - 16.f, ROW_W, 32.f), 10.f,
+                    selected ? rgba(m_accent, 80) : rgba({ 255, 255, 255 }, 16),
+                    rgba(m_accent, selected ? 230 : 0)));
+                auto title = label(name, 13.f, 112.f, { 244, 245, 250 });
                 title->setAnchorPoint({ 0.f, 0.5f });
-                title->setPosition({ left + 14.f, y });
+                title->setPosition({ left + 12.f, y + 6.f });
                 row->addChild(title);
-                auto detail = label(info, 8.f, 100.f, { 170, 180, 200 });
+                auto detail = label(info, 9.f, 112.f, { 190, 170, 175 });
                 detail->setAnchorPoint({ 0.f, 0.5f });
-                detail->setPosition({ left + 152.f, y });
+                detail->setPosition({ left + 12.f, y - 8.f });
                 row->addChild(detail);
-
-                auto use = button(selected ? text("Active", "Activa") : text("Use", "Usar"), 76.f, m_accent, selected ? 60 : 200, menu_selector(ConfigsLayer::onUse));
-                use->setTag(index);
-                use->setPosition({ left + ROW_W - 46.f, y });
-                m_rowMenu->addChild(use);
                 slideIn(row, order, direction);
-                slideIn(use, order, direction);
-                if (m_page > 0) {
-                    bool const armed = m_armed == index;
-                    auto remove = button(armed ? text("Sure?", "Seguro?") : text("Delete", "Borrar"), 68.f, { 235, 90, 100 }, armed ? 180 : 40, menu_selector(ConfigsLayer::onRemove));
-                    remove->setTag(index);
-                    remove->setPosition({ left + ROW_W - 124.f, y });
-                    m_rowMenu->addChild(remove);
-                    slideIn(remove, order, direction);
+
+                auto const use = selected ? text("Active", "Activa") : text("Use", "Usar");
+                rowButton(use, right - 34.f, y, index, selected ? 60 : 200, m_accent, menu_selector(ConfigsLayer::onUse), order, direction);
+                bool const armed = m_armed == index;
+                auto const erase = armed ? text("Sure?", "¿Seguro?") : text("Delete", "Borrar");
+                if (m_view == 1) {
+                    rowButton(text("Share", "Publicar"), right - 96.f, y, index, 40, m_accent, menu_selector(ConfigsLayer::onShare), order, direction);
+                    rowButton(erase, right - 158.f, y, index, armed ? 180 : 30, { 235, 90, 100 }, menu_selector(ConfigsLayer::onRemove), order, direction);
+                }
+                else if (m_view == 2) {
+                    rowButton(text("Save", "Guardar"), right - 96.f, y, index, 40, m_accent, menu_selector(ConfigsLayer::onImport), order, direction);
+                    if (isMine(m_shared[order].id)) {
+                        rowButton(text("Update", "Editar"), right - 158.f, y, index, 40, m_accent, menu_selector(ConfigsLayer::onEdit), order, direction);
+                        rowButton(erase, right - 220.f, y, index, armed ? 180 : 30, { 235, 90, 100 }, menu_selector(ConfigsLayer::onUnpublish), order, direction);
+                    }
                 }
             }
             m_previous->setVisible(m_page > 0);
-            m_next->setVisible(m_page + 1 < pages());
-            status(fmt::format("{}  {} / {}", m_page == 0 ? text("Included", "Incluidas") : text("Yours", "Las tuyas"), m_page + 1, pages()));
+            m_next->setVisible(m_view == 2 ? m_more : m_page + 1 < pages());
+            if (m_view == 2) {
+                status(m_shared.empty() ? text("Nothing published yet", "Aún no hay publicaciones") : fmt::format("{} {}", text("Page", "Página"), m_page + 1));
+            }
+            else {
+                status(fmt::format("{} / {}", m_page + 1, pages()));
+            }
+        }
+
+        void send(std::string const& method, std::string const& path, std::string const& body, std::function<void(web::WebResponse&)> done) {
+            if (std::string(afterdav::configs::SERVER_URL).empty()) {
+                status(text("Community server not set up yet", "Servidor de la comunidad sin configurar"));
+                return;
+            }
+            m_busy = true;
+            int const id = ++m_request;
+            auto request = web::WebRequest();
+            request.userAgent("Afterdav-Configs");
+            if (method != "GET") {
+                request.header("x-owner-token", ownerToken());
+                request.header("Content-Type", "application/json");
+            }
+            if (!body.empty()) {
+                request.bodyString(body);
+            }
+            status(text("Connecting...", "Conectando..."));
+            auto const url = std::string(afterdav::configs::SERVER_URL) + path;
+            async::spawn(
+                request.send(method, url),
+                [id, done = std::move(done)](web::WebResponse response) {
+                    geode::queueInMainThread([id, done, response = std::move(response)]() mutable {
+                        if (!g_open || g_open->m_request != id) {
+                            return;
+                        }
+                        g_open->m_busy = false;
+                        if (!response.ok()) {
+                            g_open->status(fmt::format("{} ({})", g_open->text("Request failed", "La solicitud falló"), response.code()));
+                            return;
+                        }
+                        done(response);
+                    });
+                }
+            );
+        }
+
+        void fetchShared(int page) {
+            m_page = page;
+            m_shared.clear();
+            m_more = false;
+            show_page(0.f);
+            send("GET", fmt::format("/configs?page={}", page), "", [this](web::WebResponse& response) {
+                auto parsed = response.json();
+                if (!parsed) {
+                    status(text("Invalid response", "Respuesta no válida"));
+                    return;
+                }
+                auto json = parsed.unwrap();
+                m_more = json["more"].asBool().unwrapOr(false);
+                if (auto items = json["items"].asArray()) {
+                    for (auto const& item : items.unwrap()) {
+                        m_shared.push_back({
+                            static_cast<int>(item["id"].asInt().unwrapOr(0)),
+                            tidy(item["name"].asString().unwrapOr("")),
+                            tidy(item["author"].asString().unwrapOr("")),
+                            item["data"].asString().unwrapOr(""),
+                        });
+                        if (m_shared.size() >= PER_PAGE) {
+                            break;
+                        }
+                    }
+                }
+                show_page(1.f);
+            });
+        }
+
+        void showForm(std::string const& name) {
+            m_rows->removeAllChildren();
+            m_rowMenu->removeAllChildren();
+            m_previous->setVisible(false);
+            m_next->setVisible(false);
+            auto const size = CCDirector::get()->getWinSize();
+            CCPoint const center(size.width / 2.f, size.height / 2.f);
+            auto input = [&](char const* hint, int limit, std::string const& value, float y) {
+                auto field = TextInput::create(260.f, hint);
+                field->setCommonFilter(CommonFilter::Name);
+                field->setMaxCharCount(limit);
+                field->setString(value);
+                field->setPosition({ center.x, y });
+                m_rows->addChild(field);
+                return field;
+            };
+            m_nameInput = input(text("Config name", "Nombre"), 24, name, center.y + 38.f);
+            m_authorInput = input(text("Creator", "Autor"), 16, Mod::get()->getSavedValue<std::string>("share-author", ""), center.y - 4.f);
+            auto publish = button(m_editId ? text("Update", "Actualizar") : text("Publish", "Publicar"), 126.f, m_accent, 200, menu_selector(ConfigsLayer::onPublish));
+            publish->setPosition({ center.x, center.y - 54.f });
+            m_rowMenu->addChild(publish);
+            handleTouchPriority(this);
+            status(m_editId ? text("Your current settings replace it", "Tus ajustes actuales la reemplazan") : text("Everyone will be able to see it", "Todos podrán verla"));
+        }
+
+        void onView(CCObject* sender) {
+            m_view = sender->getTag();
+            m_page = 0;
+            m_armed = -1;
+            ++m_request;
+            m_busy = false;
+            if (m_view == 2) {
+                fetchShared(0);
+            }
+            else {
+                show_page(1.f);
+            }
+        }
+
+        void onShare(CCObject* sender) {
+            int const mine = sender->getTag() - PRESETS;
+            if (mine < 0 || mine >= static_cast<int>(m_custom.size())) {
+                return;
+            }
+            m_draft = m_custom[mine];
+            m_editId = 0;
+            auto const saved = m_draft.find("@name");
+            showForm(saved != m_draft.end() ? saved->second : "");
+        }
+
+        void onEdit(CCObject* sender) {
+            int const index = sender->getTag();
+            if (m_busy || index < 0 || index >= static_cast<int>(m_shared.size())) {
+                return;
+            }
+            m_draft = capture(m_read());
+            m_editId = m_shared[index].id;
+            showForm(m_shared[index].name);
+        }
+
+        void onPublish(CCObject*) {
+            if (m_busy || !m_nameInput || !m_authorInput) {
+                return;
+            }
+            std::string const name = tidy(m_nameInput->getString());
+            std::string const author = tidy(m_authorInput->getString());
+            if (name.empty() || author.empty()) {
+                status(text("Fill in both fields", "Completa los dos campos"));
+                return;
+            }
+            Mod::get()->setSavedValue<std::string>("share-author", author);
+            auto data = m_draft;
+            data.erase("@name");
+            data.erase("@author");
+            auto json = matjson::makeObject({ { "name", name }, { "author", author }, { "data", encode(data) } });
+            auto const path = m_editId ? fmt::format("/configs/{}", m_editId) : std::string("/configs");
+            send(m_editId ? "PUT" : "POST", path, json.dump(matjson::NO_INDENTATION), [this](web::WebResponse& response) {
+                if (auto parsed = response.json()) {
+                    rememberMine(static_cast<int>(parsed.unwrap()["id"].asInt().unwrapOr(0)));
+                }
+                m_view = 2;
+                fetchShared(0);
+            });
+        }
+
+        void onImport(CCObject* sender) {
+            int const index = sender->getTag();
+            if (index < 0 || index >= static_cast<int>(m_shared.size())) {
+                return;
+            }
+            if (static_cast<int>(m_custom.size()) >= CUSTOM_LIMIT) {
+                status(text("You already have 10 configs", "Ya tienes 10 configs"));
+                return;
+            }
+            auto values = decode(m_shared[index].data);
+            values["@name"] = m_shared[index].name;
+            values["@author"] = m_shared[index].author;
+            m_custom.push_back(std::move(values));
+            saveCustom(m_custom);
+            status(text("Saved to yours", "Guardada en las tuyas"));
+        }
+
+        void onUnpublish(CCObject* sender) {
+            int const index = sender->getTag();
+            if (m_busy || index < 0 || index >= static_cast<int>(m_shared.size())) {
+                return;
+            }
+            if (m_armed != index) {
+                m_armed = index;
+                show_page(0.f);
+                return;
+            }
+            m_armed = -1;
+            send("DELETE", fmt::format("/configs/{}", m_shared[index].id), "", [this](web::WebResponse&) {
+                fetchShared(0);
+            });
         }
 
         void onUse(CCObject* sender) {
             int const index = sender->getTag();
+            if (m_view == 2) {
+                if (index >= 0 && index < static_cast<int>(m_shared.size())) {
+                    applyValues(decode(m_shared[index].data), m_write);
+                    Mod::get()->setSavedValue<std::string>("configs-active", "");
+                    status(text("Config applied", "Config aplicada"));
+                }
+                return;
+            }
             int const mine = index - PRESETS;
             if (index >= PRESETS && mine >= static_cast<int>(m_custom.size())) {
                 return;
@@ -425,6 +709,9 @@ namespace {
             m_custom.push_back(capture(m_read()));
             saveCustom(m_custom);
             m_armed = -1;
+            ++m_request;
+            m_busy = false;
+            m_view = 1;
             m_page = pages() - 1;
             show_page(1.f);
             status(text("Current settings saved", "Ajustes actuales guardados"));
@@ -448,14 +735,26 @@ namespace {
         }
 
         void onPrevious(CCObject*) {
-            --m_page;
             m_armed = -1;
+            if (m_view == 2) {
+                if (!m_busy) {
+                    fetchShared(std::max(0, m_page - 1));
+                }
+                return;
+            }
+            --m_page;
             show_page(-1.f);
         }
 
         void onNext(CCObject*) {
-            ++m_page;
             m_armed = -1;
+            if (m_view == 2) {
+                if (!m_busy) {
+                    fetchShared(m_page + 1);
+                }
+                return;
+            }
+            ++m_page;
             show_page(1.f);
         }
 
@@ -487,6 +786,12 @@ namespace {
         }
 
     public:
+        ~ConfigsLayer() override {
+            if (g_open == this) {
+                g_open = nullptr;
+            }
+        }
+
         static ConfigsLayer* create(bool spanish, ccColor3B accent, std::function<Core()> read, std::function<void(Core const&)> write) {
             auto layer = new ConfigsLayer();
             layer->m_spanish = spanish;
@@ -496,6 +801,7 @@ namespace {
             layer->m_animate = !Mod::get()->getSettingValue<bool>("potato-mode");
             if (layer->setup()) {
                 layer->autorelease();
+                g_open = layer;
                 return layer;
             }
             delete layer;

@@ -454,29 +454,40 @@ namespace {
         return index >= STAGE_TABLE_SIZE && index < stageTotalCount();
     }
 
-    struct DhtConfig {
-        bool loaded = false;
-        bool enabled = true;
-        bool autoRefresh = true;
-        int quality = 1;
-        int horizon = MAX_DELAY_TICKS;
-    };
-
-    struct DhtProfile {
-        char const* en;
-        char const* es;
+    struct DhtStage {
+        char const* name;
+        int horizon;
         float ahead;
         float maxError;
         int stride;
     };
 
-    constexpr DhtProfile DHT_PROFILES[3] = {
-        { "light", "ligero", 600.f, 3.f, 2 },
-        { "balanced", "equilibrado", 900.f, 3.f, 1 },
-        { "precise", "preciso", 1200.f, 1.5f, 1 },
+    constexpr DhtStage DHT_STAGES[] = {
+        { "tight", 30, 600.f, 3.f, 2 },
+        { "quick", 60, 600.f, 3.f, 2 },
+        { "steady", 90, 900.f, 2.5f, 1 },
+        { "flow", 120, 900.f, 3.f, 1 },
+        { "deep", 180, 900.f, 3.f, 1 },
+        { "wide", 240, 1200.f, 3.f, 1 },
+        { "max", MAX_DELAY_TICKS, 1200.f, 3.f, 1 },
+        { "ultra", MAX_DELAY_TICKS, 1200.f, 1.5f, 1 },
+        { "raw", 0, 0.f, 0.f, 1 },
     };
-    constexpr int DHT_HORIZONS[5] = { 30, 60, 120, 240, MAX_DELAY_TICKS };
-    constexpr int DHT_SLOW_STRIDE = 8;
+    constexpr int DHT_STAGE_COUNT = sizeof(DHT_STAGES) / sizeof(DHT_STAGES[0]);
+
+    struct DhtConfig {
+        bool loaded = false;
+        bool enabled = true;
+        int stage = 6;
+
+        DhtStage const& profile() const {
+            return DHT_STAGES[stage];
+        }
+
+        bool active() const {
+            return enabled && profile().horizon > 0;
+        }
+    };
 
     dvdht::Tracker g_dht(384);
 
@@ -486,11 +497,33 @@ namespace {
             config.loaded = true;
             auto* mod = Mod::get();
             config.enabled = mod->getSavedValue<bool>("dht-enabled", true);
-            config.autoRefresh = mod->getSavedValue<bool>("dht-auto-refresh", true);
-            config.quality = static_cast<int>(std::clamp<int64_t>(mod->getSavedValue<int64_t>("dht-quality", 1), 0, 2));
-            config.horizon = static_cast<int>(std::clamp<int64_t>(mod->getSavedValue<int64_t>("dht-horizon", MAX_DELAY_TICKS), DHT_HORIZONS[0], MAX_DELAY_TICKS));
+            int64_t const horizon = mod->getSavedValue<int64_t>("dht-horizon", MAX_DELAY_TICKS);
+            int64_t const quality = mod->getSavedValue<int64_t>("dht-quality", 1);
+            int const migrated = horizon <= 30 ? 0 : horizon <= 60 ? 1 : horizon <= 120 ? 3 : horizon <= 240 ? 5 : quality >= 2 ? 7 : 6;
+            config.stage = static_cast<int>(std::clamp<int64_t>(mod->getSavedValue<int64_t>("dht-stage", migrated), 0, DHT_STAGE_COUNT - 1));
         }
         return config;
+    }
+
+    void setDhtEnabled(bool enabled) {
+        auto& config = dhtConfig();
+        if (config.enabled == enabled) {
+            return;
+        }
+        config.enabled = enabled;
+        Mod::get()->setSavedValue<bool>("dht-enabled", enabled);
+        g_dht.clear();
+    }
+
+    void setDhtStage(int stage) {
+        auto& config = dhtConfig();
+        stage = std::clamp(stage, 0, DHT_STAGE_COUNT - 1);
+        if (config.stage == stage) {
+            return;
+        }
+        config.stage = stage;
+        Mod::get()->setSavedValue<int64_t>("dht-stage", stage);
+        g_dht.clear();
     }
 
     int g_modeTicks[MODE_TICK_COUNT] = {};
@@ -4013,9 +4046,10 @@ finally {
     constexpr float STAGE_LABEL_Y = STAGE_TRACK_Y + STAGE_TRACK_HEIGHT * 0.5f;
 
     constexpr float STAGE_TIMING_ALL_Y = 172.f;
-    constexpr float STAGE_TIMING_WAVE_Y = 130.f;
-    constexpr float STAGE_TIMING_ORB_Y = 86.f;
-    constexpr float STAGE_HINT_Y = 34.f;
+    constexpr float STAGE_TIMING_WAVE_Y = 132.f;
+    constexpr float STAGE_TIMING_ORB_Y = 90.f;
+    constexpr float STAGE_TIMING_DHT_Y = 46.f;
+    constexpr float STAGE_HINT_Y = 6.f;
     constexpr float STAGE_BAR_X = CONTENT_X + 406.f;
     constexpr float STAGE_BAR_WIDTH = CONTENT_RIGHT - 22.f - STAGE_BAR_X;
 
@@ -4342,7 +4376,7 @@ finally {
             {"raw input / stage disabled", "entrada directa / etapa desactivada"}, {"raw input, nothing is buffered", "entrada directa, sin buffer"},
             {"remove", "quitar"}, {"settings", "ajustes"}, {"skip", "saltar"}, {"sounds", "sonidos"},
             {"spam assist", "asistente de spam"}, {"stage", "etapa"}, {"human tremble", "temblor humano"}, {"extra safe", "extra seguro"}, {"look ahead", "mirar adelante"}, {"tremble", "temblor"},
-            {"reaction jitter", "jitter de reacción"}, {"human shake", "movimiento humano"}, {"look further", "ver más lejos"}, {"fast start", "inicio rápido"}, {"starts at", "se activa a"}, {"sees ahead", "cuánto anticipa"}, {"shake amount", "cuánto tiembla"}, {"shake delay", "retraso humano"}, {"wall space", "espacio con paredes"}, {"wall distance", "distancia a paredes"}, {"close", "cerca"}, {"normal", "normal"}, {"far", "lejos"},
+            {"reaction jitter", "variación de reacción"}, {"human shake", "movimiento humano"}, {"look further", "ver más lejos"}, {"fast start", "inicio rápido"}, {"starts at", "se activa a"}, {"sees ahead", "cuánto anticipa"}, {"shake amount", "cuánto tiembla"}, {"shake delay", "retraso humano"}, {"wall space", "espacio con paredes"}, {"wall distance", "distancia a paredes"}, {"close", "cerca"}, {"normal", "normal"}, {"far", "lejos"},
             {"path assist - new in 5.0", "path assist - nuevo en 5.0"},
             {"tap a mode to turn it on or off, -10 - + +10 set its max cps", "toca un modo para activarlo o apagarlo, -10 - + +10 cambian sus cps máximos"}, {"style", "estilo"}, {"theme", "tema"},
             {"tap + custom to make an editable copy of this stage", "toca + custom para crear una copia editable de esta etapa"},
@@ -4355,7 +4389,7 @@ finally {
             {"trigger cps", "cps de activación"}, {"unbound", "sin asignar"}, {"unknown", "desconocido"}, {"up", "arriba"},
             {"version check", "versión"}, {"volume", "volumen"}, {"waiting for key press...", "esperando una tecla..."},
             {"waiting for key press...  esc cancels, backspace clears", "esperando una tecla...  esc cancela, retroceso borra"},
-            {"waiting for your spam", "esperando tu spam"}, {"wave angle", "ángulo de wave"}, {"wave path", "ruta de wave"},
+            {"waiting for your spam", "esperando tu spam"}, {"wave angle", "ángulo del wave"}, {"wave path", "ruta del wave"},
             {"85 clicks for every device, press and release, volume up to 200%", "85 clics para cualquier dispositivo, al presionar y soltar, volumen hasta 200%"},
             {"mobile - 20 sounds", "móvil - 20 sonidos"}, {"pc - 20 sounds", "pc - 20 sonidos"},
             {"help", "ayuda"}, {"about this panel", "acerca de este panel"}, {"tap to open help", "toca para abrir ayuda"},
@@ -4407,12 +4441,20 @@ finally {
 
     template <class L>
     void locSet(L* label, char const* text) {
-        label->setString(loc(text ? text : "").c_str());
+        auto const next = loc(text ? text : "");
+        auto const current = label->getString();
+        if (std::string_view(current) != next) {
+            label->setString(next.c_str());
+        }
     }
 
     template <class L>
     void locSet(L* label, std::string const& text) {
-        label->setString(loc(text).c_str());
+        auto const next = loc(text);
+        auto const current = label->getString();
+        if (std::string_view(current) != next) {
+            label->setString(next.c_str());
+        }
     }
 
     void showTabHelp(int tab) {
@@ -4634,6 +4676,20 @@ finally {
                 CCPoint(left, top),
             };
             node->drawPolygon(points, 4, fill, borderWidth, border);
+            return;
+        }
+
+        if (!g_keepRound) {
+            float const cut = std::min(radius, std::min(rect.size.width, rect.size.height) * 0.4f);
+            CCPoint blade[6] = {
+                CCPoint(left, bottom),
+                CCPoint(right - cut, bottom),
+                CCPoint(right, bottom + cut),
+                CCPoint(right, top),
+                CCPoint(left + cut, top),
+                CCPoint(left, top - cut),
+            };
+            node->drawPolygon(blade, 6, fill, borderWidth, border);
             return;
         }
 
@@ -5253,26 +5309,26 @@ finally {
             drawCurvedRectFlat(node, rect, radius, fill, border, borderWidth);
             return;
         }
-        if (!getUIGlass() || !glass::ensurePrograms()) {
+        float const minSide = std::min(rect.size.width, rect.size.height);
+        bool const control = minSide <= 64.f;
+        if (control || !getUIGlass() || !glass::ensurePrograms()) {
             drawCurvedRectFlat(node, rect, radius, fill, border, borderWidth);
             return;
         }
-        float const minSide = std::min(rect.size.width, rect.size.height);
-        bool const control = minSide <= 64.f;
         glass::Shape shape;
         shape.rect = rect;
-        shape.radius = control ? std::max(5.f, minSide * 0.3f) : std::clamp(radius * 0.55f, 8.f, 14.f);
-        shape.floor = floorAmount >= 0.f ? std::clamp(floorAmount, 0.f, 1.f) : (control ? 0.93f : 0.66f);
+        shape.radius = 3.f;
+        shape.floor = floorAmount >= 0.f ? std::clamp(floorAmount, 0.f, 1.f) : 0.66f;
         ccColor3B const accent = accentColor();
         float const accentMix = 0.28f;
         shape.tint = {
             (fill.r + (accent.r - fill.r) * accentMix) / 255.f,
             (fill.g + (accent.g - fill.g) * accentMix) / 255.f,
             (fill.b + (accent.b - fill.b) * accentMix) / 255.f,
-            std::clamp(fill.a * (control ? 1.35f : 1.1f), 0.03f, 0.94f)
+            std::clamp(fill.a * (1.1f), 0.03f, 0.94f)
         };
-        shape.rim = std::clamp(border.a * 0.9f + (control ? 0.08f : 0.f), 0.05f, 0.4f);
-        shape.lift = control ? 0.03f : 0.f;
+        shape.rim = std::clamp(border.a * 0.9f + 0.f, 0.05f, 0.4f);
+        shape.lift = 0.f;
         if (auto* batch = glass::batchFor(node)) {
             batch->shapes.push_back(shape);
         }
@@ -5319,14 +5375,30 @@ finally {
         return CCRect(CONTENT_RIGHT - 22.f - 104.f - 8.f - 88.f - 8.f - 88.f, STAGE_META_Y - 15.f, 88.f, 30.f);
     }
 
-    CCRect dhtRect(int index) {
-        static float const shares[4] = { 0.25f, 0.20f, 0.35f, 0.20f };
-        float const width = CONTENT_WIDTH - 24.f - 18.f;
-        float x = LOG_X + 12.f;
-        for (int before = 0; before < index; ++before) {
-            x += width * shares[before] + 6.f;
+    CCRect dhtCardRect() {
+        return CCRect(LOG_X + 12.f, STAGE_TIMING_DHT_Y - 19.f, CONTENT_WIDTH - 24.f, 38.f);
+    }
+
+    CCRect dhtStageRect(int index) {
+        float const left = CONTENT_X + 122.f;
+        float const width = (CONTENT_RIGHT - 22.f - left - 4.f * (DHT_STAGE_COUNT - 1)) / DHT_STAGE_COUNT;
+        return CCRect(left + index * (width + 4.f), STAGE_TIMING_DHT_Y - 13.f, width, 26.f);
+    }
+
+    void drawYesNo(CCDrawNode* node, float centerY, bool on, ccColor3B tint) {
+        for (int cell = 0; cell < 2; ++cell) {
+            bool const selected = (cell == 0) == on;
+            ccColor3B const color = cell == 0 ? tint : warningColor();
+            auto const rect = yesNoRect(centerY, cell);
+            drawCurvedRect(node, rect, 7.f, selected ? color4(color, 245) : panelTint(8), selected ? color4(color, 255) : panelTint(45), 1.f);
+            if (selected) {
+                drawCurvedRect(node, CCRect(rect.origin.x, rect.origin.y - 2.5f, rect.size.width, 2.f), 0.f, color4(color, 255), color4(color, 0), 0.f);
+            }
         }
-        return CCRect(x, 45.f, width * shares[index], 20.f);
+    }
+
+    ccColor3B yesNoInk(bool selected) {
+        return selected ? ccColor3B{ 16, 8, 10 } : softTextColor();
     }
 
     CCRect stageKeyRect() {
@@ -5341,12 +5413,8 @@ finally {
         return CCRect(LOG_X + 12.f, STAGE_TIMING_ORB_Y - 19.f, CONTENT_WIDTH - 24.f, 38.f);
     }
 
-    CCRect orbSwitchRect() {
-        return CCRect(LOG_X + 22.f, STAGE_TIMING_ORB_Y - 9.f, 34.f, 18.f);
-    }
-
-    CCRect orbToggleHitRect() {
-        return CCRect(LOG_X + 16.f, STAGE_TIMING_ORB_Y - 17.f, 106.f, 34.f);
+    CCRect yesNoRect(float centerY, int cell) {
+        return CCRect(LOG_X + 20.f + static_cast<float>(cell) * 47.f, centerY - 16.f, 46.f, 18.f);
     }
 
     CCRect tickButtonRect(int row, int which) {
@@ -6960,7 +7028,8 @@ finally {
         CCLabelBMFont* m_tickValueLabels[3] = {};
         CCLabelBMFont* m_orbNameLabel = nullptr;
         CCLabelBMFont* m_orbSwitchLabel = nullptr;
-        CCLabelBMFont* m_dhtLabels[4] = {};
+        CCLabelBMFont* m_dhtLabels[12] = {};
+        CCLabelBMFont* m_orbNoLabel = nullptr;
         CCNode* m_tutorialLayer = nullptr;
         int m_tutorialStep = -1;
         CCDrawNode* m_tutShade = nullptr;
@@ -6996,8 +7065,6 @@ finally {
         int m_editingRow = -1;
         bool m_suppressTickInput = false;
         bool m_draggingSlider = false;
-        bool m_draggingDht = false;
-        void setDhtFromX(float x);
         CCNode* m_scaleNode = nullptr;
         float m_scaleBase = 1.f;
         bool m_sliderStartedOver = false;
@@ -8848,6 +8915,7 @@ finally {
         m_orbNameLabel = nullptr;
         m_orbSwitchLabel = nullptr;
         for (auto*& label : m_dhtLabels) { label = nullptr; }
+        m_orbNoLabel = nullptr;
         m_tutorialLayer = nullptr;
         m_tutShade = nullptr;
         m_tutFx = nullptr;
@@ -9090,16 +9158,19 @@ finally {
         }
 
         if (auto* orbLabel = makeLabel("orb buffer", false, 0.66f, accentColor())) {
-            fitLabelToWidth(orbLabel, 52.f);
+            fitLabelToWidth(orbLabel, 92.f);
             orbLabel->setAnchorPoint(CCPoint(0.f, 0.5f));
-            orbLabel->setPosition(CCPoint(orbSwitchRect().getMaxX() + 7.f, STAGE_TIMING_ORB_Y));
+            orbLabel->setPosition(CCPoint(LOG_X + 22.f, STAGE_TIMING_ORB_Y + 10.f));
             m_deck->addChild(orbLabel, 4);
             m_orbNameLabel = orbLabel;
         }
-        if (auto* switchLabel = makeLabel("off", true, 0.40f, softTextColor())) {
-            switchLabel->setPosition(CCPoint(orbSwitchRect().getMidX(), STAGE_TIMING_ORB_Y));
-            m_deck->addChild(switchLabel, 4);
-            m_orbSwitchLabel = switchLabel;
+        for (int cell = 0; cell < 2; ++cell) {
+            if (auto* label = makeLabel("no", true, 0.40f, softTextColor())) {
+                auto const rect = yesNoRect(STAGE_TIMING_ORB_Y, cell);
+                label->setPosition(CCPoint(rect.getMidX(), rect.getMidY()));
+                m_deck->addChild(label, 4);
+                (cell == 0 ? m_orbSwitchLabel : m_orbNoLabel) = label;
+            }
         }
 
         for (int row = 0; row < 3; ++row) {
@@ -9131,11 +9202,17 @@ finally {
                 }
             }
         }
-        for (int index = 0; index < 4; ++index) {
-            if (auto* label = makeLabel("dht", false, 0.52f, softTextColor())) {
-                auto const rect = dhtRect(index);
-                label->setPosition(CCPoint(rect.getMidX(), rect.getMidY() + (index == 2 ? 3.f : 0.f)));
-                m_deck->addChild(label, 3);
+        for (int index = 0; index < 3 + DHT_STAGE_COUNT; ++index) {
+            auto const rect = index == 1 || index == 2 ? yesNoRect(STAGE_TIMING_DHT_Y, index - 1) : index > 2 ? dhtStageRect(index - 3) : CCRect(LOG_X + 22.f, STAGE_TIMING_DHT_Y + 10.f, 0.f, 0.f);
+            if (auto* label = makeLabel("dht", index != 0, index == 0 ? 0.52f : 0.42f, softTextColor())) {
+                if (index == 0) {
+                    label->setAnchorPoint(CCPoint(0.f, 0.5f));
+                    label->setPosition(rect.origin);
+                }
+                else {
+                    label->setPosition(CCPoint(rect.getMidX(), rect.getMidY()));
+                }
+                m_deck->addChild(label, 4);
                 m_dhtLabels[index] = label;
             }
         }
@@ -11549,6 +11626,7 @@ finally {
         if (m_orbNameLabel) { m_orbNameLabel->setVisible(showStage); }
         if (m_orbSwitchLabel) { m_orbSwitchLabel->setVisible(showStage); }
         for (auto* label : m_dhtLabels) { if (label) { label->setVisible(showStage); } }
+        if (m_orbNoLabel) { m_orbNoLabel->setVisible(showStage); }
         if (m_customAddLabel) { m_customAddLabel->setVisible(showStage); }
         if (m_configsLabel) { m_configsLabel->setVisible(showStage); }
         if (m_customRemoveLabel) { m_customRemoveLabel->setVisible(showStage && customStageFor(state.stageIndex)); }
@@ -13013,22 +13091,13 @@ finally {
                     1.f
                 );
 
-                auto switchRect = orbSwitchRect();
-                drawCurvedRect(
-                    m_stageTrack,
-                    switchRect,
-                    9.f,
-                    orbSwitchOn ? color4(orbTint, orbAlpha(235)) : panelTint(22),
-                    orbSwitchOn ? color4(orbTint, orbAlpha(255)) : panelTint(40),
-                    1.f
-                );
-                float const knobX = orbSwitchOn ? switchRect.getMaxX() - 9.f : switchRect.getMinX() + 9.f;
-                m_stageTrack->drawCircle(CCPoint(knobX, switchRect.getMidY()), 6.4f,
-                    color4(255, 250, 235, 255), 0.f, color4(0, 0, 0, 0), 16);
-                if (m_orbSwitchLabel) {
-                    locSet(m_orbSwitchLabel, orbSwitchOn ? "on" : "off");
-                    m_orbSwitchLabel->setColor(orbSwitchOn ? ccColor3B{ 255, 255, 255 } : softTextColor());
-                    m_orbSwitchLabel->setPositionX(orbSwitchOn ? switchRect.getMinX() + 10.f : switchRect.getMaxX() - 11.f);
+                drawYesNo(m_stageTrack, STAGE_TIMING_ORB_Y, orbSwitchOn, orbTint);
+                for (int cell = 0; cell < 2; ++cell) {
+                    if (auto* label = cell == 0 ? m_orbSwitchLabel : m_orbNoLabel) {
+                        label->setVisible(showStageTab);
+                        label->setString(cell == 0 ? tr2("YES", "S\u00cd").c_str() : "NO");
+                        label->setColor(yesNoInk((cell == 0) == orbSwitchOn));
+                    }
                 }
                 if (m_orbNameLabel) {
                     m_orbNameLabel->setColor(orbSwitchOn ? orbTint : softTextColor());
@@ -13148,40 +13217,46 @@ finally {
             }
 
             auto const& dht = dhtConfig();
-            bool const spanish = Mod::get()->getSettingValue<std::string>("ui-language") == "es";
-            for (int index = 0; index < 4; ++index) {
-                if (!m_dhtLabels[index]) {
+            if (showStageTab) {
+                drawCurvedRect(m_stageTrack, dhtCardRect(), 10.f, panelTint(8), panelTint(24), 1.f);
+                drawYesNo(m_stageTrack, STAGE_TIMING_DHT_Y, dht.enabled, accentColor());
+                for (int stage = 0; stage < DHT_STAGE_COUNT; ++stage) {
+                    bool const selected = stage == dht.stage;
+                    int const alpha = dht.enabled ? 235 : 80;
+                    drawCurvedRect(m_stageTrack, dhtStageRect(stage), 7.f,
+                        selected ? color4(accentColor(), alpha) : panelTint(10),
+                        selected ? color4(accentColor(), 255) : panelTint(30), 1.f);
+                }
+            }
+            for (int index = 0; index < 3 + DHT_STAGE_COUNT; ++index) {
+                auto* label = m_dhtLabels[index];
+                if (!label) {
                     continue;
                 }
-                m_dhtLabels[index]->setVisible(showStageTab);
+                label->setVisible(showStageTab);
                 if (!showStageTab) {
                     continue;
                 }
-                bool const lit = dht.enabled && (index != 3 || dht.autoRefresh);
-                drawCurvedRect(m_stageTrack, dhtRect(index), 6.f, color4(accentColor(), lit ? 30 : 8), color4(accentColor(), lit ? 95 : 40), 1.f);
-                if (index == 2) {
-                    auto const rect = dhtRect(index);
-                    int step = 0;
-                    while (step < 4 && DHT_HORIZONS[step] < dht.horizon) {
-                        ++step;
-                    }
-                    float const left = rect.getMinX() + 8.f;
-                    float const span = rect.size.width - 16.f;
-                    float const filled = span * static_cast<float>(step) / 4.f;
-                    float const barY = rect.getMinY() + 4.f;
-                    drawCurvedRect(m_stageTrack, CCRect(left, barY - 2.f, span, 4.f), 2.f, color4(0, 0, 0, 70), color4(0, 0, 0, 0), 0.f);
-                    drawCurvedRect(m_stageTrack, CCRect(left, barY - 2.f, std::max(4.f, filled), 4.f), 2.f, color4(accentColor(), lit ? 235 : 90), color4(0, 0, 0, 0), 0.f);
-                    m_stageTrack->drawCircle(CCPoint(left + filled, barY), 4.5f, color4(255, 250, 235, lit ? 255 : 130), 0.f, color4(0, 0, 0, 0), 16);
+                std::string text;
+                float width = 92.f;
+                if (index == 0) {
+                    int const horizon = dht.profile().horizon;
+                    text = horizon > 0 ? fmt::format("hazard {}t", horizon) : std::string("hazard raw");
+                    label->setColor(dht.active() ? accentColor() : softTextColor());
                 }
-                auto const& profile = DHT_PROFILES[dht.quality];
-                std::string const text = index == 0 ? fmt::format("Dynamic Hazard Tracking: {}", dht.enabled ? "on" : "off")
-                    : index == 1 ? std::string(spanish ? profile.es : profile.en)
-                    : index == 2 ? fmt::format("{} {}t", spanish ? "horizonte" : "horizon", dht.horizon)
-                    : fmt::format("{}: {}", spanish ? "auto refresco" : "auto refresh", dht.autoRefresh ? "on" : "off");
-                locSet(m_dhtLabels[index], text.c_str());
-                m_dhtLabels[index]->setColor(lit ? accentColor() : softTextColor());
-                m_dhtLabels[index]->setScale(0.52f * getUIFontScale());
-                fitLabelToWidth(m_dhtLabels[index], dhtRect(index).size.width - 10.f);
+                else if (index < 3) {
+                    text = index == 1 ? tr2("YES", "S\u00cd") : std::string("NO");
+                    width = 40.f;
+                    label->setColor(yesNoInk((index == 1) == dht.enabled));
+                }
+                else {
+                    text = DHT_STAGES[index - 3].name;
+                    width = dhtStageRect(index - 3).size.width - 6.f;
+                    label->setColor(index - 3 == dht.stage && dht.enabled ? yesNoInk(true) : softTextColor());
+                }
+                label->setString(text.c_str());
+                label->setScale((index == 0 ? 0.52f : 0.42f) * getUIFontScale());
+                fitLabelToWidth(label, width);
             }
 
             bool canAddCustom = stageTotalCount() - STAGE_TABLE_SIZE < CUSTOM_STAGE_LIMIT;
@@ -13931,11 +14006,6 @@ finally {
                 setExtraFromX(deckPoint.x);
                 return true;
             }
-            if (m_pressedTarget == HitTarget::Dht && stageSlot == 2) {
-                m_draggingDht = true;
-                setDhtFromX(deckPoint.x);
-                return true;
-            }
             if (m_pressedTarget == HitTarget::TickSlider) {
                 m_draggingSlider = true;
                 m_sliderRow = stageSlot;
@@ -14050,13 +14120,6 @@ finally {
             return;
         }
 
-        if (m_draggingDht) {
-            if (m_isOpen) {
-                setDhtFromX(m_deck->convertToNodeSpace(touch->getLocation()).x);
-            }
-            return;
-        }
-
         if (m_draggingSlider) {
             if (m_isOpen) {
                 setSliderFromX(m_deck->convertToNodeSpace(touch->getLocation()).x);
@@ -14138,12 +14201,6 @@ finally {
             m_extraRow = -1;
             m_pressedTarget = HitTarget::None;
             refreshFps();
-            return;
-        }
-
-        if (m_draggingDht) {
-            m_draggingDht = false;
-            m_pressedTarget = HitTarget::None;
             return;
         }
 
@@ -14305,7 +14362,6 @@ finally {
             saveCustomStages();
             saveOrbBuffer();
         }
-        m_draggingDht = false;
         if (m_isDraggingLauncher) {
             m_isDraggingLauncher = false;
             m_launcherLongPressed = false;
@@ -14786,14 +14842,8 @@ finally {
         }
         glass::clear(m_tabBar);
         auto drawPill = [this](float bottom, float height) {
-            drawCurvedRect(
-                m_tabBar,
-                CCRect(TAB_ITEM_X, bottom, TAB_ITEM_W, height),
-                10.f,
-                color4(accentColor(), 38),
-                color4(accentColor(), 112),
-                1.2f
-            );
+            drawCurvedRect(m_tabBar, CCRect(TAB_ITEM_X, bottom, TAB_ITEM_W, height), 12.f, color4(accentColor(), 52), color4(accentColor(), 0), 0.f);
+            drawCurvedRect(m_tabBar, CCRect(TAB_ITEM_X, bottom, 5.f, height), 0.f, color4(accentColor(), 255), color4(accentColor(), 0), 0.f);
         };
         float const lowest = tabSlotRect(TAB_COUNT - 1).origin.y;
         float const highest = tabSlotRect(0).origin.y;
@@ -14984,18 +15034,6 @@ finally {
         if (crossedSafe) {
             endTickEdit();
             showHighTicksPopup();
-        }
-    }
-
-    void AfterdavOverlay::setDhtFromX(float x) {
-        auto const rect = dhtRect(2);
-        float const ratio = std::clamp((x - rect.getMinX() - 8.f) / (rect.size.width - 16.f), 0.f, 1.f);
-        int const value = DHT_HORIZONS[static_cast<int>(std::lround(ratio * 4.f))];
-        auto& dht = dhtConfig();
-        if (value != dht.horizon) {
-            dht.horizon = value;
-            Mod::get()->setSavedValue<int64_t>("dht-horizon", value);
-            refresh();
         }
     }
 
@@ -15304,8 +15342,11 @@ finally {
             return HitTarget::SoundLibrary;
         }
         if (m_activeTab == 1) {
-            if (orbToggleHitRect().containsPoint(point)) {
-                return HitTarget::OrbToggle;
+            for (int cell = 0; cell < 2; ++cell) {
+                if (yesNoRect(STAGE_TIMING_ORB_Y, cell).containsPoint(point)) {
+                    if (stageSlot) { *stageSlot = cell; }
+                    return HitTarget::OrbToggle;
+                }
             }
             if (!orbBufferLocked() && tickValueRect(2).containsPoint(point)) {
                 if (stageSlot) { *stageSlot = 2; }
@@ -15321,8 +15362,8 @@ finally {
                     return HitTarget::TickAdjust;
                 }
             }
-            for (int index = 0; index < 4; ++index) {
-                if (dhtRect(index).containsPoint(point)) {
+            for (int index = 0; index < 2 + DHT_STAGE_COUNT; ++index) {
+                if ((index < 2 ? yesNoRect(STAGE_TIMING_DHT_Y, index) : dhtStageRect(index - 2)).containsPoint(point)) {
                     if (stageSlot) { *stageSlot = index; }
                     return HitTarget::Dht;
                 }
@@ -16001,6 +16042,8 @@ finally {
                         core.stage = state.stageIndex;
                         core.orbOn = state.orbBufferEnabled;
                         core.orbTicks = state.orbBufferTicks;
+                        core.dhtOn = dhtConfig().enabled;
+                        core.dhtStage = dhtConfig().stage;
                         for (int mode = 0; mode < MODE_TICK_COUNT; ++mode) {
                             core.modeTicks[mode] = modeTicksAt(mode);
                         }
@@ -16011,6 +16054,10 @@ finally {
                             setModeTicksAt(mode, core.modeTicks[mode]);
                         }
                         setStageIndex(core.stage);
+                        if (core.dhtStage >= 0) {
+                            setDhtStage(core.dhtStage);
+                            setDhtEnabled(core.dhtOn);
+                        }
                         setOrbBufferEnabled(core.orbOn);
                         if (!orbBufferLocked()) {
                             setOrbBufferTicks(core.orbTicks);
@@ -16060,7 +16107,7 @@ finally {
             case HitTarget::TutorialNext:
                 break;
             case HitTarget::OrbToggle:
-                setOrbBufferEnabled(!state.orbBufferEnabled);
+                setOrbBufferEnabled(m_pressedStageSlot == 0);
                 refresh();
                 break;
             case HitTarget::TickField: {
@@ -16115,27 +16162,15 @@ finally {
             case HitTarget::StageSlot:
                 setStageIndex(m_pressedStageSlot);
                 break;
-            case HitTarget::Dht: {
-                auto& dht = dhtConfig();
-                auto* mod = Mod::get();
-                if (m_pressedStageSlot == 0) {
-                    dht.enabled = !dht.enabled;
-                    mod->setSavedValue<bool>("dht-enabled", dht.enabled);
+            case HitTarget::Dht:
+                if (m_pressedStageSlot < 2) {
+                    setDhtEnabled(m_pressedStageSlot == 0);
                 }
-                else if (m_pressedStageSlot == 1) {
-                    dht.quality = (dht.quality + 1) % 3;
-                    mod->setSavedValue<int64_t>("dht-quality", dht.quality);
-                }
-                else if (m_pressedStageSlot == 3) {
-                    dht.autoRefresh = !dht.autoRefresh;
-                    mod->setSavedValue<bool>("dht-auto-refresh", dht.autoRefresh);
-                }
-                if (m_pressedStageSlot < 2 && g_dht.size()) {
-                    g_dht.clear();
+                else {
+                    setDhtStage(m_pressedStageSlot - 2);
                 }
                 refresh();
                 break;
-            }
             default:
                 break;
         }
@@ -17188,7 +17223,7 @@ finally {
 
     bool hazardShift(GameObject* gameObject, float& shiftX, float& shiftY) {
         auto const& config = dhtConfig();
-        if (!config.enabled || !g_dht.size() || !state.isEnabled || state.pathPlanning || state.simulationTick >= config.horizon) {
+        if (!config.active() || !g_dht.size() || !state.isEnabled || state.pathPlanning || state.simulationTick >= config.profile().horizon) {
             return false;
         }
         auto const key = reinterpret_cast<std::uintptr_t>(gameObject);
@@ -17198,7 +17233,7 @@ finally {
             return false;
         }
         auto const prediction = g_dht.predictAt(key, tick + static_cast<std::uint32_t>(state.simulationTick + 1));
-        if (!prediction.reliable || prediction.error > DHT_PROFILES[config.quality].maxError) {
+        if (!prediction.reliable || prediction.error > config.profile().maxError) {
             return false;
         }
         shiftX = prediction.x - gameObject->getPositionX();
@@ -17291,9 +17326,8 @@ finally {
 
     void observeHazards(PlayLayer* gameLayer, float playerX) {
         auto const& config = dhtConfig();
-        auto const& profile = DHT_PROFILES[config.quality];
-        int const stride = config.autoRefresh ? profile.stride : DHT_SLOW_STRIDE;
-        if (currentTick % stride != 0) {
+        auto const& profile = config.profile();
+        if (currentTick % profile.stride != 0) {
             return;
         }
         dvdht::Window window;
@@ -17311,7 +17345,7 @@ finally {
         CCRect const box = CCRect(full.origin.x + 0.5f, full.origin.y + 0.5f, full.size.width - 1.f, full.size.height - 1.f);
         float const x = box.getMidX();
         auto const& config = dhtConfig();
-        float const extraReach = config.enabled && state.isEnabled && !state.pathPlanning ? DHT_PROFILES[config.quality].ahead : 0.f;
+        float const extraReach = config.active() && state.isEnabled && !state.pathPlanning ? config.profile().ahead : 0.f;
         float const windowReach = std::max(HAZARD_REACH_X, extraReach) + HAZARD_DRIFT_SLACK;
         auto it = std::lower_bound(g_hazards.begin(), g_hazards.end(), x - windowReach,
             [](GhostHazard const& entry, float value) { return entry.x < value; });
@@ -20908,7 +20942,7 @@ class $modify(BufPlayerObject, PlayerObject) {
             if (state.isEnabled && state.ghostPlayer1 && gameLayer && (currentTick & 1) == 0) {
                 warmBufferCaches(gameLayer);
             }
-            if (dhtConfig().enabled && state.isEnabled && state.ghostPlayer1 && gameLayer) {
+            if (dhtConfig().active() && state.isEnabled && state.ghostPlayer1 && gameLayer) {
                 observeHazards(gameLayer, getPositionX());
             }
             if (((g_pathCfg.enabled && g_pathPrewarm) || state.isEnabled) && state.ghostPlayer1 && g_pathWarmed != state.ghostPlayer1 && gameLayer && currentTick > 2) {
