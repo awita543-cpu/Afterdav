@@ -5385,6 +5385,10 @@ finally {
         return CCRect(left + index * (width + 4.f), STAGE_TIMING_DHT_Y - 13.f, width, 26.f);
     }
 
+    CCRect yesNoRect(float centerY, int cell) {
+        return CCRect(LOG_X + 20.f + static_cast<float>(cell) * 47.f, centerY - 16.f, 46.f, 18.f);
+    }
+
     void drawYesNo(CCDrawNode* node, float centerY, bool on, ccColor3B tint) {
         for (int cell = 0; cell < 2; ++cell) {
             bool const selected = (cell == 0) == on;
@@ -5411,10 +5415,6 @@ finally {
 
     CCRect orbCardRect() {
         return CCRect(LOG_X + 12.f, STAGE_TIMING_ORB_Y - 19.f, CONTENT_WIDTH - 24.f, 38.f);
-    }
-
-    CCRect yesNoRect(float centerY, int cell) {
-        return CCRect(LOG_X + 20.f + static_cast<float>(cell) * 47.f, centerY - 16.f, 46.f, 18.f);
     }
 
     CCRect tickButtonRect(int row, int which) {
