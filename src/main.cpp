@@ -17649,7 +17649,7 @@ finally {
     };
 
     struct HazardCache {
-        std::vector<NearHazard> near;
+        std::vector<NearHazard> nearHazards;
         std::vector<NearHazard> wide;
         std::vector<NearHazard> moving;
         float low = 0.f;
@@ -17674,7 +17674,7 @@ finally {
 
     void fillHazardCache(float low, float high) {
         auto& cache = g_hazardCache;
-        cache.near.clear();
+        cache.nearHazards.clear();
         cache.wide.clear();
         cache.moving.clear();
         bool const tracking = dhtConfig().active() && g_dht.size();
@@ -17694,11 +17694,11 @@ finally {
                 continue;
             }
             cache.nearReach = std::max(cache.nearReach, item.reach);
-            cache.near.push_back(item);
+            cache.nearHazards.push_back(item);
         }
         auto const byPosition = [](NearHazard const& a, NearHazard const& b) { return a.x < b.x; };
-        if (!std::is_sorted(cache.near.begin(), cache.near.end(), byPosition)) {
-            std::sort(cache.near.begin(), cache.near.end(), byPosition);
+        if (!std::is_sorted(cache.nearHazards.begin(), cache.nearHazards.end(), byPosition)) {
+            std::sort(cache.nearHazards.begin(), cache.nearHazards.end(), byPosition);
         }
         cache.valid = true;
     }
@@ -17857,9 +17857,9 @@ finally {
             return objectTouchesRect(gameObject, target);
         };
         float const nearSpan = cache.nearReach;
-        auto it = std::lower_bound(cache.near.begin(), cache.near.end(), x - nearSpan,
+        auto it = std::lower_bound(cache.nearHazards.begin(), cache.nearHazards.end(), x - nearSpan,
             [](NearHazard const& entry, float value) { return entry.x < value; });
-        for (; it != cache.near.end() && it->x <= x + nearSpan; ++it) {
+        for (; it != cache.nearHazards.end() && it->x <= x + nearSpan; ++it) {
             if (hits(*it, 0.f)) {
                 return true;
             }

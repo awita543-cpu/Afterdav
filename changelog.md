@@ -8,6 +8,7 @@
 - Fix: Hazard deja de consumir el tiempo de búsqueda de Orb Buffer y Tick Saver revisando peligros fijos lejanos; la predicción de peligros en movimiento se mantiene igual.
 - Fix: el desenfoque y el efecto Liquid Glass se recuperan al volver del segundo plano o al cerrar ventanas.
 - Change: tras actualizar, Geode se reinicia en cuanto termina la instalación, sin espera.
+- Fix: corregido un error que impedía compilar en Windows.
 - Change: eliminada del repositorio la copia antigua de la versión 6.1.6 que venía dentro de la carpeta `Afterdav-main/`.
 
 # 6.2.1 — Hotfix de rendimiento
