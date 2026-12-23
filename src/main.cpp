@@ -17430,6 +17430,63 @@ finally {
     constexpr float HAZARD_DRIFT_SLACK = 150.f;
     constexpr size_t HAZARD_SYNC_SLICE = 256;
     constexpr unsigned HAZARD_REBUILD_GAP_FRAMES = 12;
+    constexpr float HAZARD_WIDE_REACH = 240.f;
+    constexpr float HAZARD_COVER_AHEAD = 900.f;
+
+    struct NearHazard {
+        float x;
+        float entryX;
+        float reach;
+        GameObject* object;
+    };
+
+    struct HazardCache {
+        std::vector<NearHazard> near;
+        std::vector<NearHazard> wide;
+        float low = 0.f;
+        float high = 0.f;
+        float nearReach = 0.f;
+        bool valid = false;
+        bool held = false;
+    };
+
+    HazardCache g_hazardCache;
+
+    struct HazardHold {
+        HazardHold() {
+            g_hazardCache.valid = false;
+            g_hazardCache.held = true;
+        }
+        ~HazardHold() {
+            g_hazardCache.valid = false;
+            g_hazardCache.held = false;
+        }
+    };
+
+    void fillHazardCache(float low, float high) {
+        auto& cache = g_hazardCache;
+        cache.near.clear();
+        cache.wide.clear();
+        cache.nearReach = 0.f;
+        cache.low = low;
+        cache.high = high;
+        auto it = std::lower_bound(g_hazards.begin(), g_hazards.end(), low,
+            [](GhostHazard const& entry, float value) { return entry.x < value; });
+        for (; it != g_hazards.end() && it->x <= high; ++it) {
+            NearHazard const item { it->object->getPositionX(), it->x, it->reach, it->object };
+            if (item.reach > HAZARD_WIDE_REACH) {
+                cache.wide.push_back(item);
+                continue;
+            }
+            cache.nearReach = std::max(cache.nearReach, item.reach);
+            cache.near.push_back(item);
+        }
+        auto const byPosition = [](NearHazard const& a, NearHazard const& b) { return a.x < b.x; };
+        if (!std::is_sorted(cache.near.begin(), cache.near.end(), byPosition)) {
+            std::sort(cache.near.begin(), cache.near.end(), byPosition);
+        }
+        cache.valid = true;
+    }
 
     bool hazardShift(GameObject* gameObject, float& shiftX, float& shiftY) {
         auto const& config = dhtConfig();
@@ -17482,6 +17539,7 @@ finally {
         if (!rebuild) {
             return;
         }
+        g_hazardCache.valid = false;
         g_hazardBuildFrame = hazardFrame;
         g_hazardSyncCursor = 0;
         if (!structural) {
@@ -17557,28 +17615,42 @@ finally {
         auto const& config = dhtConfig();
         float const extraReach = config.active() && state.isEnabled && !state.pathPlanning ? config.profile().ahead : 0.f;
         float const windowReach = std::max(HAZARD_REACH_X, extraReach) + HAZARD_DRIFT_SLACK;
-        auto it = std::lower_bound(g_hazards.begin(), g_hazards.end(), x - windowReach,
-            [](GhostHazard const& entry, float value) { return entry.x < value; });
-        for (; it != g_hazards.end() && it->x <= x + windowReach; ++it) {
-            auto* gameObject = it->object;
-            float const gap = std::fabs(gameObject->getPositionX() - x);
-            if (gap > it->reach + extraReach) {
-                continue;
+        float const low = x - windowReach;
+        float const high = x + windowReach;
+        auto& cache = g_hazardCache;
+        if (!cache.valid || low < cache.low || high > cache.high) {
+            fillHazardCache(low, high + HAZARD_COVER_AHEAD);
+        }
+        auto const hits = [&](NearHazard const& entry) {
+            if (entry.entryX < low || entry.entryX > high || std::fabs(entry.x - x) > entry.reach + extraReach) {
+                return false;
             }
+            auto* gameObject = entry.object;
             float shiftX = 0.f;
             float shiftY = 0.f;
             bool const shifted = hazardShift(gameObject, shiftX, shiftY);
-            if (std::fabs(gameObject->getPositionX() + shiftX - x) > it->reach) {
-                continue;
+            if (std::fabs(entry.x + shiftX - x) > entry.reach) {
+                return false;
             }
             if (gameObject->m_isDisabled || gameObject->m_isGroupDisabled || gameObject->m_isNoTouch) {
-                continue;
+                return false;
             }
             if (!state.harmlessObjects.empty() && state.harmlessObjects.contains(harmlessKey(gameObject, ghost))) {
-                continue;
+                return false;
             }
             CCRect const target = shifted ? CCRect(box.origin.x - shiftX, box.origin.y - shiftY, box.size.width, box.size.height) : box;
-            if (objectTouchesRect(gameObject, target)) {
+            return objectTouchesRect(gameObject, target);
+        };
+        float const nearSpan = cache.nearReach + extraReach;
+        auto it = std::lower_bound(cache.near.begin(), cache.near.end(), x - nearSpan,
+            [](NearHazard const& entry, float value) { return entry.x < value; });
+        for (; it != cache.near.end() && it->x <= x + nearSpan; ++it) {
+            if (hits(*it)) {
+                return true;
+            }
+        }
+        for (auto const& entry : cache.wide) {
+            if (hits(entry)) {
                 return true;
             }
         }
@@ -17648,6 +17720,9 @@ finally {
 
         auto const indexStart = std::chrono::steady_clock::now();
         indexHazards(gameLayer);
+        if (!g_hazardCache.held) {
+            g_hazardCache.valid = false;
+        }
         searchStartTime += std::chrono::steady_clock::now() - indexStart;
         float deltaTime = state.tickLengthSeconds;
         if (!(deltaTime > 0.001f && deltaTime < 2.0f)) {
@@ -18044,6 +18119,7 @@ finally {
 
     void clearOrbCache() {
         g_dht.clear();
+        g_hazardCache.valid = false;
         g_hazardOwner = nullptr;
         g_hazards.clear();
         g_hazardObjectsOwner = nullptr;
@@ -19318,6 +19394,7 @@ finally {
             return false;
         }
         WorkFloorReset workFloorReset;
+        HazardHold hazardHold;
         clickStartTime = std::chrono::steady_clock::now();
         searchStartTime = clickStartTime;
         g_simulationTimedOut = false;

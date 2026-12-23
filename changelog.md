@@ -1,3 +1,10 @@
+# 6.2.1 — Hotfix de rendimiento
+
+- Performance: al hacer spam, la predicción revisa muchos menos peligros en cada tick simulado, sobre todo en niveles cargados de pinchos y sierras. La asistencia, los ticks y la precisión no cambian.
+- Performance: VSync agresivo ya no repite en cada frame la lectura de su ajuste.
+- Performance: en Android, VSync agresivo consulta la frecuencia de la pantalla con mucho menos trabajo, para evitar micro tirones periódicos.
+- Performance: en Windows, cuando el sistema ignora VSync, la frecuencia del monitor ya no se consulta en cada frame.
+
 # 6.2.0 — Nueva ayuda
 
 Nuevo parche

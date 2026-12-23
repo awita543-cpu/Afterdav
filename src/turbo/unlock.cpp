@@ -72,13 +72,14 @@ struct Steady {
     int savedSwap = -1;
     int hzTick = 0;
     float hz = 0.f;
+    int modeTick = 0;
+    double modeInterval = 0.0;
     Clock::time_point last{};
 };
 
 Steady g_vs;
 
 struct VsyncRead {
-    unsigned frame = 0;
     bool loaded = false;
     bool enabled = false;
 };
@@ -87,27 +88,12 @@ VsyncRead g_vsyncRead;
 
 #if defined(GEODE_IS_ANDROID)
 
-float androidRefreshRate() {
-    using Count = jint (*)(JavaVM**, jsize, jsize*);
-    static auto const count = reinterpret_cast<Count>(dlsym(RTLD_DEFAULT, "JNI_GetCreatedJavaVMs"));
-    if (!count) {
-        return 0.f;
-    }
-    JavaVM* vm = nullptr;
-    jsize found = 0;
-    if (count(&vm, 1, &found) != JNI_OK || found < 1 || !vm) {
-        return 0.f;
-    }
-    JNIEnv* env = nullptr;
-    if (vm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6) != JNI_OK || !env) {
-        return 0.f;
-    }
+jobject acquireDisplay(JNIEnv* env) {
     auto const clear = [env]() {
         if (env->ExceptionCheck()) {
             env->ExceptionClear();
         }
     };
-    float rate = 0.f;
     jclass thread = env->FindClass("android/app/ActivityThread");
     clear();
     jobject app = nullptr;
@@ -151,20 +137,7 @@ float androidRefreshRate() {
             env->DeleteLocalRef(manager);
         }
     }
-    if (display) {
-        jclass type = env->FindClass("android/view/Display");
-        clear();
-        jmethodID getRate = type ? env->GetMethodID(type, "getRefreshRate", "()F") : nullptr;
-        clear();
-        if (getRate) {
-            rate = env->CallFloatMethod(display, getRate);
-            clear();
-        }
-        if (type) {
-            env->DeleteLocalRef(type);
-        }
-    }
-    for (jobject local : { display, service, app }) {
+    for (jobject local : { service, app }) {
         if (local) {
             env->DeleteLocalRef(local);
         }
@@ -172,20 +145,72 @@ float androidRefreshRate() {
     if (thread) {
         env->DeleteLocalRef(thread);
     }
+    return display;
+}
+
+float androidRefreshRate() {
+    using Count = jint (*)(JavaVM**, jsize, jsize*);
+    static auto const count = reinterpret_cast<Count>(dlsym(RTLD_DEFAULT, "JNI_GetCreatedJavaVMs"));
+    static JavaVM* vm = nullptr;
+    static jobject screen = nullptr;
+    static jmethodID getRate = nullptr;
+    if (!vm) {
+        jsize found = 0;
+        if (!count || count(&vm, 1, &found) != JNI_OK || found < 1) {
+            vm = nullptr;
+            return 0.f;
+        }
+    }
+    JNIEnv* env = nullptr;
+    if (vm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6) != JNI_OK || !env) {
+        return 0.f;
+    }
+    auto const clear = [env]() {
+        if (env->ExceptionCheck()) {
+            env->ExceptionClear();
+        }
+    };
+    if (!screen) {
+        jobject local = acquireDisplay(env);
+        if (!local) {
+            return 0.f;
+        }
+        jclass type = env->FindClass("android/view/Display");
+        clear();
+        getRate = type ? env->GetMethodID(type, "getRefreshRate", "()F") : nullptr;
+        clear();
+        if (getRate) {
+            screen = env->NewGlobalRef(local);
+        }
+        if (type) {
+            env->DeleteLocalRef(type);
+        }
+        env->DeleteLocalRef(local);
+        if (!screen) {
+            return 0.f;
+        }
+    }
+    float const rate = env->CallFloatMethod(screen, getRate);
+    if (env->ExceptionCheck()) {
+        env->ExceptionClear();
+        env->DeleteGlobalRef(screen);
+        screen = nullptr;
+        return 0.f;
+    }
     return rate > 1.f && rate < 1000.f ? rate : 0.f;
 }
 
 #endif
 
 bool vsyncRead() {
-    auto* director = CCDirector::sharedDirector();
-    unsigned const frame = director ? director->getTotalFrames() : 0u;
-    if (g_vsyncRead.loaded && g_vsyncRead.frame == frame) {
+    if (g_vsyncRead.loaded) {
         return g_vsyncRead.enabled;
     }
     auto* mod = Mod::get();
-    g_vsyncRead.enabled = mod && mod->getSavedValue<bool>(KEY_VSYNC, false);
-    g_vsyncRead.frame = frame;
+    if (!mod) {
+        return false;
+    }
+    g_vsyncRead.enabled = mod->getSavedValue<bool>(KEY_VSYNC, false);
     g_vsyncRead.loaded = true;
     return g_vsyncRead.enabled;
 }
@@ -568,10 +593,16 @@ static void beginUnlockFrame() {
 
 [[maybe_unused]] static double vsyncFallback() {
 #if defined(GEODE_IS_WINDOWS)
-    DEVMODEW mode{};
-    mode.dmSize = sizeof(mode);
-    if (EnumDisplaySettingsW(nullptr, ENUM_CURRENT_SETTINGS, &mode) && mode.dmDisplayFrequency > 1) {
-        return 1.0 / static_cast<double>(mode.dmDisplayFrequency);
+    if (g_vs.modeTick-- <= 0) {
+        g_vs.modeTick = 180;
+        DEVMODEW mode{};
+        mode.dmSize = sizeof(mode);
+        g_vs.modeInterval = EnumDisplaySettingsW(nullptr, ENUM_CURRENT_SETTINGS, &mode) && mode.dmDisplayFrequency > 1
+            ? 1.0 / static_cast<double>(mode.dmDisplayFrequency)
+            : 0.0;
+    }
+    if (g_vs.modeInterval > 0.0) {
+        return g_vs.modeInterval;
     }
 #endif
     if (g_vs.hz > 1.f) {
