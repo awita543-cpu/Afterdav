@@ -1,3 +1,13 @@
+# 6.2.0 — Correcciones de interfaz y configs
+
+- Fix: los nombres y autores de CONFIGS aceptan ñ, vocales acentuadas, comas, guiones y puntuación habitual; el campo usa la fuente del mod y el límite cuenta caracteres, no bytes.
+- Fix: el botón SÍ / NO de Orb Buffer ya no pisa su etiqueta.
+- Fix: en Unlock FPS, el texto informativo ya no queda debajo de la casilla de FPS.
+- UI: Liquid Glass con más transparencia, más desenfoque, bordes más marcados, y reflejo y sombra en los botones. El estilo clásico no cambia.
+- UI: el botón ? se resalta con un color contrastado según el tema y un anillo animado (sin animación en modo patata).
+- UI: el tutorial muestra recreaciones de botones, interruptores, barras y colores, y tiene un paso nuevo para Orb Buffer y Hazard.
+- Fix: corregida una letra errónea en el tutorial en español.
+
 # 6.2.0 — Interfaz y comunidad
 
 - New: Dynamic Hazard Tracking se activa y desactiva con botones SÍ / NO.

@@ -227,8 +227,21 @@ namespace {
         std::string data;
     };
 
+    constexpr char const* NAME_CHARS =
+        "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZñÑáéíóúÁÉÍÓÚ0123456789 ,.-_()!?¿¡'\"#+&:/*@%$[]";
+
+    std::string clip(std::string const& value, int limit) {
+        size_t end = 0;
+        for (int count = 0; end < value.size() && count < limit; ++count) {
+            do {
+                ++end;
+            } while (end < value.size() && (static_cast<unsigned char>(value[end]) & 0xC0) == 0x80);
+        }
+        return value.substr(0, end);
+    }
+
     std::string tidy(std::string value) {
-        std::erase_if(value, [](char c) { return c == ';' || c == '=' || c == '\n' || c == '\r'; });
+        std::erase_if(value, [](unsigned char c) { return c < 32 || c == 127 || c == ';' || c == '=' || c == '<' || c == '>'; });
         return value;
     }
 
@@ -507,7 +520,7 @@ namespace {
             request.userAgent("Afterdav-Configs");
             if (method != "GET") {
                 request.header("x-owner-token", ownerToken());
-                request.header("Content-Type", "application/json");
+                request.header("Content-Type", "application/json; charset=utf-8");
             }
             if (!body.empty()) {
                 request.bodyString(body);
@@ -570,10 +583,16 @@ namespace {
             auto const size = CCDirector::get()->getWinSize();
             CCPoint const center(size.width / 2.f, size.height / 2.f);
             auto input = [&](char const* hint, int limit, std::string const& value, float y) {
-                auto field = TextInput::create(260.f, hint);
-                field->setCommonFilter(CommonFilter::Name);
-                field->setMaxCharCount(limit);
-                field->setString(value);
+                auto field = TextInput::create(260.f, hint, "afterdav-body.fnt"_spr);
+                field->setFilter(NAME_CHARS);
+                field->setMaxCharCount(limit * 2);
+                field->setString(clip(value, limit));
+                field->setCallback([field, limit](std::string const& typed) {
+                    auto const clipped = clip(typed, limit);
+                    if (clipped != typed) {
+                        field->setString(clipped);
+                    }
+                });
                 field->setPosition({ center.x, y });
                 m_rows->addChild(field);
                 return field;
@@ -626,8 +645,8 @@ namespace {
             if (m_busy || !m_nameInput || !m_authorInput) {
                 return;
             }
-            std::string const name = tidy(m_nameInput->getString());
-            std::string const author = tidy(m_authorInput->getString());
+            std::string const name = clip(tidy(m_nameInput->getString()), 24);
+            std::string const author = clip(tidy(m_authorInput->getString()), 16);
             if (name.empty() || author.empty()) {
                 status(text("Fill in both fields", "Completa los dos campos"));
                 return;

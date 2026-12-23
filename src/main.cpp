@@ -4730,7 +4730,7 @@ finally {
         constexpr float POWER = 3.f;
         constexpr float BLUR_RADIUS = 2.f;
         constexpr float DOWNSCALE = 0.5f;
-        constexpr int BLUR_ITERATIONS = 2;
+        constexpr int BLUR_ITERATIONS = 3;
         constexpr int BATCH_TAG = 0x61A55;
 
         GLuint g_lensProgram = 0;
@@ -5313,21 +5313,29 @@ finally {
         bool const control = minSide <= 64.f;
         if (control || !getUIGlass() || !glass::ensurePrograms()) {
             drawCurvedRectFlat(node, rect, radius, fill, border, borderWidth);
+            if (control && minSide >= 16.f && getUIGlass()) {
+                float const inset = std::min(std::max(radius, 3.f), rect.size.width * 0.25f);
+                float const left = rect.getMinX() + inset;
+                float const right = rect.getMaxX() - inset;
+                drawCurvedRectFlat(node, CCRect(rect.origin.x + 1.5f, rect.getMidY(), rect.size.width - 3.f, rect.size.height * 0.5f - 1.5f), std::min(radius, rect.size.height * 0.25f), { 1.f, 1.f, 1.f, 0.07f }, { 0.f, 0.f, 0.f, 0.f }, 0.f);
+                node->drawSegment(CCPoint(left, rect.getMaxY() - 1.2f), CCPoint(right, rect.getMaxY() - 1.2f), 0.8f, { 1.f, 1.f, 1.f, 0.38f });
+                node->drawSegment(CCPoint(left, rect.getMinY() - 1.f), CCPoint(right, rect.getMinY() - 1.f), 1.f, { 0.f, 0.f, 0.f, 0.3f });
+            }
             return;
         }
         glass::Shape shape;
         shape.rect = rect;
         shape.radius = 3.f;
-        shape.floor = floorAmount >= 0.f ? std::clamp(floorAmount, 0.f, 1.f) : 0.66f;
+        shape.floor = floorAmount >= 0.f ? std::clamp(floorAmount, 0.f, 1.f) : 0.48f;
         ccColor3B const accent = accentColor();
         float const accentMix = 0.28f;
         shape.tint = {
             (fill.r + (accent.r - fill.r) * accentMix) / 255.f,
             (fill.g + (accent.g - fill.g) * accentMix) / 255.f,
             (fill.b + (accent.b - fill.b) * accentMix) / 255.f,
-            std::clamp(fill.a * (1.1f), 0.03f, 0.94f)
+            std::clamp(fill.a * 0.8f, 0.03f, 0.9f)
         };
-        shape.rim = std::clamp(border.a * 0.9f + 0.f, 0.05f, 0.4f);
+        shape.rim = std::clamp(border.a * 1.2f + 0.2f, 0.2f, 0.8f);
         shape.lift = 0.f;
         if (auto* batch = glass::batchFor(node)) {
             batch->shapes.push_back(shape);
@@ -5386,7 +5394,7 @@ finally {
     }
 
     CCRect yesNoRect(float centerY, int cell) {
-        return CCRect(LOG_X + 20.f + static_cast<float>(cell) * 47.f, centerY - 16.f, 46.f, 18.f);
+        return CCRect(LOG_X + 20.f + static_cast<float>(cell) * 47.f, centerY - 17.f, 46.f, 17.f);
     }
 
     void drawYesNo(CCDrawNode* node, float centerY, bool on, ccColor3B tint) {
@@ -6128,6 +6136,60 @@ finally {
         return button;
     }
 
+    float perceivedLight(ccColor3B color) {
+        return 0.299f * color.r + 0.587f * color.g + 0.114f * color.b;
+    }
+
+    ccColor3B helpFill() {
+        ccColor3B const accent = accentColor();
+        float const surface = perceivedLight(getUISurfaceColor());
+        if (std::abs(perceivedLight(accent) - surface) >= 90.f) {
+            return accent;
+        }
+        float const goal = surface < 128.f ? 255.f : 0.f;
+        auto const mix = [goal](GLubyte value) {
+            return static_cast<GLubyte>(value + (goal - value) * 0.6f);
+        };
+        return ccColor3B{ mix(accent.r), mix(accent.g), mix(accent.b) };
+    }
+
+    ccColor3B helpInk() {
+        return perceivedLight(helpFill()) > 140.f ? ccColor3B{ 12, 12, 16 } : ccColor3B{ 255, 255, 255 };
+    }
+
+    void highlightHelp(CCNode* button) {
+        if (!button) {
+            return;
+        }
+        CCSize const size = button->getContentSize();
+        ccColor3B const fill = helpFill();
+        ccColor4F const none = { 0.f, 0.f, 0.f, 0.f };
+        bool const glassStyle = getUIGlass();
+        auto* disc = makeDrawNode();
+        drawCurvedRectFlat(disc, CCRect(0.f, 0.f, size.width, size.height), 10.f, color4(fill, glassStyle ? 222 : 255), glassStyle ? color4(255, 255, 255, 190) : color4(fill, 255), 1.f);
+        if (glassStyle) {
+            disc->drawSegment(CCPoint(8.f, size.height - 3.f), CCPoint(size.width - 8.f, size.height - 3.f), 1.f, { 1.f, 1.f, 1.f, 0.55f });
+        }
+        button->addChild(disc, 1);
+        auto* ring = makeDrawNode();
+        float const halfW = size.width * 0.5f + 2.f;
+        float const halfH = size.height * 0.5f + 2.f;
+        drawCurvedRectFlat(ring, CCRect(-halfW, -halfH, halfW * 2.f, halfH * 2.f), 12.f, none, color4(fill, 210), 1.5f);
+        ring->setPosition(CCPoint(size.width * 0.5f, size.height * 0.5f));
+        button->addChild(ring, 1);
+        if (!potatoMode()) {
+            ring->runAction(CCRepeatForever::create(CCSequence::create(
+                CCEaseSineInOut::create(CCScaleTo::create(0.7f, 1.08f)),
+                CCEaseSineInOut::create(CCScaleTo::create(0.7f, 1.f)),
+                nullptr
+            )));
+        }
+        if (auto* mark = makeLabel("?", true, 0.7f, helpInk())) {
+            mark->setPosition(CCPoint(size.width * 0.5f, size.height * 0.5f));
+            button->addChild(mark, 2);
+        }
+    }
+
     constexpr int HEADER_BACK_TAG = 77;
 
     void styleHeaderButton(CCNode* button, CCLabelBMFont* label, bool on) {
@@ -6372,6 +6434,7 @@ finally {
     constexpr int TF_FPSBOX = 20;
     constexpr int TF_SIMPLEBOX = 21;
     constexpr int TF_BOOSTBOX = 22;
+    constexpr int TF_SWITCHES = 23;
 
     int tutorialTabFor(int kind) {
         if (kind >= TF_TAB0 && kind <= TF_TAB2) { return kind - TF_TAB0; }
@@ -6381,6 +6444,18 @@ finally {
         return -1;
     }
 
+    enum class DemoKind { Button, Active, Switch, Bar, Colors };
+
+    struct Demo {
+        DemoKind kind;
+        std::string caption;
+        std::string note;
+        float value = 0.f;
+    };
+
+    constexpr int DEMO_COLUMNS = 4;
+    constexpr float DEMO_ROW_H = 54.f;
+
     struct TutorialStep {
         std::string title;
         int tab;
@@ -6389,7 +6464,12 @@ finally {
         bool tap;
         int focus;
         int cursor2;
+        std::vector<Demo> demos {};
     };
+
+    float tutorialDemoHeight(size_t count) {
+        return count == 0 ? 0.f : DEMO_ROW_H * static_cast<float>((count + DEMO_COLUMNS - 1) / DEMO_COLUMNS) + 8.f;
+    }
 
     std::vector<TutorialStep> tutorialSteps() {
         bool const mobile = isMobileHost();
@@ -6409,12 +6489,23 @@ finally {
             T("order: stage, modes, spam, fps, log and settings.", "orden: etapa, modos, spam, fps, registro y ajustes."),
             T("the tour goes through them in that same order.", "este recorrido las explica en ese mismo orden."),
         }, TF_NONE, false, TF_SIDEBAR, TF_NONE });
+        steps.back().demos = {
+            { DemoKind::Active, "stage", T("selected section", "sección abierta") },
+            { DemoKind::Button, "modes", T("tap to open", "toca para abrir") },
+            { DemoKind::Button, "fps", T("performance", "rendimiento") },
+            { DemoKind::Button, "settings", T("look and sound", "aspecto y sonido") },
+        };
         steps.push_back({ T("quick buttons", "botones rápidos"), -1, {
             T("three buttons sit at the bottom of the side menu.", "tres botones están al fondo del menú lateral."),
             T("mini shrinks the panel into a small floating card.", "mini encoge el panel en una tarjeta flotante."),
             T("conf opens the full customization window.", "conf abre la ventana completa de personalización."),
             T("EN / ES switches the language of the whole panel.", "EN / ES cambia el idioma de todo el panel."),
         }, TF_NONE, false, TF_FOOTER, TF_NONE });
+        steps.back().demos = {
+            { DemoKind::Button, "mini", T("small card", "tarjeta pequeña") },
+            { DemoKind::Button, "conf", T("customize", "personalizar") },
+            { DemoKind::Button, es ? "EN" : "ES", T("language", "idioma") },
+        };
         steps.push_back({ T("the panel", "el panel"), -1, {
             T("the game pauses while this panel is open.", "el juego se pausa mientras este panel está abierto."),
             mobile ? T("close it any time with the x in the top right.", "ciérralo cuando quieras con la x de arriba a la derecha.")
@@ -6423,6 +6514,11 @@ finally {
             T("? explains the section you are on.", "? explica la sección en la que estás."),
             T("tap the AfterDav logo any time to replay this tour.", "toca el logo de AfterDav para repetir este recorrido."),
         }, TF_DISMISS, false, TF_HEADER, TF_NONE });
+        steps.back().demos = {
+            { DemoKind::Active, "buffer on", T("buffer status", "estado del buffer") },
+            { DemoKind::Active, "?", T("section help", "ayuda de la sección") },
+            { DemoKind::Button, "x", T("close panel", "cerrar panel") },
+        };
         steps.push_back({ T("stage", "etapa"), -1, {
             T("a stage is how far AfterDav may delay a click to fix it.", "una etapa es cuánto puede retrasar AfterDav un clic para corregirlo."),
             T("the numbers are ticks: 4 ticks is one frame at 60 fps.", "los números son ticks: 4 ticks es un frame a 60 fps."),
@@ -6431,6 +6527,12 @@ finally {
                    : (es ? fmt::format("toca una etapa para cambiar, o pulsa {} para rotar.", stageKey()) : fmt::format("tap a stage to switch, or press {} to cycle.", stageKey())),
             T("the last stage is off, so your clicks are left untouched.", "la última etapa está apagada: tus clics no se tocan."),
         }, TF_TAB1, true, TF_STAGETRACK, TF_NONE });
+        steps.back().demos = {
+            { DemoKind::Button, "tight", T("low delay", "poco retraso") },
+            { DemoKind::Active, "flow", T("selected", "elegida") },
+            { DemoKind::Button, "ultra", T("high delay", "mucho retraso") },
+            { DemoKind::Button, "raw", T("last stage", "última etapa") },
+        };
         steps.push_back({ T("custom stages", "etapas personalizadas"), 1, {
             T("tap + custom to copy the selected stage (up to 4).", "toca + custom para copiar la etapa elegida (hasta 4)."),
             T("then drag the slider, tap the number and type, or use", "luego arrastra la barra, toca el número y escribe, o usa"),
@@ -6438,12 +6540,37 @@ finally {
             T("remove deletes the selected custom stage.", "quitar borra la etapa personalizada elegida."),
             T("going over 120 ticks may lag or work worse.", "pasar de 120 ticks puede dar lag o funcionar peor."),
         }, TF_CUSTOM, false, TF_CUSTOM, TF_SLIDER });
+        steps.back().demos = {
+            { DemoKind::Button, "+ custom", T("new stage", "nueva etapa") },
+            { DemoKind::Button, "remove", T("delete it", "la borra") },
+            { DemoKind::Button, "-5", T("less ticks", "menos ticks") },
+            { DemoKind::Button, "+5", T("more ticks", "más ticks") },
+            { DemoKind::Bar, "", T("drag to set", "arrastra para fijar"), 0.4f },
+        };
+        steps.push_back({ T("orb buffer and hazard", "orb buffer y peligros"), 1, {
+            T("each switch has YES and NO: the filled one is active.", "cada interruptor tiene SÍ y NO: el relleno es el activo."),
+            T("orb buffer holds its own delay: set it with the bar or -5 / +5.", "orb buffer tiene su propio retraso: usa la barra o -5 / +5."),
+            T("hazard tracking predicts hazards that are moving.", "hazard predice los peligros que se mueven."),
+            T("pick tight to ultra to set how far it looks. raw does not predict.", "elige de tight a ultra cuánto mira. raw no predice."),
+        }, TF_NONE, false, TF_SWITCHES, TF_NONE });
+        steps.back().demos = {
+            { DemoKind::Switch, "", T("on", "encendido"), 1.f },
+            { DemoKind::Switch, "", T("off", "apagado") },
+            { DemoKind::Bar, "", T("orb ticks", "ticks de orb"), 0.25f },
+            { DemoKind::Active, "flow", T("hazard stage", "etapa de hazard") },
+        };
         steps.push_back({ T("modes", "modos"), 3, {
             T("ticks per mode lets each vehicle use its own delay.", "ticks por modo deja que cada vehículo use su propio retraso."),
             T("cube, ship, ball, ufo, wave, robot, spider and swing.", "cube, nave, ball, ufo, wave, robot, spider y swing."),
             T("auto means it follows the current stage.", "auto significa que sigue la etapa actual."),
             T("top row -5 / +5, bottom row - / +, tap a tile for auto.", "arriba -5 / +5, abajo - / +, toca un recuadro para auto."),
         }, TF_NONE, false, TF_TAB3, TF_NONE });
+        steps.back().demos = {
+            { DemoKind::Button, "cube", T("auto: follows", "auto: sigue etapa") },
+            { DemoKind::Active, "wave", T("own delay", "retraso propio") },
+            { DemoKind::Button, "-5", T("top row", "fila de arriba") },
+            { DemoKind::Button, "+", T("bottom row", "fila de abajo") },
+        };
         TutorialStep spamStep{ T("spam assist", "asistente de spam"), 4, {
             T("spam assist clicks for you at a steady, even rate.", "el asistente de spam clickea por ti a un ritmo constante."),
             T("hold your spam and it takes over. stop and you", "mantén tu spam y toma el control. al parar,"),
@@ -6451,6 +6578,11 @@ finally {
             T("trigger cps is how fast you must spam to start it (3 to 50).", "cps de activación: qué tan rápido debes spamear para iniciarlo (3 a 50)."),
             T("each mode tile turns it on or off and sets its cps.", "cada recuadro de modo lo activa o apaga y fija sus cps."),
         }, TF_NONE, false, TF_TAB4, TF_NONE };
+        spamStep.demos = {
+            { DemoKind::Active, "wave", T("filled: on", "relleno: activo") },
+            { DemoKind::Button, "ship", T("off", "apagado") },
+            { DemoKind::Bar, "", T("trigger cps", "cps de activación"), 0.3f },
+        };
         if (!mobile) {
             spamStep.lines.push_back(T("f7 (default) turns spam assist on or off anywhere.", "f7 (por defecto) activa o apaga el spam assist en cualquier lugar."));
         }
@@ -6463,6 +6595,16 @@ finally {
             T("blurry smooths it, pixelated keeps hard pixels, mixed blends.", "borroso suaviza, pixelado deja píxeles duros, mixto combina."),
             T("msaa 4x smooths jagged edges (pc only). 100% changes nothing.", "msaa 4x suaviza bordes dentados (solo pc). 100% no cambia nada."),
         }, TF_TAB5, true, TF_FPSBOX, TF_NONE });
+        steps.back().demos = {
+            { DemoKind::Button, "-", T("lower", "bajar") },
+            { DemoKind::Bar, "", T("resolution 70%", "resolución 70%"), 0.62f },
+            { DemoKind::Button, "+", T("raise", "subir") },
+            { DemoKind::Button, "50%", T("preset", "preset") },
+            { DemoKind::Active, "blurry", T("smooth", "suaviza") },
+            { DemoKind::Button, "pixelated", T("hard pixels", "píxeles duros") },
+            { DemoKind::Button, "mixed", T("both", "combina") },
+            { DemoKind::Button, "msaa 4x", T("pc only", "solo pc") },
+        };
         steps.push_back({ T("fps: simple mode", "fps: modo simple"), 5, {
             T("simple mode removes what you do not need, to gain fps.", "el modo simple quita lo que no necesitas para ganar fps."),
             T("the big button turns it on or off. while it is off nothing changes.", "el botón grande lo activa o apaga. apagado no cambia nada."),
@@ -6472,6 +6614,14 @@ finally {
             T("all but wave picks everything except the wave. none clears all.", "todo menos wave elige todo menos el wave. ninguno limpia todo."),
             T("every option works alone, so you can pick only one.", "cada opción funciona sola, así que puedes elegir solo una."),
         }, TF_NONE, false, TF_SIMPLEBOX, TF_NONE });
+        steps.back().demos = {
+            { DemoKind::Active, T("simple mode", "modo simple"), T("main switch", "botón principal") },
+            { DemoKind::Button, T("all but wave", "todo menos wave"), T("select all", "elegir todo") },
+            { DemoKind::Button, T("none", "ninguno"), T("clear", "limpiar") },
+            { DemoKind::Active, T("better culling", "mejor culling"), T("filled: on", "relleno: activo") },
+            { DemoKind::Button, T("hide wave trail", "ocultar wave"), T("off", "apagado") },
+            { DemoKind::Button, "shadow mode", T("layout view", "vista layout") },
+        };
         steps.push_back({ T("fps: boost", "fps: boost"), 5, {
             T("boost has the heavy level tools. every tile works alone.", "boost tiene las herramientas para niveles pesados. cada recuadro funciona solo."),
             T("frame extrapolation skips drawing some frames and moves the last one with the camera.", "la extrapolación de frames omite dibujar algunos frames y mueve el último con la cámara."),
@@ -6480,6 +6630,12 @@ finally {
             T("particle budget draws only a few particle systems per frame. limit sets how many.", "el límite de partículas dibuja solo unos pocos sistemas por frame. tope fija cuántos."),
             T("auto lite hides effects by itself when the game is slow and brings them back after.", "auto lite oculta efectos solo cuando el juego va lento y los devuelve después."),
         }, TF_NONE, false, TF_BOOSTBOX, TF_NONE });
+        steps.back().demos = {
+            { DemoKind::Active, T("extrapolation", "extrapolación"), T("on", "activo") },
+            { DemoKind::Button, T("dynamic resolution", "resolución dinámica"), T("off", "apagado") },
+            { DemoKind::Button, "auto lite", T("off", "apagado") },
+            { DemoKind::Bar, "", T("ratio / floor / limit", "ratio / mínimo / tope"), 0.5f },
+        };
         TutorialStep logStep{ T("log", "registro"), -1, {
             T("a live feed of what AfterDav is doing:", "un registro en vivo de lo que hace AfterDav:"),
             T("stage changes, predictions and update checks.", "cambios de etapa, predicciones y actualizaciones."),
@@ -6487,6 +6643,12 @@ finally {
             T("the chips at the bottom show which extras are on:", "las etiquetas de abajo muestran qué extras están activos:"),
             T("console, wave and path.", "consola, wave y ruta."),
         }, TF_TAB0, true, TF_LOGPANE, TF_COPY };
+        logStep.demos = {
+            { DemoKind::Button, "copy", T("copy the log", "copia el registro") },
+            { DemoKind::Active, "console", T("extra on", "extra activo") },
+            { DemoKind::Button, "wave", T("extra off", "extra apagado") },
+            { DemoKind::Button, "path", T("extra off", "extra apagado") },
+        };
         if (!mobile) {
             logStep.lines.push_back(T("terminal opens the log in its own window.", "terminal abre el registro en su propia ventana."));
         }
@@ -6498,17 +6660,28 @@ finally {
             T("credits (top right) shows who helped make this.", "créditos (arriba a la derecha) muestra quién ayudó."),
             T("export copies your tuning as json, import loads it back.", "exportar copia tu ajuste como json, importar lo carga."),
         }, TF_TAB2, true, TF_SWATCHES, TF_CONFIG });
+        steps.back().demos = {
+            { DemoKind::Colors, "", T("theme colors", "colores del tema") },
+            { DemoKind::Button, "glass", T("style", "estilo") },
+            { DemoKind::Button, "sounds", T("click sound", "sonido del clic") },
+            { DemoKind::Button, "export", T("copy setup", "copia ajustes") },
+            { DemoKind::Button, "import", T("load setup", "carga ajustes") },
+            { DemoKind::Button, "credits", T("authors", "autores") },
+        };
         steps.push_back({ T("you're all set", "¡todo listo!"), -1, {
             T("that's everything.", "eso es todo."),
             T("tap ? any time for help on the section you are in.", "toca ? cuando quieras para ver ayuda de la sección actual."),
-            T("interface sounds can be turned off in the mod settings.", "los sonidos de interfaz se apagan в los ajustes del mod."),
+            T("interface sounds can be turned off in the mod settings.", "los sonidos de interfaz se apagan en los ajustes del mod."),
             T("tap the AfterDav logo to see this tour again.", "toca el logo de AfterDav para ver este recorrido otra vez."),
         }, TF_HELP, false, TF_LOGO, TF_FOOTER });
+        steps.back().demos = {
+            { DemoKind::Active, "?", T("help any time", "ayuda siempre") },
+        };
         return steps;
     }
 
-    float tutorialCardHeight(size_t lineCount) {
-        return 142.f + 22.f * static_cast<float>(lineCount);
+    float tutorialCardHeight(size_t lineCount, size_t demoCount) {
+        return 142.f + 22.f * static_cast<float>(lineCount) + tutorialDemoHeight(demoCount);
     }
 
     CCRect tutorialSkipRect(CCPoint const& origin) {
@@ -6531,6 +6704,7 @@ finally {
             case TF_FPSBOX: return CCRect(SPAM_INNER_X - 4.f, FPS_SWITCH_Y - 4.f, SPAM_INNER_W + 8.f, SPAM_CHIP_Y + SPAM_CHIP_H - FPS_SWITCH_Y + 10.f);
             case TF_BOOSTBOX: return CCRect(SPAM_INNER_X - 4.f, BOOST_ROW_Y[4] - 6.f, SPAM_INNER_W + 8.f, BOOST_ROW_Y[0] + BOOST_ROW_H - BOOST_ROW_Y[4] + 12.f);
             case TF_SIMPLEBOX: return CCRect(SPAM_INNER_X - 4.f, SIMPLE_SHADOW_Y - 6.f, SPAM_INNER_W + 8.f, SIMPLE_TOP_Y + SIMPLE_TOP_H - SIMPLE_SHADOW_Y + 12.f);
+            case TF_SWITCHES: return CCRect(LOG_X + 12.f, STAGE_TIMING_DHT_Y - 19.f, CONTENT_WIDTH - 24.f, STAGE_TIMING_ORB_Y - STAGE_TIMING_DHT_Y + 38.f);
             case TF_HELP: return CCRect(HELP_X, HELP_Y, HELP_W, DISMISS_HEIGHT);
             case TF_LANG: return CCRect(LANG_X, FOOT_Y, LANG_W, FOOT_H);
             case TF_DISMISS: return CCRect(DISMISS_X, DISMISS_Y, DISMISS_WIDTH, DISMISS_HEIGHT);
@@ -8319,6 +8493,10 @@ finally {
                         break;
                     }
                     case Look::Button:
+                        if (item.hit == Hit::Help) {
+                            drawCurvedRectFlat(m_bg, rect, itemRadius, color4(helpFill(), A(pressed ? 190 : 255)), color4(255, 255, 255, A(style == 1 ? 190 : 90)), 1.5f);
+                            break;
+                        }
                         drawCurvedRectFlat(m_bg, rect, itemRadius, color4(accentColor(), A(pressed ? 70 : 32)), color4(accentColor(), A(130)), 1.f);
                         break;
                     case Look::Minus:
@@ -8451,7 +8629,7 @@ finally {
                         break;
                     }
                     case Look::Button:
-                        addLabel(item.text, true, 0.42f, lightSurface() ? accentColor() : secondaryColor(), center, false, item.rect.size.width - 8.f);
+                        addLabel(item.text, true, item.hit == Hit::Help ? 0.55f : 0.42f, item.hit == Hit::Help ? helpInk() : (lightSurface() ? accentColor() : secondaryColor()), center, false, item.rect.size.width - 8.f);
                         break;
                     case Look::Value:
                         addLabel(item.text, false, 0.6f, onSurfaceStrong(), center, false, item.rect.size.width - 6.f);
@@ -9034,6 +9212,7 @@ finally {
             0.62f
         );
         m_helpButton = makeDeckButton(m_deck, CCRect(HELP_X, HELP_Y, HELP_W, DISMISS_HEIGHT), "?", false, true, 0.62f, true);
+        highlightHelp(m_helpButton);
         m_langButton = makeDeckButton(m_deck, langButtonRect(), uiSpanish() ? "EN" : "ES", false, true, 0.56f, true);
         m_prefsButton = makeDeckButton(m_deck, prefsButtonRect(), "conf", false, true, 0.56f, true);
         m_miniButton = makeDeckButton(m_deck, miniButtonRect(), "mini", false, true, 0.56f, true);
@@ -10744,7 +10923,7 @@ finally {
                 back,
                 CCRect(0.f, 0.f, width, height),
                 14.f,
-                color4(getUISurfaceColor(), getUIGlass() ? (lightSurface() ? 228 : 210) : 252),
+                color4(getUISurfaceColor(), getUIGlass() ? (lightSurface() ? 206 : 176) : 252),
                 color4(accentColor(), 96),
                 1.f
             );
@@ -11056,7 +11235,7 @@ finally {
                 back,
                 CCRect(0.f, 0.f, width, height),
                 14.f,
-                color4(getUISurfaceColor(), getUIGlass() ? (lightSurface() ? 228 : 210) : 252),
+                color4(getUISurfaceColor(), getUIGlass() ? (lightSurface() ? 206 : 176) : 252),
                 color4(accentColor(), 96),
                 1.f
             );
@@ -12822,7 +13001,7 @@ finally {
                     ? std::string(es ? "modo agresivo: puede calentar el equipo y gastar batería" : "extreme mode: it may heat your device and drain battery")
                     : std::string(es ? "agresivo fuerza el máximo posible" : "extreme forces the highest possible rate"));
         }
-        spamSetText(m_boostInfoLabels[0], line1, 0.44f, SPAM_INNER_W - 4.f);
+        spamSetText(m_boostInfoLabels[0], m_capOpen ? std::string() : std::string(line1), 0.44f, SPAM_INNER_W - 4.f);
         spamSetText(m_boostInfoLabels[1], line2, 0.44f, SPAM_INNER_W - 4.f);
         spamSetText(m_boostInfoLabels[2], warning, 0.44f, SPAM_INNER_W - 4.f);
 
@@ -14487,7 +14666,7 @@ finally {
         bool const isFirst = m_tutorialStep == 0;
         bool const isLast = m_tutorialStep == static_cast<int>(steps.size()) - 1;
         m_tutTotal = static_cast<int>(steps.size());
-        float const cardHeight = tutorialCardHeight(step.lines.size());
+        float const cardHeight = tutorialCardHeight(step.lines.size(), step.demos.size());
         m_tutCardH = cardHeight;
         ccColor4F const clear = color4(0, 0, 0, 0);
 
@@ -14592,6 +14771,55 @@ finally {
             }
             lineY -= 22.f;
             delay += 0.06f;
+        }
+
+        float const demoWidth = (TUTORIAL_CARD_W - 44.f - 8.f * (DEMO_COLUMNS - 1)) / DEMO_COLUMNS;
+        float const demoTop = tutorialDemoHeight(step.demos.size()) + 60.f;
+        for (int index = 0; index < static_cast<int>(step.demos.size()); ++index) {
+            auto const& demo = step.demos[index];
+            CCRect const rect(
+                22.f + static_cast<float>(index % DEMO_COLUMNS) * (demoWidth + 8.f),
+                demoTop - static_cast<float>(index / DEMO_COLUMNS) * DEMO_ROW_H - 28.f,
+                demoWidth,
+                28.f
+            );
+            auto* shape = makeDrawNode();
+            m_tutCard->addChild(shape, 3);
+            if (demo.kind == DemoKind::Button || demo.kind == DemoKind::Active) {
+                makeDeckButton(m_tutCard, rect, demo.caption, demo.kind == DemoKind::Active, false, 0.52f);
+            }
+            else if (demo.kind == DemoKind::Switch) {
+                bool const on = demo.value > 0.5f;
+                for (int cell = 0; cell < 2; ++cell) {
+                    bool const selected = (cell == 0) == on;
+                    ccColor3B const tint = cell == 0 ? accentColor() : warningColor();
+                    CCRect const half(rect.getMidX() - 47.f + static_cast<float>(cell) * 48.f, rect.origin.y + 5.f, 46.f, 18.f);
+                    drawCurvedRect(shape, half, 7.f, selected ? color4(tint, 245) : panelTint(8), selected ? color4(tint, 255) : panelTint(45), 1.f);
+                    auto const word = cell == 0 ? tr2("YES", "S\u00cd") : std::string("NO");
+                    if (auto* mark = makeLabel(word, true, 0.4f, yesNoInk(selected))) {
+                        mark->setPosition(CCPoint(half.getMidX(), half.getMidY()));
+                        m_tutCard->addChild(mark, 4);
+                    }
+                }
+            }
+            else if (demo.kind == DemoKind::Bar) {
+                float const knob = rect.origin.x + 6.f + (rect.size.width - 12.f) * demo.value;
+                drawCurvedRect(shape, CCRect(rect.origin.x, rect.getMidY() - 4.f, rect.size.width, 8.f), 4.f, panelTint(24), panelTint(50), 1.f);
+                drawCurvedRect(shape, CCRect(rect.origin.x, rect.getMidY() - 4.f, knob - rect.origin.x, 8.f), 4.f, color4(accentColor(), 255), color4(accentColor(), 0), 0.f);
+                shape->drawDot(CCPoint(knob, rect.getMidY()), 8.f, color4(onSurfaceStrong(), 255));
+            }
+            else {
+                for (int dot = 0; dot < 4; ++dot) {
+                    int const hex = afterdav::THEMES[dot].primary;
+                    ccColor3B const tint{ static_cast<GLubyte>(hex >> 16), static_cast<GLubyte>((hex >> 8) & 255), static_cast<GLubyte>(hex & 255) };
+                    shape->drawDot(CCPoint(rect.getMidX() - 36.f + static_cast<float>(dot) * 24.f, rect.getMidY()), 9.f, color4(tint, 255));
+                }
+            }
+            if (auto* note = makeLabel(demo.note, false, 0.44f, faintTextColor())) {
+                fitLabelToWidth(note, demoWidth);
+                note->setPosition(CCPoint(rect.getMidX(), rect.origin.y - 11.f));
+                m_tutCard->addChild(note, 4);
+            }
         }
 
         CCPoint const zero(0.f, 0.f);
