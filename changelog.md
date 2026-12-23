@@ -1,5 +1,10 @@
 # 6.2.0 — Nueva ayuda
 
+Nuevo parche
+
+Me tocó limpiar la basura que dejó Claude en versiones anteriores, ya que lo conecte con mi PC y salió mal xd, pero bueno, basura de Claude limpiada y readme re-hecho :)
+
+
 - UI: la ayuda del botón ? es ahora una sección nativa del panel, con menú lateral, páginas por módulo y recreaciones de los controles.
 - UI: al tocar un control de la imagen se resalta y se muestra su explicación; las flechas recorren todos los controles sin deslizar.
 - UI: el ? del panel mini abre la misma ayuda.
