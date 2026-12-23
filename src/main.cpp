@@ -380,19 +380,9 @@ namespace {
         return advantageTable()[static_cast<size_t>(std::clamp(ticks, 0, CUSTOM_TICKS_MAX))];
     }
 
-    void showHighTicksPopup() {
-        bool const es = Mod::get()->getSettingValue<std::string>("ui-language") == "es";
-        std::string message = es ? fmt::format(
-            "retrasos de mas de {0} ticks pueden dar lag o funcionar peor que {0}.\n"
-            "tu juego puede trabarse o la etapa puede portarse raro.",
-            CUSTOM_TICKS_SAFE
-        ) : fmt::format(
-            "delays over {0} ticks may lag or work worse than {0}.\n"
-            "your game might stutter or the stage might act weird.",
-            CUSTOM_TICKS_SAFE
-        );
-        FLAlertLayer::create(es ? "advertencia" : "warning", message.c_str(), es ? "entendido" : "ok i understand")->show();
-    }
+    enum class TickWarning { Input, Orb };
+
+    void showHighTicksPopup(TickWarning kind);
 
     void loadCustomStages() {
         if (g_customStagesLoaded) {
@@ -2382,19 +2372,11 @@ finally {
                     Mod::get()->setSavedValue<std::string>(SKIPPED_UPDATE_KEY, latestVersion);
                     (void)Mod::get()->saveData();
 
-                    setUpdateOverlayText("Update complete! Restarting in 3 seconds...");
+                    setUpdateOverlayText("Update complete! Restarting...");
                     if (updateOverlay.hintLabel) {
                         updateOverlay.hintLabel->setString("the game will reopen");
                     }
-                    if (updateOverlay.layer) {
-                        updateOverlay.layer->runAction(CCSequence::create(
-                            cocos2d::CCDelayTime::create(3.f),
-                            CallFuncExt::create([] {
-                                geode::utils::game::restart(true);
-                            }),
-                            nullptr
-                        ));
-                    }
+                    geode::utils::game::restart(true);
                 });
             }
         );
@@ -5337,6 +5319,201 @@ finally {
             color4(0, 0, 0, 0), 1.2f, color4(255, 255, 255, static_cast<int>(105 * opacity)), 48);
     }
 
+    void fitLabelToWidth(CCLabelBMFont* label, float maxWidth);
+    CCNode* overlayNode();
+    class TickWarningLayer;
+    TickWarningLayer* g_tickWarning = nullptr;
+
+    class TickWarningLayer : public FLAlertLayer {
+    protected:
+        static constexpr float CARD_WIDTH = 340.f;
+        static constexpr float CARD_HEIGHT = 196.f;
+
+        CCDrawNode* m_checkBox = nullptr;
+        CCMenu* m_menu = nullptr;
+        std::string m_key;
+        bool m_muted = false;
+        bool m_closing = false;
+
+        CCLabelBMFont* line(std::string const& value, bool display, float scale, ccColor3B color, float maxWidth) {
+            auto* label = makeLabel(value, display, scale, color);
+            if (label) {
+                fitLabelToWidth(label, maxWidth);
+            }
+            return label;
+        }
+
+        void place(CCNode* parent, CCNode* child, CCPoint position) {
+            if (child) {
+                child->setPosition(position);
+                parent->addChild(child, 2);
+            }
+        }
+
+        void drawCheck() {
+            m_checkBox->clear();
+            auto const accent = accentColor();
+            drawCurvedRect(m_checkBox, CCRect(0.f, 0.f, 18.f, 18.f), 6.f, color4(accent, m_muted ? 230 : 24), color4(accent, 210), 1.f);
+            if (m_muted) {
+                m_checkBox->drawSegment(CCPoint(4.f, 9.f), CCPoint(7.5f, 5.5f), 1.3f, { 1.f, 1.f, 1.f, 1.f });
+                m_checkBox->drawSegment(CCPoint(7.5f, 5.5f), CCPoint(14.f, 12.5f), 1.3f, { 1.f, 1.f, 1.f, 1.f });
+            }
+        }
+
+        bool setupWarning(TickWarning kind) {
+            if (!this->init(120)) {
+                return false;
+            }
+            m_noElasticity = true;
+            bool const es = uiSpanish();
+            auto const win = CCDirector::get()->getWinSize();
+            CCPoint const center(win.width * 0.5f, win.height * 0.5f);
+            float const left = center.x - CARD_WIDTH * 0.5f;
+            float const bottom = center.y - CARD_HEIGHT * 0.5f;
+            auto const accent = accentColor();
+            auto const surface = getUISurfaceColor();
+
+            m_mainLayer = CCLayer::create();
+            this->addChild(m_mainLayer);
+            auto* card = makeDrawNode();
+            if (!card) {
+                return false;
+            }
+            m_mainLayer->addChild(card, 0);
+            drawCurvedRect(card, CCRect(left, bottom, CARD_WIDTH, CARD_HEIGHT), 22.f, color4(surface, getUIGlass() ? 190 : 248), color4(accent, 150), 1.f, 0.72f);
+
+            auto* details = makeDrawNode();
+            if (!details) {
+                return false;
+            }
+            m_mainLayer->addChild(details, 1);
+            CCPoint const badge(center.x, bottom + CARD_HEIGHT - 32.f);
+            details->drawDot(badge, 16.f, color4(accent, 70));
+            details->drawSegment(CCPoint(badge.x, badge.y + 7.f), CCPoint(badge.x, badge.y - 2.f), 2.f, { 1.f, 1.f, 1.f, 0.95f });
+            details->drawDot(CCPoint(badge.x, badge.y - 8.f), 2.2f, { 1.f, 1.f, 1.f, 0.95f });
+
+            char const* name = kind == TickWarning::Orb ? "Orb Buffer" : "Input Buffer";
+            float const inner = CARD_WIDTH - 40.f;
+            place(m_mainLayer, line(fmt::format("{}: {}", name, es ? "retraso alto" : "high delay"), true, 0.62f, onSurfaceStrong(), inner), CCPoint(center.x, bottom + CARD_HEIGHT - 64.f));
+            place(m_mainLayer, line(es ? fmt::format("Más de {0} ticks puede dar lag o funcionar peor que {0}.", CUSTOM_TICKS_SAFE)
+                : fmt::format("Over {0} ticks may lag or work worse than {0}.", CUSTOM_TICKS_SAFE), false, 0.48f, softTextColor(), inner), CCPoint(center.x, bottom + CARD_HEIGHT - 90.f));
+            place(m_mainLayer, line(es ? "Tu juego puede trabarse o la etapa portarse raro." : "Your game might stutter or the stage might act weird.", false, 0.48f, softTextColor(), inner), CCPoint(center.x, bottom + CARD_HEIGHT - 106.f));
+
+            m_menu = CCMenu::create();
+            m_menu->setPosition(CCPointZero);
+            m_mainLayer->addChild(m_menu, 3);
+
+            auto* toggle = CCNode::create();
+            toggle->setContentSize(CCSize(190.f, 26.f));
+            toggle->setAnchorPoint(CCPoint(0.5f, 0.5f));
+            m_checkBox = makeDrawNode();
+            if (!m_checkBox) {
+                return false;
+            }
+            m_checkBox->setPosition(CCPoint(6.f, 4.f));
+            toggle->addChild(m_checkBox);
+            drawCheck();
+            if (auto* caption = line(es ? "No volver a mostrar" : "Don't show again", false, 0.48f, onSurfaceStrong(), 150.f)) {
+                caption->setAnchorPoint(CCPoint(0.f, 0.5f));
+                place(toggle, caption, CCPoint(32.f, 13.f));
+            }
+            auto* toggleItem = CCMenuItemSpriteExtra::create(toggle, this, menu_selector(TickWarningLayer::onToggle));
+            toggleItem->setPosition(CCPoint(center.x, bottom + 62.f));
+            m_menu->addChild(toggleItem);
+
+            auto* ok = CCNode::create();
+            ok->setContentSize(CCSize(180.f, 32.f));
+            ok->setAnchorPoint(CCPoint(0.5f, 0.5f));
+            if (auto* back = makeDrawNode()) {
+                drawCurvedRect(back, CCRect(0.f, 0.f, 180.f, 32.f), 11.f, color4(accent, 190), color4(accent, 255), 1.f);
+                ok->addChild(back);
+            }
+            place(ok, line(es ? "Entendido" : "Got it", true, 0.52f, ccc3(255, 255, 255), 160.f), CCPoint(90.f, 16.f));
+            auto* okItem = CCMenuItemSpriteExtra::create(ok, this, menu_selector(TickWarningLayer::onConfirm));
+            okItem->setPosition(CCPoint(center.x, bottom + 28.f));
+            m_menu->addChild(okItem);
+
+            this->setKeypadEnabled(true);
+            this->setTouchEnabled(true);
+            if (!potatoMode()) {
+                this->setOpacity(0);
+                this->runAction(CCFadeTo::create(animTime(0.22f), 120));
+                m_mainLayer->ignoreAnchorPointForPosition(false);
+                m_mainLayer->setAnchorPoint(CCPoint(0.5f, 0.5f));
+                m_mainLayer->setContentSize(win);
+                m_mainLayer->setPosition(center);
+                m_mainLayer->setScale(0.88f);
+                m_mainLayer->runAction(CCEaseBackOut::create(CCScaleTo::create(animTime(0.28f), 1.f)));
+            }
+            return true;
+        }
+
+        void onToggle(CCObject*) {
+            m_muted = !m_muted;
+            drawCheck();
+        }
+
+        void onConfirm(CCObject*) {
+            if (m_closing) {
+                return;
+            }
+            m_closing = true;
+            if (m_muted) {
+                Mod::get()->setSavedValue<bool>(m_key, true);
+                (void)Mod::get()->saveData();
+            }
+            this->setKeypadEnabled(false);
+            if (potatoMode()) {
+                this->removeFromParentAndCleanup(true);
+                return;
+            }
+            m_menu->setEnabled(false);
+            this->runAction(CCFadeTo::create(animTime(0.16f), 0));
+            m_mainLayer->stopAllActions();
+            m_mainLayer->runAction(CCSequence::create(
+                CCEaseBackIn::create(CCScaleTo::create(animTime(0.18f), 0.7f)),
+                CallFuncExt::create([this] {
+                    this->removeFromParentAndCleanup(true);
+                }),
+                nullptr
+            ));
+        }
+
+        void keyBackClicked() override {
+            onConfirm(nullptr);
+        }
+
+    public:
+        ~TickWarningLayer() override {
+            if (g_tickWarning == this) {
+                g_tickWarning = nullptr;
+            }
+        }
+
+        static TickWarningLayer* create(TickWarning kind, std::string key) {
+            auto* layer = new TickWarningLayer();
+            layer->m_key = std::move(key);
+            if (layer->setupWarning(kind)) {
+                layer->autorelease();
+                return layer;
+            }
+            delete layer;
+            return nullptr;
+        }
+    };
+
+    void showHighTicksPopup(TickWarning kind) {
+        std::string const key = kind == TickWarning::Orb ? "hide-orb-ticks-warning" : "hide-input-ticks-warning";
+        if (Mod::get()->getSavedValue<bool>(key, false) || (g_tickWarning && g_tickWarning->getParent())) {
+            return;
+        }
+        glass::captureBackdrop(overlayNode());
+        if (auto* layer = TickWarningLayer::create(kind, key)) {
+            g_tickWarning = layer;
+            layer->show();
+        }
+    }
+
     CCRect customAddRect() {
         return CCRect(CONTENT_RIGHT - 22.f - 104.f, STAGE_META_Y - 15.f, 104.f, 30.f);
     }
@@ -7313,6 +7490,7 @@ finally {
         CCSize m_layoutWinSize;
         CCRect m_layoutSafeArea;
         void refreshBlurBg(bool fadeIn);
+        void restoreBackdrop();
         float m_launcherScale = 1.f;
         bool m_isOpen = false;
         bool m_popupHidden = false;
@@ -8080,6 +8258,9 @@ finally {
         }
 
         void glassTick(float) {
+            if (getUIGlass() && !glass::ready()) {
+                refreshBackdrop();
+            }
             if (m_gesture == Gesture::None) {
                 refresh();
             }
@@ -13952,13 +14133,36 @@ finally {
                 }
             }
         }
-        if (popupOpen == m_popupHidden) {
+        if (popupOpen != m_popupHidden) {
+            m_popupHidden = popupOpen;
+            setVisible(!popupOpen);
+            if (!isMobileHost()) {
+                setMouseEnabled(!popupOpen && m_isOpen);
+            }
+            if (!popupOpen && m_isOpen) {
+                glass::captureBackdrop(this, bgBlurOn());
+                refreshBlurBg(false);
+            }
+        }
+        if (!popupOpen) {
+            restoreBackdrop();
+        }
+    }
+
+    void AfterdavOverlay::restoreBackdrop() {
+        if (!m_isOpen || !(getUIGlass() || bgBlurOn())) {
             return;
         }
-        m_popupHidden = popupOpen;
-        setVisible(!popupOpen);
-        if (!isMobileHost()) {
-            setMouseEnabled(!popupOpen && m_isOpen);
+        bool const lost = !glass::ready();
+        if (lost) {
+            glass::captureBackdrop(this, bgBlurOn());
+        }
+        auto* texture = glass::backdropTexture();
+        if (texture && bgBlurOn() && (lost || !m_blurBg || !m_blurBg->isVisible() || m_blurBg->getTexture() != texture)) {
+            refreshBlurBg(false);
+        }
+        if (texture && lost) {
+            refresh();
         }
     }
 
@@ -14364,14 +14568,14 @@ finally {
             if (releasedRow == 2) {
                 saveOrbBuffer();
                 if (!m_sliderStartedOver && state.orbBufferTicks > CUSTOM_TICKS_SAFE) {
-                    showHighTicksPopup();
+                    showHighTicksPopup(TickWarning::Orb);
                 }
             }
             if (releasedRow >= 0 && releasedRow <= 1 && !m_sliderStartedOver) {
                 if (auto* sliderStage = customStageFor(state.stageIndex)) {
                     int endTicks = releasedRow == 0 ? sliderStage->ticksAll : sliderStage->ticksWave;
                     if (endTicks > CUSTOM_TICKS_SAFE) {
-                        showHighTicksPopup();
+                        showHighTicksPopup(TickWarning::Input);
                     }
                 }
             }
@@ -15215,7 +15419,7 @@ finally {
             refresh();
             if (orbCrossedSafe) {
                 endTickEdit();
-                showHighTicksPopup();
+                showHighTicksPopup(TickWarning::Orb);
             }
             return;
         }
@@ -15243,7 +15447,7 @@ finally {
         setStageIndex(state.stageIndex);
         if (crossedSafe) {
             endTickEdit();
-            showHighTicksPopup();
+            showHighTicksPopup(TickWarning::Input);
         }
     }
 
@@ -16337,7 +16541,7 @@ finally {
                     setOrbBufferTicks(orbBefore + orbDeltas[orbWhich]);
                     refresh();
                     if (orbBefore <= CUSTOM_TICKS_SAFE && state.orbBufferTicks > CUSTOM_TICKS_SAFE) {
-                        showHighTicksPopup();
+                        showHighTicksPopup(TickWarning::Orb);
                     }
                     break;
                 }
@@ -16353,7 +16557,7 @@ finally {
                         setStageIndex(state.stageIndex);
                         refresh();
                         if (before <= CUSTOM_TICKS_SAFE && ticks > CUSTOM_TICKS_SAFE) {
-                            showHighTicksPopup();
+                            showHighTicksPopup(TickWarning::Input);
                         }
                     }
                 }
@@ -16746,6 +16950,10 @@ finally {
             return nullptr;
         }
         return g_afterdavOverlay;
+    }
+
+    CCNode* overlayNode() {
+        return activeAfterdavOverlay();
     }
 
     void detachAfterdavOverlay() {
@@ -17443,6 +17651,7 @@ finally {
     struct HazardCache {
         std::vector<NearHazard> near;
         std::vector<NearHazard> wide;
+        std::vector<NearHazard> moving;
         float low = 0.f;
         float high = 0.f;
         float nearReach = 0.f;
@@ -17467,6 +17676,8 @@ finally {
         auto& cache = g_hazardCache;
         cache.near.clear();
         cache.wide.clear();
+        cache.moving.clear();
+        bool const tracking = dhtConfig().active() && g_dht.size();
         cache.nearReach = 0.f;
         cache.low = low;
         cache.high = high;
@@ -17474,6 +17685,10 @@ finally {
             [](GhostHazard const& entry, float value) { return entry.x < value; });
         for (; it != g_hazards.end() && it->x <= high; ++it) {
             NearHazard const item { it->object->getPositionX(), it->x, it->reach, it->object };
+            if (tracking && g_dht.dynamic(reinterpret_cast<std::uintptr_t>(it->object))) {
+                cache.moving.push_back(item);
+                continue;
+            }
             if (item.reach > HAZARD_WIDE_REACH) {
                 cache.wide.push_back(item);
                 continue;
@@ -17621,8 +17836,8 @@ finally {
         if (!cache.valid || low < cache.low || high > cache.high) {
             fillHazardCache(low, high + HAZARD_COVER_AHEAD);
         }
-        auto const hits = [&](NearHazard const& entry) {
-            if (entry.entryX < low || entry.entryX > high || std::fabs(entry.x - x) > entry.reach + extraReach) {
+        auto const hits = [&](NearHazard const& entry, float slack) {
+            if (entry.entryX < low || entry.entryX > high || std::fabs(entry.x - x) > entry.reach + slack) {
                 return false;
             }
             auto* gameObject = entry.object;
@@ -17641,16 +17856,21 @@ finally {
             CCRect const target = shifted ? CCRect(box.origin.x - shiftX, box.origin.y - shiftY, box.size.width, box.size.height) : box;
             return objectTouchesRect(gameObject, target);
         };
-        float const nearSpan = cache.nearReach + extraReach;
+        float const nearSpan = cache.nearReach;
         auto it = std::lower_bound(cache.near.begin(), cache.near.end(), x - nearSpan,
             [](NearHazard const& entry, float value) { return entry.x < value; });
         for (; it != cache.near.end() && it->x <= x + nearSpan; ++it) {
-            if (hits(*it)) {
+            if (hits(*it, 0.f)) {
                 return true;
             }
         }
         for (auto const& entry : cache.wide) {
-            if (hits(entry)) {
+            if (hits(entry, 0.f)) {
+                return true;
+            }
+        }
+        for (auto const& entry : cache.moving) {
+            if (hits(entry, extraReach)) {
                 return true;
             }
         }

@@ -284,6 +284,8 @@ namespace {
         ccColor3B m_accent {};
         CCNode* m_rows = nullptr;
         CCMenu* m_rowMenu = nullptr;
+        CCNode* m_pill = nullptr;
+        CCMenuItemSpriteExtra* m_tabs[3] = {};
         CCLabelBMFont* m_status = nullptr;
         CCMenuItemSpriteExtra* m_previous = nullptr;
         CCMenuItemSpriteExtra* m_next = nullptr;
@@ -370,7 +372,7 @@ namespace {
 
             m_buttonMenu = CCMenu::create();
             m_buttonMenu->setPosition({ 0.f, 0.f });
-            m_mainLayer->addChild(m_buttonMenu);
+            m_mainLayer->addChild(m_buttonMenu, 1);
             m_rowMenu = CCMenu::create();
             m_rowMenu->setPosition({ 0.f, 0.f });
             m_mainLayer->addChild(m_rowMenu);
@@ -381,13 +383,19 @@ namespace {
             auto add = button(text("+ Save mine", "+ Guardar la mía"), 126.f, m_accent, 150, menu_selector(ConfigsLayer::onAdd));
             add->setPosition({ left + PANEL_W - 113.f, center.y + 121.f });
             m_buttonMenu->addChild(add);
+            m_pill = CCNode::create();
+            m_pill->addChild(panel(CCRect(-61.f, -13.f, 122.f, 26.f), 8.f, rgba(m_accent, 170), rgba({ 255, 255, 255 }, 210)));
+            m_pill->addChild(panel(CCRect(-24.f, -18.f, 48.f, 3.f), 1.5f, rgba(m_accent, 255), rgba(m_accent, 0)));
+            m_mainLayer->addChild(m_pill);
             char const* views[3] = { text("Included", "Incluidas"), text("Yours", "Las tuyas"), text("Community", "Comunidad") };
             for (int view = 0; view < 3; ++view) {
-                auto tab = button(views[view], 122.f, m_accent, 30, menu_selector(ConfigsLayer::onView));
+                auto tab = button(views[view], 122.f, m_accent, 14, menu_selector(ConfigsLayer::onView));
                 tab->setTag(view);
                 tab->setPosition({ center.x + (view - 1) * 128.f, center.y + 90.f });
                 m_buttonMenu->addChild(tab);
+                m_tabs[view] = tab;
             }
+            selectTab(false);
             m_previous = button("<", 40.f, m_accent, 40, menu_selector(ConfigsLayer::onPrevious));
             m_previous->setPosition({ left + 40.f, bottom + 20.f });
             m_buttonMenu->addChild(m_previous);
@@ -405,6 +413,26 @@ namespace {
             }
             show_page(1.f);
             return true;
+        }
+
+        void selectTab(bool animated) {
+            auto* tab = m_tabs[std::clamp(m_view, 0, 2)];
+            if (!tab || !m_pill) {
+                return;
+            }
+            CCPoint const target = tab->getPosition();
+            m_pill->stopAllActions();
+            if (!animated || !m_animate) {
+                m_pill->setPosition(target);
+                return;
+            }
+            m_pill->runAction(CCEaseExponentialOut::create(CCMoveTo::create(0.3f, target)));
+        }
+
+        void settle(CCNode* node, CCPoint const& home, float direction) {
+            node->stopAllActions();
+            node->setPosition({ home.x + 42.f * direction, home.y });
+            node->runAction(CCEaseExponentialOut::create(CCMoveTo::create(0.34f, home)));
         }
 
         int pages() const {
@@ -449,7 +477,7 @@ namespace {
             for (int order = 0; order < total; ++order) {
                 int const index = m_view == 0 ? order : (m_view == 1 ? PRESETS + first + order : order);
                 float const y = cy + 56.f - order * 35.f;
-                bool const selected = m_view != 2 && active == std::to_string(index);
+                bool const selected = active == (m_view == 2 ? "s" + std::to_string(m_shared[order].id) : std::to_string(index));
                 std::string name;
                 std::string info;
                 if (m_view == 0) {
@@ -607,16 +635,23 @@ namespace {
         }
 
         void onView(CCObject* sender) {
+            float const direction = sender->getTag() < m_view ? -1.f : 1.f;
             m_view = sender->getTag();
             m_page = 0;
             m_armed = -1;
             ++m_request;
             m_busy = false;
+            selectTab(true);
             if (m_view == 2) {
                 fetchShared(0);
             }
             else {
-                show_page(1.f);
+                show_page(direction);
+            }
+            if (m_animate) {
+                auto const size = CCDirector::get()->getWinSize();
+                settle(m_rows, CCPointZero, direction);
+                settle(m_status, { size.width / 2.f, size.height / 2.f - PANEL_H * 0.5f + 20.f }, direction);
             }
         }
 
@@ -662,6 +697,7 @@ namespace {
                     rememberMine(static_cast<int>(parsed.unwrap()["id"].asInt().unwrapOr(0)));
                 }
                 m_view = 2;
+                selectTab(true);
                 fetchShared(0);
             });
         }
@@ -704,7 +740,9 @@ namespace {
             if (m_view == 2) {
                 if (index >= 0 && index < static_cast<int>(m_shared.size())) {
                     applyValues(decode(m_shared[index].data), m_write);
-                    Mod::get()->setSavedValue<std::string>("configs-active", "");
+                    Mod::get()->setSavedValue<std::string>("configs-active", "s" + std::to_string(m_shared[index].id));
+                    m_armed = -1;
+                    show_page(0.f);
                     status(text("Config applied", "Config aplicada"));
                 }
                 return;
@@ -731,6 +769,7 @@ namespace {
             ++m_request;
             m_busy = false;
             m_view = 1;
+            selectTab(true);
             m_page = pages() - 1;
             show_page(1.f);
             status(text("Current settings saved", "Ajustes actuales guardados"));

@@ -1,3 +1,15 @@
+# 6.2.2 — Correcciones de interfaz y compatibilidad
+
+- Fix: en CONFIGS, la pestaña activa (Incluidas, Las tuyas o Comunidad) queda resaltada.
+- Fix: las configs de la comunidad aplicadas se marcan como activas.
+- UI: transición animada al cambiar de pestaña en CONFIGS (sin animación en modo patata).
+- UI: nuevas advertencias de ticks altos para Orb Buffer e Input Buffer con estilo Liquid Glass.
+- New: opción "No volver a mostrar" en ambas advertencias; la preferencia se guarda por separado para cada una.
+- Fix: Hazard deja de consumir el tiempo de búsqueda de Orb Buffer y Tick Saver revisando peligros fijos lejanos; la predicción de peligros en movimiento se mantiene igual.
+- Fix: el desenfoque y el efecto Liquid Glass se recuperan al volver del segundo plano o al cerrar ventanas.
+- Change: tras actualizar, Geode se reinicia en cuanto termina la instalación, sin espera.
+- Change: eliminada del repositorio la copia antigua de la versión 6.1.6 que venía dentro de la carpeta `Afterdav-main/`.
+
 # 6.2.1 — Hotfix de rendimiento
 
 - Performance: al hacer spam, la predicción revisa muchos menos peligros en cada tick simulado, sobre todo en niveles cargados de pinchos y sierras. La asistencia, los ticks y la precisión no cambian.
@@ -8,8 +20,6 @@
 # 6.2.0 — Nueva ayuda
 
 Nuevo parche
-
-Me tocó limpiar la basura que dejó Claude en versiones anteriores, ya que lo conecte con mi PC y salió mal xd, pero bueno, basura de Claude limpiada y readme re-hecho :)
 
 
 - UI: la ayuda del botón ? es ahora una sección nativa del panel, con menú lateral, páginas por módulo y recreaciones de los controles.

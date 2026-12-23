@@ -525,14 +525,8 @@ namespace {
                         }
                         Mod::get()->setSavedValue<std::string>("skipped-update", newest);
                         (void)Mod::get()->saveData();
-                        self->setStatus(self->text("Done! Restarting in 3 seconds...", "¡Listo! Reiniciando en 3 segundos..."));
-                        CCScene::get()->runAction(CCSequence::create(
-                            CCDelayTime::create(3.f),
-                            CallFuncExt::create([] {
-                                geode::utils::game::restart(true);
-                            }),
-                            nullptr
-                        ));
+                        self->setStatus(self->text("Done! Restarting...", "¡Listo! Reiniciando..."));
+                        geode::utils::game::restart(true);
                     });
                 }
             );
