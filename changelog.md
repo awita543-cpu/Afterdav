@@ -1,3 +1,10 @@
+# 6.2.0 — Nueva ayuda
+
+- UI: la ayuda del botón ? es ahora una sección nativa del panel, con menú lateral, páginas por módulo y recreaciones de los controles.
+- UI: al tocar un control de la imagen se resalta y se muestra su explicación; las flechas recorren todos los controles sin deslizar.
+- UI: el ? del panel mini abre la misma ayuda.
+- UI: acceso al recorrido guiado desde la ayuda.
+
 # 6.2.0 — Correcciones de interfaz y configs
 
 - Fix: los nombres y autores de CONFIGS aceptan ñ, vocales acentuadas, comas, guiones y puntuación habitual; el campo usa la fuente del mod y el límite cuenta caracteres, no bytes.

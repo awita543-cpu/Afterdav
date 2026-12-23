@@ -4457,40 +4457,6 @@ finally {
         }
     }
 
-    void showTabHelp(int tab) {
-        bool const es = uiSpanish();
-        char const* titles[2][8] = {
-            { "log", "stage", "settings", "modes", "spam assist", "fps", "versions", "path assist" },
-            { "registro", "etapa", "ajustes", "modos", "asistente de spam", "fps", "versiones", "path assist" },
-        };
-        char const* bodies[2][8] = {
-            {
-                "A live feed of everything AfterDav does: stage changes, saved clicks, predictions and update checks.\nCOPY puts the log on your clipboard.\nEXPAND opens a bigger log view you can scroll.\nSAFE MODE keeps the levels you pass from counting as completed.\nTERMINAL opens the log in its own window (PC only).",
-                "A stage is how many ticks AfterDav may hold a click back to fix it. 4 ticks is one frame at 60 fps.\nHigher stages fix earlier clicks but cost more performance.\nThe last stage (raw) turns the assist off and sends your clicks untouched.\n+ custom copies the selected stage so you can edit its delay, up to 4 custom stages.",
-                "Theme: 46 colors for the whole panel, red is the default.\nGlow, style (glass, classic or potato), panel size and font size.\nSounds picks your click sound. Click sound, button look and button on/off are in the top row.\nExport copies your setup as text, import loads it back.\nTutorial replays the quick tour. Diagnostics copies version, device, settings and the last log lines for a bug report.\nCredits shows who made the mod.",
-                "Ticks per mode lets each vehicle (cube, ship, ball, ufo, wave, robot, spider, swing) use its own delay instead of the stage one.\nAuto means that mode follows the stage.\nTop row -5 / +5, bottom row - / +, tap a tile to go back to auto.",
-                "Hold your spam and the mod clicks for you at a steady, even rate. Stop and you get the button back.\nTrigger cps: how fast you must spam to start it (3 to 50).\nQuick start: takes over after 2 clicks instead of 3.\nGo straight: ship, wave, ufo and swing keep their height.\nMatch speed: copies your own spam speed.\nEach mode tile turns it on or off and sets its cps.",
-                "<cy>RESOLUTION</c>\n\nDraws the whole game at a lower resolution to gain fps, then stretches it to your screen. The panel stays sharp.\n\nResolution goes from 100% (normal) down to 20%. Use - / + or tap a preset.\n\nBlurry smooths the stretched image. Pixelated keeps hard square pixels. Mixed blends both looks.\n\nMSAA 4x smooths jagged edges (Windows only).\n\nBelow the controls you can see how many pixels the game is really drawing.\n\nThe buttons at the bottom switch between the resolution, simple mode, bismuth, boost and extra pages.\n\n<cy>SIMPLE MODE</c>\n\nThe big button turns it on or off. Then pick what to remove: player, effect and level particles, icon trail, fade trail, rings, impacts, spawn effect, the wave trail and more. Each option works alone or together.\n\nBetter culling skips drawing particles outside the screen. The wave trail stays visible unless you hide it. ALL BUT WAVE picks everything except the wave, NONE clears every option.\n\n<cr>SHADOW MODE</c> is the last button of this page. It is off by default. It turns the level into a real layout: decorations are hidden, every block and hazard is built in black over a white background and the wave trail stays visible. It is not a filter drawn on top, so it does not add lag. Beating levels with it on is not allowed, and the game warns you when you turn it on.\n\n<cy>BISMUTH</c>\n\nHeavy level fps module. It is off by default and every option can be turned on or off on its own.\n\n<cg>Draw divide:</c> the game logic and your input run on every turn but only 1 of every N frames is really drawn. The - / + buttons pick N (2x to 24x). The frames in between cost almost nothing. On phones the reused frames keep their GPU state cached and tolerate faster camera and icon movement, and the auto ratio climbs faster up to 24x.\n\n<cg>Only when slow:</c> divides only while the game is under its target fps and picks the ratio by itself.\n\n<cg>Unlock fps:</c> removes the frame limit while bismuth is on. It can heat the device.\n\n<cg>Trim effects:</c> thins the particles and updates trails and the progress bar less often. It never changes the resolution.\n\n<cg>Hard culling:</c> pauses the particles outside and near the screen.\n\n<cg>Sharp player:</c> draws the player area in full on the frames in between.\n\n<cg>Remove duplicates:</c> when a level starts, identical stacked blocks, hazards and decorations are reduced to one, and decorations of the same kind that are almost on top of each other are thinned by about half (more when very crowded), keeping the biggest ones. Obstacles, triggers, orbs, portals and grouped objects are never touched, except exact copies.\n\n<cg>No glow:</c> turns off the glow of every object when a level starts. It saves a lot of drawing in decorated levels.\n\n<cg>Auto ratio:</c> picks the draw divide ratio by itself from how long drawing takes compared to the game logic. On phones it measures a full frame against a reused frame and moves the ratio by itself.\n\n<cg>Thin particles:</c> cuts the particle emission to half while bismuth is on.\n\n<cg>Freeze far particles:</c> pauses the particles that are far outside the screen until they come back.\n\n<cg>Aggressive mode:</c> when a level starts or restarts it hides up to 80% of the redundant decoration without collision, even grouped or animated, and stops the processing of the hidden objects. The gear next to it sets the strength, ignoring groups, animated decoration, nearby objects of different groups and the processing stop. Obstacles, hitboxes, triggers, orbs, portals and physics are never touched.\n\n<cg>Light:</c> stops the idle animations of keys, mini coins, pickups and portals, hides pickups the moment you collect them, removes the portal entry rings and draws only one of each group of equal portals or stacked pickups. Hitboxes, activation and counters stay the same. Secret and user coins are not touched.\\n\\n<cg>Aggressive VSync:</c> independent from bismuth, with its own switch next to the bismuth switch. It keeps the swap interval locked to the screen refresh and removes the game frame cap, so every refresh of your screen (60, 90, 120 Hz or whatever it supports) shows a new frame. It does not unlock fps and while it is on it takes over from Unlock fps. If the driver ignores vsync it falls back to the screen refresh. It can add a little latency.\n\n<cg>Free textures:</c> frees textures nobody uses when you leave a level. Saves memory on phones.\n\n<cg>Steady ratio:</c> auto ratio moves one step at a time and only after the game stayed slow for a while, so frame time stops jumping.\n\n<cg>Recheck:</c> how often the hidden objects are checked again: every 1, 2 or 4 frames.\n\n<cg>Fast reset:</c> off by default. On restart it only re-hides the discarded objects near the player and finishes the rest as the player gets close, instead of walking every discarded object. It also stops pausing the schedulers again on every restart. Helps heavy levels with many discarded objects. These options live behind the gear, next to aggressive mode.\n\nRESET puts every bismuth option back to its default.\n\n<cy>BOOST</c>\n\n<cg>Frame extrapolation:</c> skips drawing some frames and shows the last one moved with the camera. RATIO says how many frames share one real frame and AUTO does it only when the game is slow.\n\n<cg>Dynamic res:</c> lowers the resolution by itself under load and raises it back. The resolution of the first page is its maximum and FLOOR its minimum.\n\n<cg>Particle budget:</c> draws only LIMIT particle systems per frame and skips the ones far outside the screen.\n\n<cg>Auto lite:</c> hides particles, trails, rings, impacts and spawn effects while the game is slow and brings them back after. The wave trail is never touched.\n\n<cy>UNLOCK FPS</c>\n\nRemoves the frame limit of the game on PC, Mac, Android and iOS and turns vsync off where the system allows it. On iOS the limit is your screen refresh rate. The gear opens the limits: 60, 120, 144, 240, 360, no limit or extreme. Below them the lock box accepts any limit from 10 to 99999: type it and it applies when you stop typing. Extreme forces the highest possible rate and can heat the device and drain the battery, so it asks you to tap it twice.",
-                "Opens the list of versions so you can update or go back to an older one.",
-                "PATH ASSIST: the mod steers while you spam, in wave, ship, ufo and swing.\nPAGE 1: path assist on/off. Human shake: moves like a person. Look further: plans ahead more. Fast start: 2 clicks. Starts at: cps that activates it. Sees ahead: reaction distance. Shake amount and delay. Wall space. Modes and max cps.\nPAGE 2: Portals: keeps helping after portals. Stay level: avoids drifting up or down. Light mode: more fps. See orbs: avoids deadly orbs. Wave and ship sight: how far it looks. Extra gap: more room from spikes. Level range: allowed drift. Work per frame: more is precise, less gives fps. Tight spots: extra moves in narrow places.\nPAGE 3: Portal start: helps right at the portal if you were clicking. Preload: less stutter. Max precision: never skips planning. Never give up. React early. Portal clicks and wait. Retry after. Turn pause.\nTap the bottom box to change page.",
-            },
-            {
-                "Registro en vivo de todo lo que hace AfterDav: cambios de etapa, clics guardados, predicciones y búsqueda de actualizaciones.\nCOPIAR pasa el registro al portapapeles.\nAMPLIAR abre una vista más grande con desplazamiento.\nSAFE MODE evita que los niveles que pases cuenten como completados.\nTERMINAL abre el registro en su propia ventana (solo PC).",
-                "Una etapa es cuántos ticks puede retener AfterDav un clic para corregirlo. 4 ticks es un frame a 60 fps.\nLas etapas altas corrigen clics más adelantados pero gastan más rendimiento.\nLa última etapa (raw) apaga la asistencia y manda tus clics sin tocar.\n+ custom copia la etapa elegida para que edites su retraso, hasta 4 etapas personalizadas.",
-                "Tema: 46 colores para todo el panel, el rojo es el de fábrica.\nBrillo, estilo (cristal, clásico o patata), tamaño del panel y del texto.\nSonidos elige el sonido de tu clic. El sonido de clic, el estilo del botón y el botón flotante están en la fila de arriba.\nExportar copia tu configuración como texto, importar la carga de nuevo.\nTutorial repite el recorrido rápido. Diagnóstico copia versión, dispositivo, ajustes y las últimas líneas del registro para reportar un fallo.\nCréditos muestra quién hizo el mod.",
-                "Ticks por modo deja que cada vehículo (cube, nave, ball, ufo, wave, robot, spider, swing) use su propio retraso en vez del de la etapa.\nAuto significa que ese modo sigue la etapa.\nFila de arriba -5 / +5, abajo - / +, toca un recuadro para volver a auto.",
-                "Mantén tu spam y el mod clickea por ti a un ritmo constante y parejo. Cuando paras, recuperas el botón.\nCps de activación: qué tan rápido debes spamear para que empiece (3 a 50).\nInicio rápido: toma el control tras 2 clics en vez de 3.\nIr recto: nave, wave, ufo y swing mantienen su altura.\nIgualar velocidad: copia tu propia velocidad de spam.\nCada recuadro de modo lo activa o apaga y fija sus cps.",
-                "<cy>RESOLUCIÓN</c>\n\nDibuja todo el juego a menor resolución para ganar fps y lo estira a tu pantalla. El panel se ve nítido igual.\n\nLa resolución va de 100% (normal) a 20%. Usa - / + o toca un preset.\n\nBorroso suaviza la imagen estirada. Pixelado deja píxeles cuadrados duros. Mixto combina ambos looks.\n\nMSAA 4x suaviza los bordes dentados (solo Windows).\n\nDebajo de los controles ves cuántos píxeles dibuja realmente el juego.\n\nLos botones de abajo cambian entre las páginas de resolución, modo simple, bismuth, boost y extra.\n\n<cy>MODO SIMPLE</c>\n\nEl botón grande lo activa o apaga. Luego elige qué quitar: partículas del jugador, de efectos y del nivel, trail del icono, trail fade, anillos, impactos, efecto de spawn, el trail del wave y más. Cada opción funciona sola o junto a otras.\n\nMejor culling evita dibujar partículas fuera de la pantalla. El trail del wave se queda visible salvo que lo ocultes. TODO MENOS WAVE elige todo menos el wave, NINGUNO limpia todas las opciones.\n\n<cr>SHADOW MODE</c> es el último botón de esta página. Viene apagado por defecto. Convierte el nivel en un layout real: las decoraciones se ocultan, cada bloque y pincho se construye en negro sobre un fondo blanco y el trail del wave se sigue viendo. No es un filtro dibujado encima, así que no mete lag. Pasarse niveles con él activado no está permitido, y el juego te avisa al activarlo.\n\n<cy>BISMUTH</c>\n\nMódulo de fps para niveles pesados. Viene apagado por defecto y cada opción se activa o apaga por separado.\n\n<cg>Draw divide:</c> la lógica del juego y tus clics corren en cada vuelta pero solo 1 de cada N frames se dibuja de verdad. Los botones - / + eligen N (de 2x a 24x). Los frames intermedios casi no cuestan. En celular los frames reutilizados guardan su estado de GPU y toleran más movimiento de cámara e icono, y el ratio auto sube más rápido hasta 24x.\n\n<cg>Solo si hay lag:</c> divide solo mientras el juego va por debajo de sus fps objetivo y elige el ratio solo.\n\n<cg>Desbloquear fps:</c> quita el límite de fps mientras bismuth está activo. Puede calentar el equipo.\n\n<cg>Recorte de efectos:</c> adelgaza las partículas y actualiza los trails y la barra de progreso menos seguido. Nunca cambia la resolución.\n\n<cg>Culling agresivo:</c> pausa las partículas fuera y cerca de la pantalla.\n\n<cg>Jugador nítido:</c> dibuja completa el área del jugador en los frames intermedios.\n\n<cg>Quitar duplicados:</c> al empezar el nivel, los bloques, pinchos y decoraciones idénticos apilados se reducen a uno, y las decoraciones del mismo tipo casi superpuestas se reducen a la mitad (más si hay mucha concentración), conservando las más grandes. Los obstáculos, triggers, orbes, portales y objetos con grupos nunca se tocan, salvo copias exactas.\n\n<cg>Sin glow:</c> apaga el brillo de todos los objetos al empezar el nivel. Ahorra mucho dibujo en niveles decorados.\n\n<cg>Ratio auto:</c> elige solo el ratio de draw divide según lo que tarda el dibujo comparado con la lógica del juego. En celular mide un frame completo contra uno reutilizado y mueve el ratio solo.\n\n<cg>Partículas finas:</c> reduce a la mitad la emisión de partículas mientras bismuth está activo.\n\n<cg>Congelar partículas lejanas:</c> pausa las partículas que están muy fuera de la pantalla hasta que vuelven.\n\n<cg>Modo agresivo:</c> al empezar o reiniciar el nivel oculta hasta el 80% de la decoración redundante sin colisión, incluso con grupos o animada, y detiene el procesamiento de los objetos ocultos. La tuerca al lado ajusta la fuerza, ignorar grupos, decoración animada, objetos cercanos de distintos grupos y la detención del proceso. Obstáculos, hitboxes, triggers, orbes, portales y físicas nunca se tocan.\n\n<cg>Light:</c> detiene las animaciones de llaves, mini coins, piezas y portales, oculta lo que recoges al instante, quita los anillos de entrada de los portales y dibuja solo uno de cada grupo de portales iguales o piezas apiladas. Hitboxes, activación y contadores no cambian. Las monedas secretas y de usuario no se tocan.\\n\\n<cg>VSync agresivo:</c> independiente de bismuth, con su propio interruptor junto al de bismuth. Mantiene el intervalo de intercambio fijo a la frecuencia de la pantalla y quita el límite de fps del juego, así que cada refresco de tu pantalla (60, 90, 120 Hz o lo que soporte) muestra un frame nuevo. No desbloquea fps y mientras está activo reemplaza a Desbloquear fps. Si el driver ignora el vsync vuelve a la frecuencia de la pantalla. Puede añadir algo de latencia.\n\n<cg>Liberar texturas:</c> libera las texturas que nadie usa al salir de un nivel. Ahorra memoria en celular.\n\n<cg>Ratio estable:</c> el ratio auto se mueve de a un paso y solo después de que el juego siga lento un rato, para que el tiempo de frame no salte.\n\n<cg>Revisar:</c> cada cuánto se revisan los objetos ocultos: cada 1, 2 o 4 frames.\n\n<cg>Reinicio rápido:</c> viene apagado. Al reiniciar solo vuelve a ocultar los objetos descartados cerca del jugador y completa el resto cuando el jugador se acerca, en vez de recorrer todos. Además deja de pausar los schedulers de nuevo en cada reinicio. Ayuda en niveles pesados con muchos objetos descartados. Estas opciones están tras la tuerca, junto al modo agresivo.\n\nRESTABLECER devuelve cada opción de bismuth a su valor por defecto.\n\n<cy>BOOST</c>\n\n<cg>Extrapolación de frames:</c> omite dibujar algunos frames y muestra el último movido con la cámara. RATIO dice cuántos frames comparten un frame real y AUTO lo hace solo cuando el juego va lento.\n\n<cg>Res dinámica:</c> baja la resolución sola bajo carga y la sube de nuevo. La resolución de la primera página es su máximo y MÍNIMO su piso.\n\n<cg>Límite de partículas:</c> dibuja solo TOPE sistemas por frame y omite los que están lejos de la pantalla.\n\n<cg>Auto lite:</c> oculta partículas, trails, anillos, impactos y efectos de spawn mientras el juego va lento y los devuelve después. El trail del wave nunca se toca.\n\n<cy>DESBLOQUEAR FPS</c>\n\nQuita el límite de fps del juego en PC, Mac, Android e iOS y apaga el vsync donde el sistema lo permite. En iOS el tope es la frecuencia de tu pantalla. El engranaje abre los límites: 60, 120, 144, 240, 360, sin límite o extremo. Debajo hay una caja de bloqueo que acepta cualquier límite de 10 a 99999: escríbelo y se aplica cuando dejas de escribir. Extremo fuerza el máximo posible y puede calentar el equipo y gastar batería, por eso pide tocarlo dos veces.",
-                "Abre la lista de versiones para actualizar o volver a una anterior.",
-                "PATH ASSIST: el mod dirige mientras spameas, en wave, nave, ufo y swing.\nPÁGINA 1: activar o apagar. Movimiento humano: se mueve como persona. Ver más lejos: anticipa más. Inicio rápido: 2 clics. Se activa a: cps que lo encienden. Anticipación: con cuánto adelanto reacciona. Cuánto y cuándo tiembla. Distancia a paredes. Modos y cps máximos.\nPÁGINA 2: Portales: sigue ayudando tras un portal. Mantener nivel: evita subir o bajar de más. Modo ligero: más fps. Ver orbes: evita orbes mortales. Alcance wave y nave: cuánto mira. Espacio extra: más lejos de pinchos. Margen de nivel: desvío permitido. Cálculo por frame: más precisa, menos da fps. Pasillos estrechos: movimientos extra.\nPÁGINA 3: Inicio en portal: ayuda al entrar si venías clickeando. Precargar: menos tirón. Máx. precisión: nunca salta cálculos. No rendirse. Girar antes. Clics y espera de portal. Reintento. Pausa al girar.\nToca el cuadro de abajo para cambiar de página.",
-            },
-        };
-        int const index = std::clamp(tab, 0, 7);
-        std::string const title = titles[es ? 1 : 0][index];
-        std::string const body = bodies[es ? 1 : 0][index];
-        FLAlertLayer::create(nullptr, title.c_str(), body.c_str(), es ? "Entendido" : "Got it", nullptr, 400.f, true, 240.f, 1.f)->show();
-    }
-
     CCLabelBMFont* makeLabel(std::string const& text, bool isDisplay, float scale, ccColor3B color) {
         auto* label = CCLabelBMFont::create(loc(text).c_str(), isDisplay ? displayFont() : bodyFont());
         if (!label) {
@@ -6871,6 +6837,8 @@ finally {
         ));
     }
 
+#include "help/help_view.inl"
+
     class AfterdavMini;
 
     class AfterdavOverlay : public CCLayer {
@@ -6900,6 +6868,7 @@ finally {
         void syncMini();
         void openPrefsFromMini();
         void showHelp();
+        void closeHelp();
 
     protected:
         bool ccTouchBegan(CCTouch* touch, CCEvent* event) override;
@@ -6910,6 +6879,10 @@ finally {
         bool handleScrollWheel(float y);
         void keyBackClicked() override {
             if (m_isOpen && !isMobileHost()) {
+                if (m_helpView) {
+                    closeHelp();
+                    return;
+                }
                 closePanel();
             }
         }
@@ -7283,6 +7256,8 @@ finally {
         std::vector<PrefHit> m_prefHits;
         std::string m_prefCapture;
         CCNode* m_soundLayer = nullptr;
+        HelpView* m_helpView = nullptr;
+        bool m_capWasVisible = false;
         CCNode* m_soundBarNode = nullptr;
         CCNode* m_soundCellsNode = nullptr;
         bool m_soundDragging = false;
@@ -9071,6 +9046,7 @@ finally {
         m_soundLibraryButton = nullptr;
         m_clickSoundLabel = nullptr;
         m_creditsLayer = nullptr;
+        m_helpView = nullptr;
         m_prefsLayer = nullptr;
         m_soundLayer = nullptr;
         m_soundBarNode = nullptr;
@@ -10080,6 +10056,7 @@ finally {
         m_pressedNode = nullptr;
         m_scaleNode = nullptr;
         m_creditsLayer = nullptr;
+        m_helpView = nullptr;
         m_prefsLayer = nullptr;
         m_soundLayer = nullptr;
         m_soundBarNode = nullptr;
@@ -13795,6 +13772,7 @@ finally {
             setKeypadEnabled(false);
         }
         glass::release();
+        closeHelp();
         closeCreditsLayer();
         closeSoundLayer();
         closeLogLayer();
@@ -13919,44 +13897,33 @@ finally {
     }
 
     void AfterdavOverlay::showHelp() {
-        FLAlertLayer::create(
-            tr2("help", "ayuda").c_str(),
-            tr2(
-                "AfterDav v6.0.5\n\n"
-                "F6 - cycle stages\n"
-                "F9 - open panel\n"
-                "F7 - toggle spam\n\n"
-                "Panel tabs:\n"
-                "Modes - stages, orb buffer, spam\n"
-                "FPS - resolution, extrapolation, turbo, simple, bismuth\n"
-                "Settings - style, themes, colors, sounds\n\n"
-                "Mini mode: drag to move, pinch to resize (70% or less: FPS HUD)\n"
-                "When minimized (<70%): shows FPS, resolution, temperature\n\n"
-                "Click sounds: 85 choices (40 PC + 40 Touch + 5 Pulse packs)\n"
-                "Spam CPS: 2-200 per mode\n"
-                "Wave assist: scales 0-1200 ticks\n\n"
-                "14 Boost modules: No Glow, Ground, Middleground, Death FX,\n"
-                "Shake, Menu Particles, Background, No Particles, No Trails,\n"
-                "Shine, Orb Rings, Spider Dash, Wave Trail, Progress Bar",
-                "AfterDav v6.0.5\n\n"
-                "F6 - cambiar etapa\n"
-                "F9 - abrir panel\n"
-                "F7 - alternar spam\n\n"
-                "Pestañas del panel:\n"
-                "Modos - etapas, orb buffer, spam\n"
-                "FPS - resolución, extrapolación, turbo, simple, bismuth\n"
-                "Ajustes - estilo, temas, colores, sonidos\n\n"
-                "Mini mode: arrastra para mover, pellizca para redimensionar (70% o menos: HUD de FPS)\n"
-                "Al minimizar (<70%): muestra FPS, resolución, temperatura\n\n"
-                "Sonidos de clic: 85 opciones (40 PC + 40 Touch + 5 paquetes Pulso)\n"
-                "Spam CPS: 2-200 por modo\n"
-                "Asistencia wave: escala 0-1200 ticks\n\n"
-                "14 módulos Boost: Sin Brillo, Suelo, Intermedio, Muerte FX,\n"
-                "Temblor, Partículas Menú, Fondo, Sin Partículas, Sin Estelas,\n"
-                "Destellos, Anillos, Rastro Spider, Estela Wave, Barra Progreso"
-            ).c_str(),
-            "OK"
-        )->show();
+        if (!m_isOpen) {
+            openPanel();
+        }
+        if (!m_isOpen || !m_deck || m_helpView || m_tutorialStep >= 0 || m_creditsLayer || m_soundLayer || m_prefsLayer || m_logLayer) {
+            return;
+        }
+        endTickEdit();
+        m_capWasVisible = m_capInput && m_capInput->isVisible();
+        if (m_capWasVisible) {
+            m_capInput->setVisible(false);
+        }
+        m_helpView = HelpView::create(m_activeTab, m_activeTab == 5 ? std::array<int, 5>{ 0, 1, 2, 5, 3 }[std::clamp(m_fpsPage, 0, 4)] : 0, m_tabOrder);
+        if (m_helpView) {
+            m_deck->addChild(m_helpView, 45);
+            slideIn(m_helpView, 0.f, -24.f);
+        }
+    }
+
+    void AfterdavOverlay::closeHelp() {
+        if (!m_helpView) {
+            return;
+        }
+        m_helpView->removeFromParentAndCleanup(true);
+        m_helpView = nullptr;
+        if (m_capWasVisible && m_capInput) {
+            m_capInput->setVisible(true);
+        }
     }
 
     void AfterdavOverlay::popupTick(float) {
@@ -14044,7 +14011,7 @@ finally {
     }
 
     bool AfterdavOverlay::handleScrollWheel(float y) {
-        if (!m_isOpen || !m_deck || m_tutorialStep >= 0 || m_creditsLayer || m_soundLayer) {
+        if (!m_isOpen || !m_deck || m_tutorialStep >= 0 || m_creditsLayer || m_soundLayer || m_helpView) {
             return false;
         }
         if (auto* scene = CCDirector::get()->getRunningScene()) {
@@ -14116,6 +14083,11 @@ finally {
             CCPoint deckPoint = m_deck->convertToNodeSpace(touch->getLocation());
             if (m_tutorialStep >= 0) {
                 m_pressedTarget = tutorialHit(deckPoint);
+                m_pressedStageSlot = -1;
+                return true;
+            }
+            if (m_helpView) {
+                m_pressedTarget = HitTarget::None;
                 m_pressedStageSlot = -1;
                 return true;
             }
@@ -14432,6 +14404,16 @@ finally {
             return;
         }
 
+        if (m_isOpen && m_helpView) {
+            auto const result = m_helpView->tap(m_deck->convertToNodeSpace(touch->getLocation()));
+            if (result != HelpView::Result::Stay) {
+                closeHelp();
+                if (result == HelpView::Result::Tour) {
+                    startTutorial();
+                }
+            }
+            return;
+        }
         if (m_soundLayer) {
             CCPoint deckPoint = m_deck->convertToNodeSpace(touch->getLocation());
             bool const wasDragging = m_soundDragging;
@@ -15731,7 +15713,7 @@ finally {
         }
 
         if (target == HitTarget::Help) {
-            showTabHelp(m_activeTab);
+            showHelp();
             return;
         }
 
