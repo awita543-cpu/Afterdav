@@ -1,8 +1,0 @@
-name = "afterdav-configs"
-main = "worker.js"
-compatibility_date = "2026-12-01"
-
-[[d1_databases]]
-binding = "DB"
-database_name = "afterdav-configs"
-database_id = "PASTE_DATABASE_ID"
